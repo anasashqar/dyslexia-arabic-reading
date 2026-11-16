@@ -117,7 +117,8 @@ function renderStudentOptions(students, selectedCode) {
     const opt = document.createElement("option");
     opt.value = st.code;
     const extra = [st.grade, st.age ? `${st.age}س` : ""].filter(Boolean).join("، ");
-    opt.textContent = extra ? `طالب ${st.code} (${extra})` : `طالب ${st.code}`;
+    opt.textContent = st.grade ? `${st.code} (${st.grade})` : `طالب ${st.code}`;
+    if (extra) opt.title = `طالب ${st.code} — ${extra}`;
     sel.appendChild(opt);
   });
   if (students && students.some((s) => s.code === selectedCode)) {

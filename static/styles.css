@@ -1035,6 +1035,11 @@ textarea {
     font-size: 0.8rem;
   }
 
+  #studentSelect {
+    max-width: 108px;
+    text-overflow: ellipsis;
+  }
+
   .stage {
     margin: 12px auto 0;
     padding-inline: 10px;
