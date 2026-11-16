@@ -1,12 +1,11 @@
-"""Generate personalized practice items from the child's own confirmed reading errors.
+"""Generate personalized, Orton-Gillingham-aligned practice items from the child's own confirmed errors.
 
-For each confirmed error word:
-1. Cleans the target word (e.g. strips leading 'بعد ' from gap self-corrections).
-2. Identifies the primary confused letter index (`focus_index`) and confusion category.
-3. Generates 2–3 plausible Arabic distractors by substituting letters from
-   `VISUAL_GROUPS` (dot/shape similarity) and `PHONETIC_GROUPS` (emphatic/articulatory proximity).
-4. Formats the output to match `docs/game_contract.md` for both the built-in drill and
-   the volunteer team's HTML5 game.
+Pedagogical principles enforced here:
+1. Positive orthographic mapping: avoid exposing dyslexic learners to misspelled non-words in UI drills;
+   instead provide connected letter-cloze slots (`masked_word`, `letter_options`), Arabic dot metadata
+   (`dot_info`), and real-word passage choices (`real_context_options`).
+2. Multi-channel cues: each item includes `target_display` (contextual full tashkeel), `target_letter`,
+   `confused_with`, and `confusion` (`visual_dots` | `phonetic_emphatics` | `omission_tracking` | `fluency_hesitation`).
 """
 
 from __future__ import annotations
@@ -19,6 +18,35 @@ from core.skills import PHONETIC_GROUPS, VISUAL_GROUPS
 
 _ALL_GROUPS: Tuple[Set[str], ...] = VISUAL_GROUPS + PHONETIC_GROUPS
 _DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
+_NON_LEFT_JOINERS = set("اأإآدذرزوؤةىء")
+
+# Arabic dot (I'jam) metadata for multisensory Dot-Constructor game mechanics
+LETTER_DOT_INFO: Dict[str, dict] = {
+    "ب": {"rasm": "ٮ", "dots": 1, "pos": "below"},
+    "ت": {"rasm": "ٮ", "dots": 2, "pos": "above"},
+    "ث": {"rasm": "ٮ", "dots": 3, "pos": "above"},
+    "ن": {"rasm": "ں", "dots": 1, "pos": "above"},
+    "ي": {"rasm": "ى", "dots": 2, "pos": "below"},
+    "ج": {"rasm": "ح", "dots": 1, "pos": "middle"},
+    "ح": {"rasm": "ح", "dots": 0, "pos": "none"},
+    "خ": {"rasm": "ح", "dots": 1, "pos": "above"},
+    "د": {"rasm": "د", "dots": 0, "pos": "none"},
+    "ذ": {"rasm": "د", "dots": 1, "pos": "above"},
+    "ر": {"rasm": "ر", "dots": 0, "pos": "none"},
+    "ز": {"rasm": "ر", "dots": 1, "pos": "above"},
+    "س": {"rasm": "س", "dots": 0, "pos": "none"},
+    "ش": {"rasm": "س", "dots": 3, "pos": "above"},
+    "ص": {"rasm": "ص", "dots": 0, "pos": "none"},
+    "ض": {"rasm": "ص", "dots": 1, "pos": "above"},
+    "ط": {"rasm": "ط", "dots": 0, "pos": "none"},
+    "ظ": {"rasm": "ط", "dots": 1, "pos": "above"},
+    "ع": {"rasm": "ع", "dots": 0, "pos": "none"},
+    "غ": {"rasm": "ع", "dots": 1, "pos": "above"},
+    "ف": {"rasm": "ڡ", "dots": 1, "pos": "above"},
+    "ق": {"rasm": "ٯ", "dots": 2, "pos": "above"},
+    "ة": {"rasm": "ه", "dots": 2, "pos": "above"},
+    "ه": {"rasm": "ه", "dots": 0, "pos": "none"},
+}
 
 
 def _strip_tashkeel(text: str) -> str:
@@ -70,7 +98,6 @@ def find_focus_index(
         if idx >= 0:
             return idx
 
-    # Fallback: first non-'ال' letter that belongs to any confusion group
     start_pos = 2 if bare.startswith("ال") and len(bare) > 2 else 0
     for idx in range(start_pos, len(bare)):
         if _groups_for_letter(bare[idx]):
@@ -81,6 +108,39 @@ def find_focus_index(
     return 0
 
 
+def build_connected_cloze(bare_word: str, focus_idx: int) -> Tuple[str, str, str]:
+    """Split *bare_word* at *focus_idx* preserving natural Arabic joining tatweels."""
+    if not bare_word or focus_idx < 0 or focus_idx >= len(bare_word):
+        return bare_word, "", f"[{bare_word}]"
+    raw_pre = bare_word[:focus_idx]
+    raw_suf = bare_word[focus_idx + 1 :]
+    pre = f"{raw_pre}\u0640" if (raw_pre and raw_pre[-1] not in _NON_LEFT_JOINERS) else raw_pre
+    suf = f"\u0640{raw_suf}" if (raw_suf and bare_word[focus_idx] not in _NON_LEFT_JOINERS) else raw_suf
+    return pre, suf, f"{pre}[؟]{suf}"
+
+
+def generate_letter_options(
+    target_letter: str,
+    confused_pairs: List[Tuple[str, str]],
+    prefer_mode: str = "any",
+    max_options: int = 3,
+) -> List[str]:
+    """Return confusable Arabic letters including *target_letter* without producing non-words."""
+    if not target_letter:
+        return []
+    letters: List[str] = [target_letter]
+    for exp_c, obs_c in confused_pairs:
+        if exp_c == target_letter and obs_c not in letters:
+            letters.append(obs_c)
+    for grp in _groups_for_letter(target_letter, prefer=prefer_mode):
+        for alt in sorted(grp):
+            if alt not in letters:
+                letters.append(alt)
+            if len(letters) >= max_options:
+                return letters[:max_options]
+    return letters[:max_options]
+
+
 def generate_distractors(
     word: str,
     confused_pairs: List[Tuple[str, str]],
@@ -88,11 +148,7 @@ def generate_distractors(
     prefer_mode: str = "any",
     max_distractors: int = 2,
 ) -> List[Dict]:
-    """Return up to *max_distractors* dicts with keys `text` and `swap_index`.
-
-    Prioritizes swapping at the primary `focus_index` across all matching groups
-    before falling back to other character positions in the word.
-    """
+    """Return up to *max_distractors* structural substitution pairs for backend metadata."""
     bare = clean_target_word(word)
     if not bare:
         return []
@@ -108,14 +164,12 @@ def generate_distractors(
         results.append({"text": d_bare, "swap_index": idx})
         return len(results) >= max_distractors
 
-    # 1. Exact observed substitutions from confused_pairs
     for expected_char, observed_char in confused_pairs:
         for idx, ch in enumerate(bare):
             if ch == expected_char:
                 if _add(_swap_letter(bare, idx, observed_char), idx):
                     return results
 
-    # 2. Alternatives at the primary focus_index first
     primary_idx = find_focus_index(bare, confused_pairs, focus_letters)
     if 0 <= primary_idx < len(bare):
         ch = bare[primary_idx]
@@ -125,7 +179,6 @@ def generate_distractors(
                     if _add(_swap_letter(bare, primary_idx, alt), primary_idx):
                         return results
 
-    # 3. Other focus letters anywhere in the word
     for fl in focus_letters:
         for idx, ch in enumerate(bare):
             if ch == fl:
@@ -135,7 +188,6 @@ def generate_distractors(
                             if _add(_swap_letter(bare, idx, alt), idx):
                                 return results
 
-    # 4. Fallback: any confusable letter in the word (skipping 'ال' prefix first)
     start_pos = 2 if bare.startswith("ال") and len(bare) > 2 else 0
     order = list(range(start_pos, len(bare))) + list(range(0, start_pos))
     for idx in order:
@@ -157,7 +209,7 @@ def build_practice_items(
     diacritize_word_fn: Optional[Callable[[str], str]] = None,
     rng_seed: Optional[int] = 42,
 ) -> List[dict]:
-    """Build practice items matching the `docs/game_contract.md` schema."""
+    """Build practice items matching the upgraded `docs/game_contract.md` schema."""
     if passage_words is None:
         passage_words = passage_text.split()
     bare_passage_words = [_strip_tashkeel(w) for w in passage_words]
@@ -207,6 +259,17 @@ def build_practice_items(
         if not confused_with and distractors and 0 <= focus_idx < len(distractors[0]["text"]):
             confused_with = distractors[0]["text"][focus_idx]
 
+        prefix, suffix, masked_word = build_connected_cloze(bare_word, focus_idx)
+        letter_opts = generate_letter_options(target_letter, confused_pairs, prefer_mode=prefer, max_options=3)
+        rng.shuffle(letter_opts)
+
+        # Real-word context alternatives from the same passage (never misspelled non-words)
+        other_real = [w for w in dict.fromkeys(bare_passage_words) if w != bare_word and len(w) >= 3]
+        real_choices = [bare_word] + other_real[:2]
+        rng.shuffle(real_choices)
+
+        practice_mode = "context_word_pick" if skill_id == "omission_tracking" else "letter_cloze"
+
         try:
             word_idx = bare_passage_words.index(bare_word)
         except ValueError:
@@ -223,12 +286,19 @@ def build_practice_items(
 
         items.append({
             "item_id": f"i{len(items) + 1}",
+            "practice_mode": practice_mode,
             "target": bare_word,
             "target_display": target_display,
             "letters": list(bare_word),
             "focus_index": focus_idx,
             "target_letter": target_letter,
             "confused_with": confused_with,
+            "dot_info": LETTER_DOT_INFO.get(target_letter),
+            "prefix": prefix,
+            "suffix": suffix,
+            "masked_word": masked_word,
+            "letter_options": letter_opts,
+            "real_context_options": real_choices,
             "options": options,
             "distractors": [d["text"] for d in distractors],
             "confusion": skill_id,

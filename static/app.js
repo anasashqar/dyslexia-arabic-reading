@@ -50,6 +50,8 @@ const PHONETIC_GROUPS = [
   ["ه", "ح"],
 ];
 
+const NON_LEFT_JOINERS = new Set(["ا", "أ", "إ", "آ", "د", "ذ", "ر", "ز", "و", "ؤ", "ة", "ى", "ء"]);
+
 const el = (id) => document.getElementById(id);
 const audio = el("audioPlayer");
 
@@ -244,14 +246,43 @@ function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText
     const target_letter = bw[focus_index] || "";
     const confused_with = distractors[0] ? distractors[0][focus_index] || "" : "";
     const options = [bw, ...distractors];
+
+    const rawPre = bw.slice(0, focus_index);
+    const rawSuf = bw.slice(focus_index + 1);
+    const prefix = rawPre && !NON_LEFT_JOINERS.has(rawPre[rawPre.length - 1]) ? `${rawPre}\u0640` : rawPre;
+    const suffix = rawSuf && !NON_LEFT_JOINERS.has(target_letter) ? `\u0640${rawSuf}` : rawSuf;
+
+    const letterSet = [target_letter];
+    if (confused_with && !letterSet.includes(confused_with)) letterSet.push(confused_with);
+    const allGroups = [...VISUAL_GROUPS, ...PHONETIC_GROUPS];
+    for (const g of allGroups) {
+      if (g.includes(target_letter)) {
+        for (const alt of g) {
+          if (!letterSet.includes(alt)) letterSet.push(alt);
+          if (letterSet.length >= 3) break;
+        }
+      }
+      if (letterSet.length >= 3) break;
+    }
+
+    const otherReal = words.filter((w, idx) => w !== bw && w.length >= 3 && words.indexOf(w) === idx).slice(0, 2);
+    const real_context_options = [bw, ...otherReal];
+    const practice_mode = d.skill_id === "omission_tracking" ? "context_word_pick" : "letter_cloze";
+
     items.push({
       item_id: `i${items.length + 1}`,
+      practice_mode,
       target: bw,
       target_display: WORD_OVERRIDES[bw] || bw,
       letters: Array.from(bw),
       focus_index,
       target_letter,
       confused_with,
+      prefix,
+      suffix,
+      masked_word: `${prefix}[؟]${suffix}`,
+      letter_options: letterSet.slice(0, 3),
+      real_context_options,
       options,
       distractors,
       confusion: d.skill_id,
@@ -708,7 +739,7 @@ function updateProgressBar(total, currentIdx) {
   bar.style.width = `${pct}%`;
 }
 
-function renderContextSentence(sentence, wordIdx, targetWord) {
+function renderContextSentence(sentence, wordIdx, targetWord, hideTarget = false) {
   const strip = el("drillContextSentence");
   if (!sentence) {
     strip.textContent = "";
@@ -716,7 +747,12 @@ function renderContextSentence(sentence, wordIdx, targetWord) {
   }
   const words = sentence.split(" ");
   strip.innerHTML = words
-    .map((w, idx) => (idx === wordIdx || w === targetWord ? `<strong>${w}</strong>` : w))
+    .map((w, idx) => {
+      if (idx === wordIdx || w === targetWord) {
+        return hideTarget ? `<strong>[ ... ]</strong>` : `<strong>${w}</strong>`;
+      }
+      return w;
+    })
     .join(" ");
 }
 
@@ -756,22 +792,36 @@ function showPracticeItem() {
   const item = items[drillIndex];
   el("drillProgressBadge").textContent = `${drillIndex + 1} / ${items.length}`;
   updateProgressBar(items.length, drillIndex);
-  renderContextSentence(item.sentence, item.sentence_word_index, item.target);
-  el("drillPrompt").textContent = item.target_display || item.target;
+
+  const isCloze = item.practice_mode !== "context_word_pick" && Array.isArray(item.letter_options) && item.letter_options.length >= 2;
+  renderContextSentence(item.sentence, item.sentence_word_index, item.target, true);
+
+  const promptEl = el("drillPrompt");
+  if (isCloze) {
+    promptEl.innerHTML = `${item.prefix || ""}<span class="cloze-slot" id="clozeSlot">؟</span>${item.suffix || ""}`;
+  } else {
+    promptEl.innerHTML = `<span class="cloze-slot" id="clozeSlot">؟</span>`;
+  }
+
+  // Spoken auditory-first cue (Orton-Gillingham ear-to-orthography mapping)
+  speakArabic(item.target_display || item.target);
+
+  const choices = isCloze ? item.letter_options : (item.real_context_options || [item.target]);
+  const correctAnswer = isCloze ? item.target_letter : item.target;
 
   const optsWrap = el("drillOptions");
   optsWrap.innerHTML = "";
-  const shuffled = [...item.options].sort(() => Math.random() - 0.5);
+  const shuffled = [...choices].sort(() => Math.random() - 0.5);
   trialStartMs = performance.now();
 
   shuffled.forEach((opt) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "drill-opt";
-    btn.innerHTML = formatOptionWithHighlight(opt, item.focus_index, highlightFocusOnRetry);
+    btn.className = isCloze ? "drill-opt letter-tile" : "drill-opt";
+    btn.textContent = opt;
     btn.onclick = () => {
       const rt = Math.round(performance.now() - trialStartMs);
-      const isCorrect = opt === item.target;
+      const isCorrect = opt === correctAnswer;
       drillTrials.push({
         target: item.target,
         chosen: opt,
@@ -781,18 +831,16 @@ function showPracticeItem() {
 
       if (isCorrect) {
         btn.classList.add("correct-hit");
+        // Snap into the complete, properly spelled, fully diacritized word (positive orthographic mapping)
+        promptEl.innerHTML = `<span style="color:var(--ok)">${item.target_display || item.target}</span>`;
         highlightFocusOnRetry = false;
         setTimeout(() => {
           drillIndex += 1;
           showPracticeItem();
-        }, 320);
+        }, 550);
       } else {
         btn.classList.add("retry-hit");
-        highlightFocusOnRetry = true;
         speakArabic(item.target_display || item.target);
-        setTimeout(() => {
-          showPracticeItem();
-        }, 320);
       }
     };
     optsWrap.appendChild(btn);

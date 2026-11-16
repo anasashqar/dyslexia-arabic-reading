@@ -699,6 +699,33 @@ button:disabled {
   color: var(--ink);
 }
 
+.cloze-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 50px;
+  height: 54px;
+  padding-inline: 10px;
+  margin-inline: 2px;
+  border-radius: 12px;
+  border: 2px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  vertical-align: middle;
+}
+
+.cloze-slot.solved {
+  border-style: solid;
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.drill-opt.letter-tile {
+  font-size: clamp(2rem, 6vw, 2.5rem);
+  min-height: 82px;
+}
+
 .sound-circle {
   display: inline-flex;
   align-items: center;
