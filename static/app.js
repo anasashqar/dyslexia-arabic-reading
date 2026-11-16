@@ -266,7 +266,10 @@ function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText
 
 async function ensureStaticDemoLoaded() {
   if (staticDemoData) return staticDemoData;
-  const res = await fetch("/static/demo/demo_cases.json");
+  let res = await fetch("/static/demo/demo_cases.json");
+  if (!res.ok) {
+    res = await fetch("/demo/demo_cases.json");
+  }
   staticDemoData = await res.json();
   return staticDemoData;
 }
@@ -292,7 +295,7 @@ async function handleStaticApi(url, opts = {}) {
       c.wcpm,
       c.reference_text,
       c.next_passage,
-      `/static/demo/${c.audio_file}`
+      `/demo/${c.audio_file}`
     );
   }
   if (url === "/api/confirm") {
