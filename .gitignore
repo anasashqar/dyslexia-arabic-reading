@@ -1,0 +1,22 @@
+# Virtual environments & external reference repo
+.venv/
+venv/
+areta/
+
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets
+.env
+.modal.toml
+
+# Runtime local data & raw child recordings
+data/student_states.json
+data/teacher_labels.json
+tests/children_audio/
+tests/children_wav/
+*.tmp

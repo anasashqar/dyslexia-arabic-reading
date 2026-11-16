@@ -1,0 +1,10 @@
+{
+  "name": "مقياس القراءة التكيفي",
+  "short_name": "القراءة",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F4EC",
+  "theme_color": "#0E5A6F",
+  "lang": "ar",
+  "dir": "rtl"
+}

@@ -1,0 +1,693 @@
+"""FastAPI server — reading analysis, teacher confirmation, personalized practice, and rereading transfer."""
+
+from __future__ import annotations
+
+import json
+import os
+import statistics
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Optional
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS_DIR = ROOT / "tests"
+STATIC_DIR = ROOT / "static"
+
+import sys
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from core.adapter import TextAdapter, strip_diacritics
+from core.practice import build_practice_items, clean_target_word
+from core.skills import SKILL_CURRICULUM, classify_event
+from core.storage import (
+    load_student_store,
+    load_teacher_labels,
+    save_student_store,
+    upsert_teacher_labels,
+)
+from core.tracker import SkillTracker
+
+app = FastAPI(title="Dyslexia Reading & Practice Loop API", version="0.2.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+ADAPTER = TextAdapter()
+TRACKERS, SEEN_SESSIONS = load_student_store()
+PENDING_SESSIONS: Dict[str, dict] = {}
+PRACTICE_SESSIONS: Dict[str, dict] = {}
+TEACHER_LABELS: List[dict] = load_teacher_labels()
+LOCAL_ALIGNER = None
+
+with (TESTS_DIR / "demo_cases.json").open("r", encoding="utf-8") as fh:
+    DEMO_DATA = json.load(fh)
+
+
+def _get_tracker(student_id: str) -> SkillTracker:
+    if student_id not in TRACKERS:
+        TRACKERS[student_id] = SkillTracker()
+    return TRACKERS[student_id]
+
+
+def _tracker_snapshot(tracker: SkillTracker) -> List[dict]:
+    items = []
+    for sid, inter in SKILL_CURRICULUM.items():
+        st = tracker.get_state(sid)
+        items.append({
+            "skill_id": sid,
+            "title_ar": inter.title_ar,
+            "p_known": round(st.p_known, 3),
+            "attempts": st.attempts,
+            "sessions_seen": st.sessions_seen,
+            "support_level": st.support_level,
+            "mastered": st.mastered,
+            "referral_flag": st.referral_flag,
+        })
+    return items
+
+
+def _build_practice_payload(
+    session_id: str,
+    student_id: str,
+    primary_skill: str,
+    diagnostics: List[dict],
+    reference_text: str,
+    audio_url: str = "",
+) -> dict:
+    """Build practice items from confirmed (or candidate) errors, matching game_contract.md."""
+    items = build_practice_items(
+        confirmed_errors=diagnostics,
+        passage_text=reference_text,
+        audio_base_url=audio_url,
+        diacritize_word_fn=lambda w: ADAPTER.diacritize_word(
+            w,
+            sentence_context=reference_text,
+            strip_final_case=False,
+        ),
+    )
+    inter = SKILL_CURRICULUM.get(primary_skill, SKILL_CURRICULUM["fluency_hesitation"])
+    trials = [
+        {
+            "item_id": it["item_id"],
+            "prompt": it["target_display"],
+            "target": it["target"],
+            "options": it["options"],
+            "answer": it["target"],
+            "focus_index": it["focus_index"],
+            "confusion": it["confusion"],
+            "sentence": it["sentence"],
+        }
+        for it in items
+    ]
+    return {
+        "session_id": session_id,
+        "student_id": student_id,
+        "skill_id": primary_skill,
+        "title_ar": inter.title_ar,
+        "strategy_ar": inter.strategy_ar,
+        "items": items,
+        "trials": trials,
+    }
+
+
+def _evaluate_pipeline(
+    student_id: str,
+    session_id: str,
+    events: List[dict],
+    wcpm: float,
+    reference_text: str,
+    next_passage: str,
+    audio_url: str = "",
+    update_bkt: bool = False,
+) -> dict:
+    tracker = _get_tracker(student_id)
+    classified: List[dict] = []
+    focus_letters: set[str] = set()
+    touched_skills: set[str] = set()
+    trouble_words: List[str] = []
+    annotated_events: List[dict] = []
+
+    for idx, ev in enumerate(events):
+        play_start = ev["start"]
+        if ev.get("pre_gap", 0.0) > 0.30 and ev.get("pre_gap_has_speech"):
+            play_start = max(0.0, round(ev["start"] - ev["pre_gap"] - 0.05, 3))
+        play_end = round(ev["end"] + 0.08, 3)
+
+        prev_word = events[idx - 1]["word"] if idx > 0 else None
+        ev_copy = {**ev, "play_start": play_start, "play_end": play_end}
+        err = classify_event(ev, prev_word=prev_word)
+        if err is not None:
+            sid = err["skill_id"]
+            touched_skills.add(sid)
+            focus_letters.update(err.get("focus_letters", []))
+            clean_w = clean_target_word(err["word"])
+            if clean_w:
+                trouble_words.append(clean_w)
+            if update_bkt:
+                tracker.update(sid, correct=False, session_id=session_id)
+            inter = err["intervention"]
+            err_serializable = {
+                "diag_index": len(classified),
+                "event_index": idx,
+                "word": err["word"],
+                "clean_word": clean_w,
+                "error_type": err["error_type"],
+                "skill_id": sid,
+                "skill_title": inter.title_ar,
+                "strategy_ar": inter.strategy_ar,
+                "observed_approx": err.get("observed_approx", ""),
+                "confused_pairs": [list(p) for p in err.get("confused_pairs", [])],
+                "focus_letters": err.get("focus_letters", []),
+                "play_start": play_start,
+                "play_end": play_end,
+                "confirmed": None,
+            }
+            classified.append(err_serializable)
+            ev_copy["diagnosis"] = err_serializable
+        else:
+            ev_copy["diagnosis"] = None
+        annotated_events.append(ev_copy)
+
+    candidate_skills = list(touched_skills) or list(SKILL_CURRICULUM.keys())
+    primary_skill = min(candidate_skills, key=lambda s: tracker.get_state(s).p_known)
+    primary_state = tracker.get_state(primary_skill)
+
+    # Full vowelization on trouble words in the original passage (Abu-Rabia scaffolding)
+    scaffolded_current = ADAPTER.adapt(
+        reference_text,
+        level="low",
+        focus_letters=sorted(focus_letters),
+        trouble_words=trouble_words,
+    )
+    adapted_next = ADAPTER.adapt(
+        next_passage,
+        level=primary_state.support_level,
+        focus_letters=sorted(focus_letters),
+        trouble_words=trouble_words,
+    )
+
+    practice_payload = _build_practice_payload(
+        session_id=session_id,
+        student_id=student_id,
+        primary_skill=primary_skill,
+        diagnostics=classified,
+        reference_text=reference_text,
+        audio_url=audio_url,
+    )
+    PRACTICE_SESSIONS[session_id] = practice_payload
+
+    errors_count = sum(1 for e in events if e["status"] in ("omitted", "mismatch_or_disfluent"))
+    hesitations_count = sum(1 for e in events if e["status"] == "hesitation_or_repeat")
+
+    result = {
+        "student_id": student_id,
+        "session_id": session_id,
+        "reference_text": reference_text,
+        "scaffolded_text": scaffolded_current.display_text,
+        "audio_url": audio_url,
+        "wcpm": wcpm,
+        "errors_count": errors_count,
+        "hesitations_count": hesitations_count,
+        "total_words": len(events),
+        "events": annotated_events,
+        "diagnostics": classified,
+        "primary_skill": primary_skill,
+        "support_level": primary_state.support_level,
+        "adapted_next": {
+            "raw": next_passage,
+            "display_text": adapted_next.display_text,
+            "aligner_text": adapted_next.aligner_text,
+            "focus_letters": sorted(focus_letters),
+        },
+        "drill": practice_payload,
+        "skills": _tracker_snapshot(tracker),
+    }
+
+    PENDING_SESSIONS[session_id] = result
+    return result
+
+
+class EvaluateCaseRequest(BaseModel):
+    student_id: str = "c1"
+    session_id: str = "s1"
+
+
+class ConfirmDecision(BaseModel):
+    diag_index: int
+    confirmed: bool
+
+
+class ConfirmRequest(BaseModel):
+    session_id: str
+    student_id: str = "c1"
+    decisions: List[ConfirmDecision]
+
+
+class AdaptRequest(BaseModel):
+    text: str
+    level: str = "medium"
+    focus_letters: List[str] = []
+    trouble_words: List[str] = []
+
+
+class DrillTrial(BaseModel):
+    target: str
+    chosen: str
+    correct: bool
+    rt_ms: int
+
+
+class DrillSubmitRequest(BaseModel):
+    student_id: str = "c1"
+    session_id: str = "s1"
+    skill_id: str = "visual_dots"
+    trials: List[DrillTrial]
+    next_passage: str = DEMO_DATA["passages"][0]["text"]
+    focus_letters: List[str] = []
+
+
+class RereadCompareRequest(BaseModel):
+    session_id: str
+    student_id: str = "c1"
+    reread_events: Optional[List[dict]] = None
+    reread_wcpm: Optional[float] = None
+
+
+class ModalConfigRequest(BaseModel):
+    modal_url: str = ""
+
+
+@app.get("/")
+def serve_index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/api/cases")
+def list_cases() -> dict:
+    live_ready = bool(os.environ.get("MODAL_ANALYZE_URL", "").strip()) or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+    return {
+        "live_aligner_ready": live_ready,
+        "passages": DEMO_DATA["passages"],
+        "cases": [
+            {
+                "id": c["id"],
+                "title": c["title"],
+                "reference_text": c["reference_text"],
+                "wcpm": c["wcpm"],
+            }
+            for c in DEMO_DATA["cases"]
+        ],
+    }
+
+
+@app.get("/api/cases/{case_id}/audio")
+def get_case_audio(case_id: str) -> FileResponse:
+    case = next((c for c in DEMO_DATA["cases"] if c["id"] == case_id), None)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    path = TESTS_DIR / case["audio_file"]
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Audio missing")
+    return FileResponse(path, media_type="audio/wav")
+
+
+@app.post("/api/cases/{case_id}/evaluate")
+def evaluate_case(case_id: str, body: EvaluateCaseRequest) -> dict:
+    case = next((c for c in DEMO_DATA["cases"] if c["id"] == case_id), None)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    session_id = body.session_id or f"case_{case_id}"
+    return _evaluate_pipeline(
+        student_id=body.student_id,
+        session_id=session_id,
+        events=case["events"],
+        wcpm=case["wcpm"],
+        reference_text=case["reference_text"],
+        next_passage=case["next_passage"],
+        audio_url=f"/api/cases/{case_id}/audio",
+        update_bkt=False,
+    )
+
+
+@app.post("/api/confirm")
+def confirm_diagnostics(body: ConfirmRequest) -> dict:
+    """Apply teacher confirm/reject decisions, update BKT ONLY on confirmed errors, and build practice."""
+    session = PENDING_SESSIONS.get(body.session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+
+    tracker = _get_tracker(body.student_id)
+    decision_map = {d.diag_index: d.confirmed for d in body.decisions}
+
+    confirmed_diags: List[dict] = []
+    rejected_count = 0
+    touched_skills: set[str] = set()
+    focus_letters: set[str] = set()
+    trouble_words: List[str] = []
+
+    seen_confirm = SEEN_SESSIONS.setdefault(body.student_id, set())
+    confirm_key = f"confirm_{body.session_id}"
+    should_update_bkt = confirm_key not in seen_confirm
+    seen_confirm.add(confirm_key)
+
+    new_labels: List[dict] = []
+    for diag in session["diagnostics"]:
+        idx = diag["diag_index"]
+        is_confirmed = decision_map.get(idx, True)
+        diag["confirmed"] = is_confirmed
+
+        # Store ground-truth teacher label for classifier training
+        ev_idx = diag.get("event_index", -1)
+        if 0 <= ev_idx < len(session["events"]):
+            new_labels.append({
+                "session_id": body.session_id,
+                "student_id": body.student_id,
+                "word": diag["clean_word"],
+                "event": session["events"][ev_idx],
+                "teacher_confirmed": is_confirmed,
+            })
+
+        if is_confirmed:
+            confirmed_diags.append(diag)
+            sid = diag["skill_id"]
+            touched_skills.add(sid)
+            focus_letters.update(diag.get("focus_letters", []))
+            if diag.get("clean_word"):
+                trouble_words.append(diag["clean_word"])
+            if should_update_bkt:
+                tracker.update(sid, correct=False, session_id=body.session_id)
+        else:
+            rejected_count += 1
+
+    global TEACHER_LABELS
+    if new_labels:
+        TEACHER_LABELS = upsert_teacher_labels(TEACHER_LABELS, new_labels)
+    save_student_store(TRACKERS, SEEN_SESSIONS)
+
+    candidate_skills = list(touched_skills) or [session["primary_skill"]]
+    primary_skill = min(candidate_skills, key=lambda s: tracker.get_state(s).p_known)
+
+    scaffolded = ADAPTER.adapt(
+        session["reference_text"],
+        level="low",
+        focus_letters=sorted(focus_letters),
+        trouble_words=trouble_words,
+    )
+    session["scaffolded_text"] = scaffolded.display_text
+
+    practice_payload = _build_practice_payload(
+        session_id=body.session_id,
+        student_id=body.student_id,
+        primary_skill=primary_skill,
+        diagnostics=confirmed_diags,
+        reference_text=session["reference_text"],
+        audio_url=session.get("audio_url", ""),
+    )
+    PRACTICE_SESSIONS[body.session_id] = practice_payload
+    session["drill"] = practice_payload
+    session["skills"] = _tracker_snapshot(tracker)
+
+    return {
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "confirmed_count": len(confirmed_diags),
+        "rejected_count": rejected_count,
+        "scaffolded_text": scaffolded.display_text,
+        "practice": practice_payload,
+        "skills": session["skills"],
+    }
+
+
+@app.get("/api/practice/{session_id}")
+def get_practice(session_id: str, student_id: str = "c1") -> dict:
+    """Return the practice payload for the volunteer game team (`docs/game_contract.md`)."""
+    if session_id in PRACTICE_SESSIONS:
+        return PRACTICE_SESSIONS[session_id]
+
+    # Fallback demo session so the game team can test any session_id (e.g. c1_s2) directly
+    case = DEMO_DATA["cases"][0]
+    eval_res = _evaluate_pipeline(
+        student_id=student_id,
+        session_id=session_id,
+        events=case["events"],
+        wcpm=case["wcpm"],
+        reference_text=case["reference_text"],
+        next_passage=case["next_passage"],
+        audio_url=f"/api/cases/{case['id']}/audio",
+        update_bkt=False,
+    )
+    return eval_res["drill"]
+
+
+@app.post("/api/adapt")
+def adapt_passage(body: AdaptRequest) -> dict:
+    adapted = ADAPTER.adapt(
+        body.text,
+        level=body.level,
+        focus_letters=body.focus_letters,
+        trouble_words=body.trouble_words,
+    )
+    return {
+        "display_text": adapted.display_text,
+        "aligner_text": adapted.aligner_text,
+        "tokens": adapted.tokens,
+    }
+
+
+@app.post("/api/drill/submit")
+def submit_drill(body: DrillSubmitRequest) -> dict:
+    tracker = _get_tracker(body.student_id)
+    for t in body.trials:
+        tracker.update(body.skill_id, correct=t.correct, session_id=body.session_id)
+    save_student_store(TRACKERS, SEEN_SESSIONS)
+
+    state = tracker.get_state(body.skill_id)
+    rts = [t.rt_ms for t in body.trials if t.rt_ms > 0]
+    median_rt = int(statistics.median(rts)) if rts else 0
+    acc = round(sum(1 for t in body.trials if t.correct) / max(len(body.trials), 1), 2)
+    adapted = ADAPTER.adapt(body.next_passage, level=state.support_level, focus_letters=body.focus_letters)
+
+    return {
+        "skill_id": body.skill_id,
+        "accuracy": acc,
+        "median_rt_ms": median_rt,
+        "p_known": round(state.p_known, 3),
+        "support_level": state.support_level,
+        "referral_flag": state.referral_flag,
+        "adapted_next": {
+            "raw": body.next_passage,
+            "display_text": adapted.display_text,
+            "aligner_text": adapted.aligner_text,
+        },
+        "skills": _tracker_snapshot(tracker),
+    }
+
+
+@app.post("/api/reread/compare")
+def compare_reread(body: RereadCompareRequest) -> dict:
+    """Measure transfer from practice back to connected text on the same sentence."""
+    session = PENDING_SESSIONS.get(body.session_id)
+    if session is None:
+        # Fallback to first demo case if session was not cached
+        case = DEMO_DATA["cases"][0]
+        session = _evaluate_pipeline(
+            student_id=body.student_id,
+            session_id=body.session_id,
+            events=case["events"],
+            wcpm=case["wcpm"],
+            reference_text=case["reference_text"],
+            next_passage=case["next_passage"],
+            audio_url=f"/api/cases/{case['id']}/audio",
+            update_bkt=False,
+        )
+
+    tracker = _get_tracker(body.student_id)
+    confirmed_diags = [d for d in session["diagnostics"] if d.get("confirmed") is not False]
+    confirmed_words = {d["clean_word"]: d for d in confirmed_diags if d.get("clean_word")}
+
+    # If no live reread_events were provided, simulate a post-practice rereading for demo preview
+    simulated = body.reread_events is None
+    if simulated:
+        reread_events = [
+            {**ev, "status": "ok", "flags": []}
+            if strip_diacritics(ev.get("word", "")).strip() in confirmed_words
+            else dict(ev)
+            for ev in session["events"]
+        ]
+        reread_wcpm = round(session["wcpm"] + 12.4, 1)
+    else:
+        reread_events = body.reread_events
+        reread_wcpm = body.reread_wcpm or session["wcpm"]
+
+    reread_status_by_word: Dict[str, str] = {}
+    for ev in reread_events:
+        w = strip_diacritics(ev.get("word", "")).strip()
+        if w:
+            reread_status_by_word[w] = ev.get("status", "ok")
+
+    comparisons: List[dict] = []
+    improved_count = 0
+    for word, diag in confirmed_words.items():
+        after_status = reread_status_by_word.get(word, "ok")
+        improved = after_status == "ok"
+        if improved:
+            improved_count += 1
+            tracker.update(diag["skill_id"], correct=True, session_id=f"{body.session_id}_reread")
+        comparisons.append({
+            "word": word,
+            "skill_id": diag["skill_id"],
+            "skill_title": diag["skill_title"],
+            "before_error_type": diag["error_type"],
+            "after_status": after_status,
+            "improved": improved,
+        })
+
+    save_student_store(TRACKERS, SEEN_SESSIONS)
+    return {
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "simulated": simulated,
+        "reference_text": session["reference_text"],
+        "wcpm_before": session["wcpm"],
+        "wcpm_after": reread_wcpm,
+        "wcpm_delta": round(reread_wcpm - session["wcpm"], 1),
+        "improved_count": improved_count,
+        "total_confirmed": len(comparisons),
+        "comparisons": comparisons,
+        "reread_events": reread_events,
+        "skills": _tracker_snapshot(tracker),
+    }
+
+
+@app.get("/api/student/{student_id}")
+def get_student(student_id: str) -> dict:
+    tracker = _get_tracker(student_id)
+    return {"student_id": student_id, "skills": _tracker_snapshot(tracker)}
+
+
+@app.post("/api/student/{student_id}/reset")
+def reset_student(student_id: str) -> dict:
+    TRACKERS[student_id] = SkillTracker()
+    SEEN_SESSIONS[student_id] = set()
+    save_student_store(TRACKERS, SEEN_SESSIONS)
+    return {"student_id": student_id, "skills": _tracker_snapshot(TRACKERS[student_id])}
+
+
+@app.get("/api/labels")
+def get_teacher_labels() -> dict:
+    return {"count": len(TEACHER_LABELS), "labels": TEACHER_LABELS}
+
+
+@app.post("/api/config/modal")
+def set_modal_url(body: ModalConfigRequest) -> dict:
+    url = body.modal_url.strip()
+    os.environ["MODAL_ANALYZE_URL"] = url
+    live_ready = bool(url) or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+    return {"modal_url": url, "live_aligner_ready": live_ready}
+
+
+@app.post("/api/analyze-live")
+async def analyze_live(
+    audio: UploadFile = File(...),
+    reference_text: str = Form(...),
+    student_id: str = Form("c1"),
+    session_id: str = Form("s_live"),
+    next_passage: str = Form(DEMO_DATA["passages"][1]["text"]),
+    is_reread: str = Form("0"),
+    base_session_id: str = Form(""),
+) -> dict:
+    """Convert browser audio via ffmpeg to 16kHz mono WAV and run GPU aligner if enabled."""
+    global LOCAL_ALIGNER
+    modal_url = os.environ.get("MODAL_ANALYZE_URL", "").strip()
+    local_enabled = os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        in_path = Path(tmpdir) / (audio.filename or "rec.webm")
+        wav_path = Path(tmpdir) / "norm_16k.wav"
+        in_path.write_bytes(await audio.read())
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(wav_path)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"تعذر تحويل الصوت: {exc}")
+
+        if modal_url:
+            import base64
+            import urllib.request
+
+            payload = json.dumps({
+                "audio_b64": base64.b64encode(wav_path.read_bytes()).decode("ascii"),
+                "reference_text": reference_text,
+            }).encode("utf-8")
+            req = urllib.request.Request(modal_url, data=payload, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+        elif local_enabled:
+            if LOCAL_ALIGNER is None:
+                from core.aligner import ReadingAligner
+
+                LOCAL_ALIGNER = ReadingAligner()
+            result = LOCAL_ALIGNER.analyze(str(wav_path), reference_text)
+        else:
+            raise HTTPException(
+                status_code=503,
+                detail="التحليل الصوتي الحي يتطلب ربط خادم GPU (MODAL_ANALYZE_URL). اختر إحدى العينات المسجّلة.",
+            )
+
+    if is_reread == "1" and base_session_id:
+        return compare_reread(
+            RereadCompareRequest(
+                session_id=base_session_id,
+                student_id=student_id,
+                reread_events=result["events"],
+                reread_wcpm=result["wcpm"],
+            )
+        )
+
+    return _evaluate_pipeline(
+        student_id=student_id,
+        session_id=session_id,
+        events=result["events"],
+        wcpm=result["wcpm"],
+        reference_text=reference_text,
+        next_passage=next_passage,
+        update_bkt=False,
+    )
+
+
+@app.get("/api/disclosure")
+def get_disclosure() -> dict:
+    return {
+        "models_and_libraries": [
+            {"name": "ctc-forced-aligner (MMS-300M)", "role": "المحاذاة القسرية الزمنية بالكلمات"},
+            {"name": "Silero VAD", "role": "قص الصمت وكشف الكلام داخل الفجوات"},
+            {"name": "MostafaMaroof/wav2vec2-arabic-phoneme-asr", "role": "تفريغ الفونيمات للمقاطع المشتبه بها"},
+            {"name": "arabic-diacritizer", "role": "تشكيل الكلمات المتعثَّر فيها لدعم القارئ"},
+            {"name": "CAMeL Tools / ARETA", "role": "التحليل اللغوي والإملائي المرجعي"},
+            {"name": "BKT (Corbett & Anderson 1994)", "role": "تتبع إتقان المهارات بناءً على الأخطاء المؤكدة"},
+            {"name": "ffmpeg", "role": "تحويل وتوحيد الصوت إلى 16kHz أحادي"},
+        ]
+    }
+
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

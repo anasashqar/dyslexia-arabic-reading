@@ -1,0 +1,150 @@
+"""End-to-end HTTP integration test for FastAPI server, teacher confirmation, practice contract, and reread transfer."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PORT = 8769
+BASE = f"http://127.0.0.1:{PORT}"
+
+
+def req(path: str, data: dict | None = None) -> tuple[int, bytes]:
+    url = f"{BASE}{path}"
+    if data is not None:
+        body = json.dumps(data).encode("utf-8")
+        r = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    else:
+        r = urllib.request.Request(url)
+    with urllib.request.urlopen(r, timeout=15) as resp:
+        return resp.status, resp.read()
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as tmp_data_dir:
+        env = {**os.environ, "DYSLEXIA_DATA_DIR": tmp_data_dir}
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "server.app:app", "--host", "127.0.0.1", "--port", str(PORT)],
+            cwd=str(ROOT),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            for _ in range(30):
+                try:
+                    status, _ = req("/api/cases")
+                    if status == 200:
+                        break
+                except Exception:
+                    time.sleep(0.3)
+            else:
+                out = proc.stdout.read().decode("utf-8", errors="replace") if proc.stdout else ""
+                raise RuntimeError(f"Server did not start:\n{out}")
+
+            s, html = req("/")
+            assert s == 200 and "مقياس القراءة التكيفي" in html.decode("utf-8")
+
+            s, cases_raw = req("/api/cases")
+            cases_data = json.loads(cases_raw.decode("utf-8"))
+            assert len(cases_data["cases"]) == 3
+
+            s, wav_bytes = req("/api/cases/reading_01_errors/audio")
+            assert s == 200 and len(wav_bytes) == 256718
+
+            # 1. Evaluate reading_01: BKT must NOT update before teacher confirmation
+            s, eval1_raw = req("/api/cases/reading_01_errors/evaluate", {"student_id": "c1", "session_id": "s1"})
+            eval1 = json.loads(eval1_raw.decode("utf-8"))
+            assert eval1["errors_count"] == 3 and len(eval1["diagnostics"]) == 3, eval1
+            assert all(sk["attempts"] == 0 for sk in eval1["skills"]), "BKT updated before teacher confirmation!"
+
+            # 2. Teacher confirms 2 errors (diag 0: المدرسة, diag 2: كتاب) and rejects 1 (diag 1: صباحا)
+            s, conf_raw = req(
+                "/api/confirm",
+                {
+                    "session_id": "s1",
+                    "student_id": "c1",
+                    "decisions": [
+                        {"diag_index": 0, "confirmed": True},
+                        {"diag_index": 1, "confirmed": False},
+                        {"diag_index": 2, "confirmed": True},
+                    ],
+                },
+            )
+            conf = json.loads(conf_raw.decode("utf-8"))
+            assert conf["confirmed_count"] == 2 and conf["rejected_count"] == 1, conf
+            skills_by_id = {sk["skill_id"]: sk for sk in conf["skills"]}
+            assert skills_by_id["phonetic_emphatics"]["attempts"] == 1
+            assert skills_by_id["visual_dots"]["attempts"] == 1
+            assert skills_by_id["omission_tracking"]["attempts"] == 0, "Rejected error should not update BKT!"
+
+            # Verify disk persistence of student states and teacher labels
+            assert (Path(tmp_data_dir) / "student_states.json").exists()
+            assert (Path(tmp_data_dir) / "teacher_labels.json").exists()
+            s, lbl_raw = req("/api/labels")
+            lbl_data = json.loads(lbl_raw.decode("utf-8"))
+            assert lbl_data["count"] == 3, lbl_data
+
+            # 3. Verify GET /api/practice/{session_id} matches docs/game_contract.md
+            s, prac_raw = req("/api/practice/s1")
+            prac = json.loads(prac_raw.decode("utf-8"))
+            assert len(prac["items"]) == 2, prac
+            targets = [it["target"] for it in prac["items"]]
+            assert targets == ["المدرسة", "كتاب"], targets
+            for it in prac["items"]:
+                assert it["target"] in it["options"] and len(it["options"]) >= 2
+                assert "target_display" in it and "focus_index" in it and "sentence" in it
+
+            # 4. Evaluate reading_03 (hesitation & gap phoneme self-correction)
+            s, eval3_raw = req("/api/cases/reading_03_hesitation_repeat/evaluate", {"student_id": "c1", "session_id": "s2"})
+            eval3 = json.loads(eval3_raw.decode("utf-8"))
+            assert eval3["hesitations_count"] == 2 and eval3["errors_count"] == 2, eval3
+            assert any(d["word"] == "بعد كتاب" and d["observed_approx"] == "كباب" for d in eval3["diagnostics"]), eval3["diagnostics"]
+
+            # 5. Submit drill trials
+            s, drill_raw = req(
+                "/api/drill/submit",
+                {
+                    "student_id": "c1",
+                    "session_id": "s1",
+                    "skill_id": "visual_dots",
+                    "trials": [
+                        {"target": "كتاب", "chosen": "كتاب", "correct": True, "rt_ms": 820},
+                        {"target": "المدرسة", "chosen": "المدرسة", "correct": True, "rt_ms": 910},
+                    ],
+                },
+            )
+            drill = json.loads(drill_raw.decode("utf-8"))
+            assert drill["accuracy"] == 1.0 and drill["median_rt_ms"] == 865, drill
+
+            # 6. Mandatory rereading comparison (transfer check)
+            s, reread_raw = req("/api/reread/compare", {"session_id": "s1", "student_id": "c1"})
+            reread = json.loads(reread_raw.decode("utf-8"))
+            assert reread["total_confirmed"] == 2 and reread["improved_count"] == 2, reread
+            assert reread["wcpm_after"] > reread["wcpm_before"], reread
+
+            # 7. Adapt endpoint & Disclosure
+            s, adapt_raw = req("/api/adapt", {"text": "استبشر الصياد قرب الساحل", "level": "high", "focus_letters": ["س", "ص"]})
+            adapt = json.loads(adapt_raw.decode("utf-8"))
+            assert "الص" in adapt["display_text"] or "استب" in adapt["display_text"], adapt
+
+            s, disc_raw = req("/api/disclosure")
+            disc = json.loads(disc_raw.decode("utf-8"))
+            assert len(disc["models_and_libraries"]) >= 7
+
+            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    main()
