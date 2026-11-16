@@ -60,7 +60,8 @@ if (urlParams.get("modal")) {
 
 const DEFAULT_MODAL_URL = "https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run";
 let modalEndpointUrl = localStorage.getItem("DYSLEXIA_MODAL_URL") || DEFAULT_MODAL_URL;
-let isStaticMode = false;
+// Automatically run in fast edge static mode on Cloudflare Pages (*.pages.dev), using Modal directly for live mic
+let isStaticMode = window.location.hostname.endsWith(".pages.dev");
 let staticDemoData = null;
 let staticTrackers = {};
 let staticSessions = {};
@@ -240,14 +241,21 @@ function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText
     if (!bw || seen.has(bw)) return;
     seen.add(bw);
     const { distractors, focus_index } = buildStaticDistractors(bw);
+    const target_letter = bw[focus_index] || "";
+    const confused_with = distractors[0] ? distractors[0][focus_index] || "" : "";
     const options = [bw, ...distractors];
     items.push({
       item_id: `i${items.length + 1}`,
       target: bw,
       target_display: WORD_OVERRIDES[bw] || bw,
-      options,
+      letters: Array.from(bw),
       focus_index,
+      target_letter,
+      confused_with,
+      options,
+      distractors,
       confusion: d.skill_id,
+      error_type: d.error_type || "",
       sentence: referenceText,
       sentence_word_index: words.indexOf(bw),
       play_start: d.play_start,
@@ -255,7 +263,7 @@ function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText
     });
   });
   const primarySkill = (confirmedDiags[0] && confirmedDiags[0].skill_id) || "visual_dots";
-  return {
+  const payload = {
     session_id: sessionId,
     student_id: studentId,
     skill_id: primarySkill,
@@ -263,16 +271,25 @@ function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText
     strategy_ar: SKILL_META[primarySkill].strategy_ar,
     items,
   };
+  window.NABRAH_PRACTICE_DATA = payload;
+  return payload;
 }
 
 async function ensureStaticDemoLoaded() {
   if (staticDemoData) return staticDemoData;
-  let res = await fetch("/static/demo/demo_cases.json");
-  if (!res.ok) {
-    res = await fetch("/demo/demo_cases.json");
+  for (const path of ["/demo/demo_cases.json", "/static/demo/demo_cases.json"]) {
+    try {
+      const res = await fetch(path);
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("json")) {
+        staticDemoData = await res.json();
+        return staticDemoData;
+      }
+    } catch {
+      // try next path
+    }
   }
-  staticDemoData = await res.json();
-  return staticDemoData;
+  throw new Error("تعذر تحميل بيانات العرض");
 }
 
 async function handleStaticApi(url, opts = {}) {
@@ -400,7 +417,8 @@ async function api(url, opts = {}) {
   }
   try {
     const res = await fetch(url, opts);
-    if (res.status === 404 && url === "/api/cases") {
+    const ct = res.headers.get("content-type") || "";
+    if ((res.status === 404 || res.status === 405 || !ct.includes("application/json")) && url.startsWith("/api/")) {
       isStaticMode = true;
       return handleStaticApi(url, opts);
     }
@@ -1098,9 +1116,22 @@ async function init() {
     }
   };
 
+  // Listen for external volunteer game completion event (CustomEvent OR iframe postMessage)
   window.addEventListener("practice:done", () => {
     updateRereadPassageDisplay();
     goToStep(4);
+  });
+  window.addEventListener("message", async (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "NABRAH_PRACTICE_DONE") {
+      if (Array.isArray(msg.trials) && msg.trials.length && currentPractice) {
+        drillTrials = msg.trials;
+        await finishPractice();
+      }
+      updateRereadPassageDisplay();
+      goToStep(4);
+    }
   });
 
   el("toggleScaffoldBtn").onclick = () => {

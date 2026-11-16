@@ -198,6 +198,15 @@ def build_practice_items(
         rng.shuffle(options)
 
         focus_idx = find_focus_index(bare_word, confused_pairs, focus_letters)
+        target_letter = bare_word[focus_idx] if 0 <= focus_idx < len(bare_word) else ""
+        confused_with = ""
+        for exp_c, obs_c in confused_pairs:
+            if exp_c == target_letter:
+                confused_with = obs_c
+                break
+        if not confused_with and distractors and 0 <= focus_idx < len(distractors[0]["text"]):
+            confused_with = distractors[0]["text"][focus_idx]
+
         try:
             word_idx = bare_passage_words.index(bare_word)
         except ValueError:
@@ -216,8 +225,12 @@ def build_practice_items(
             "item_id": f"i{len(items) + 1}",
             "target": bare_word,
             "target_display": target_display,
-            "options": options,
+            "letters": list(bare_word),
             "focus_index": focus_idx,
+            "target_letter": target_letter,
+            "confused_with": confused_with,
+            "options": options,
+            "distractors": [d["text"] for d in distractors],
             "confusion": skill_id,
             "error_type": err.get("error_type", ""),
             "sentence": passage_text,
