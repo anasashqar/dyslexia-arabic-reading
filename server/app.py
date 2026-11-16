@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import statistics
@@ -34,8 +35,14 @@ from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
 from core.skills import SKILL_CURRICULUM, classify_event
 from core.storage import (
+    append_history,
+    load_history,
+    load_sessions_cache,
     load_student_store,
+    load_students,
     load_teacher_labels,
+    register_student,
+    save_sessions_cache,
     save_student_store,
     upsert_teacher_labels,
 )
@@ -51,8 +58,8 @@ app.add_middleware(
 
 ADAPTER = TextAdapter()
 TRACKERS, SEEN_SESSIONS = load_student_store()
-PENDING_SESSIONS: Dict[str, dict] = {}
-PRACTICE_SESSIONS: Dict[str, dict] = {}
+PENDING_SESSIONS, PRACTICE_SESSIONS = load_sessions_cache()
+load_students()
 TEACHER_LABELS: List[dict] = load_teacher_labels()
 LOCAL_ALIGNER = None
 
@@ -241,6 +248,7 @@ def _evaluate_pipeline(
     }
 
     PENDING_SESSIONS[session_id] = result
+    save_sessions_cache(PENDING_SESSIONS, PRACTICE_SESSIONS)
     return result
 
 
@@ -294,14 +302,37 @@ class ModalConfigRequest(BaseModel):
     modal_url: str = ""
 
 
+class StudentRegisterRequest(BaseModel):
+    age: Optional[int] = None
+    grade: str = ""
+    consent: bool = False
+
+
 @app.get("/")
-def serve_index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def serve_index():
+    index_path = STATIC_DIR / "index.html"
+    if index_path.exists():
+        return FileResponse(index_path)
+    return {"status": "ok", "service": "dyslexia-api"}
+
+
+@app.get("/health")
+def health_check() -> dict:
+    live_ready = (
+        (LOCAL_ALIGNER is not None)
+        or bool(os.environ.get("MODAL_ANALYZE_URL", "").strip())
+        or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+    )
+    return {"status": "ok", "live_aligner_ready": live_ready}
 
 
 @app.get("/api/cases")
 def list_cases() -> dict:
-    live_ready = bool(os.environ.get("MODAL_ANALYZE_URL", "").strip()) or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+    live_ready = (
+        (LOCAL_ALIGNER is not None)
+        or bool(os.environ.get("MODAL_ANALYZE_URL", "").strip())
+        or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+    )
     return {
         "live_aligner_ready": live_ready,
         "passages": DEMO_DATA["passages"],
@@ -423,6 +454,17 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
     PRACTICE_SESSIONS[body.session_id] = practice_payload
     session["drill"] = practice_payload
     session["skills"] = _tracker_snapshot(tracker)
+    save_sessions_cache(PENDING_SESSIONS, PRACTICE_SESSIONS)
+    append_history({
+        "kind": "confirm",
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "wcpm": session.get("wcpm"),
+        "confirmed_count": len(confirmed_diags),
+        "rejected_count": rejected_count,
+        "words": trouble_words,
+        "primary_skill": primary_skill,
+    })
 
     return {
         "session_id": body.session_id,
@@ -560,6 +602,16 @@ def compare_reread(body: RereadCompareRequest) -> dict:
         })
 
     save_student_store(TRACKERS, SEEN_SESSIONS)
+    append_history({
+        "kind": "reread",
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "simulated": simulated,
+        "wcpm_before": session["wcpm"],
+        "wcpm_after": reread_wcpm,
+        "improved_count": improved_count,
+        "total_confirmed": len(comparisons),
+    })
     return {
         "session_id": body.session_id,
         "student_id": body.student_id,
@@ -574,6 +626,32 @@ def compare_reread(body: RereadCompareRequest) -> dict:
         "reread_events": reread_events,
         "skills": _tracker_snapshot(tracker),
     }
+
+
+@app.get("/api/students")
+def list_students() -> dict:
+    return {"students": load_students()}
+
+
+@app.post("/api/students")
+def create_student(body: StudentRegisterRequest) -> dict:
+    try:
+        row = register_student(age=body.age, grade=body.grade, consent=body.consent)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    _get_tracker(row["code"])
+    save_student_store(TRACKERS, SEEN_SESSIONS)
+    return {"student": row, "students": load_students()}
+
+
+@app.get("/api/history")
+def get_history(student_id: str = "", limit: int = 40) -> dict:
+    rows = load_history()
+    if student_id:
+        rows = [r for r in rows if r.get("student_id") == student_id]
+    n = max(1, min(limit, 200))
+    recent = list(reversed(rows[-n:]))
+    return {"count": len(recent), "history": recent}
 
 
 @app.get("/api/student/{student_id}")
@@ -603,6 +681,83 @@ def set_modal_url(body: ModalConfigRequest) -> dict:
     return {"modal_url": url, "live_aligner_ready": live_ready}
 
 
+def _normalize_to_16k_wav(raw_bytes: bytes, ext: str = ".webm") -> bytes:
+    if len(raw_bytes) < 256:
+        raise HTTPException(status_code=400, detail="التسجيل قصير جداً أو فارغ؛ اضغط تسجيل حي واقرأ الجملة")
+    if not ext.startswith("."):
+        ext = f".{ext}"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        in_path = Path(tmpdir) / f"input{ext}"
+        wav_path = Path(tmpdir) / "norm_16k.wav"
+        in_path.write_bytes(raw_bytes)
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(wav_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        if proc.returncode != 0 or not wav_path.exists():
+            raise HTTPException(status_code=400, detail="تعذر قراءة صيغة الصوت المسجل؛ تأكد من الميكروفون")
+        return wav_path.read_bytes()
+
+
+def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
+    global LOCAL_ALIGNER
+    modal_url = os.environ.get("MODAL_ANALYZE_URL", "").strip()
+    local_enabled = os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
+
+    if LOCAL_ALIGNER is not None or local_enabled:
+        if LOCAL_ALIGNER is None:
+            from core.aligner import ReadingAligner
+
+            LOCAL_ALIGNER = ReadingAligner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wav_path = Path(tmpdir) / "norm_16k.wav"
+            wav_path.write_bytes(wav_bytes)
+            try:
+                return LOCAL_ALIGNER.analyze(str(wav_path), reference_text)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            except Exception as exc:
+                raise HTTPException(status_code=500, detail=f"تعذر تحليل الصوت: {exc}")
+
+    if modal_url:
+        import urllib.error
+        import urllib.request
+
+        target_url = modal_url if modal_url.rstrip("/").endswith("/analyze") else f"{modal_url.rstrip('/')}/analyze"
+        payload = json.dumps({
+            "audio_b64": base64.b64encode(wav_bytes).decode("ascii"),
+            "reference_text": reference_text,
+            "ext": ".wav",
+        }).encode("utf-8")
+        req = urllib.request.Request(target_url, data=payload, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_raw = exc.read().decode("utf-8", errors="ignore")
+            try:
+                msg = json.loads(err_raw).get("detail") or err_raw
+            except Exception:
+                msg = err_raw or str(exc)
+            raise HTTPException(status_code=400 if 400 <= exc.code < 500 else 502, detail=msg)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"تعذر الاتصال بخادم التحليل الصوتي: {exc}")
+
+    raise HTTPException(
+        status_code=503,
+        detail="التحليل الصوتي الحي يتطلب ربط خادم الصوت. اختر إحدى العينات المسجّلة.",
+    )
+
+
+@app.post("/analyze")
+def analyze_raw(body: dict) -> dict:
+    """Direct alignment endpoint accepting `{audio_b64, reference_text, ext}`."""
+    raw_bytes = base64.b64decode(body["audio_b64"])
+    wav_bytes = _normalize_to_16k_wav(raw_bytes, body.get("ext", ".webm"))
+    return _run_aligner_on_wav(wav_bytes, body["reference_text"])
+
+
 @app.post("/api/analyze-live")
 async def analyze_live(
     audio: UploadFile = File(...),
@@ -613,47 +768,11 @@ async def analyze_live(
     is_reread: str = Form("0"),
     base_session_id: str = Form(""),
 ) -> dict:
-    """Convert browser audio via ffmpeg to 16kHz mono WAV and run GPU aligner if enabled."""
-    global LOCAL_ALIGNER
-    modal_url = os.environ.get("MODAL_ANALYZE_URL", "").strip()
-    local_enabled = os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        in_path = Path(tmpdir) / (audio.filename or "rec.webm")
-        wav_path = Path(tmpdir) / "norm_16k.wav"
-        in_path.write_bytes(await audio.read())
-        try:
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(wav_path)],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"تعذر تحويل الصوت: {exc}")
-
-        if modal_url:
-            import base64
-            import urllib.request
-
-            payload = json.dumps({
-                "audio_b64": base64.b64encode(wav_path.read_bytes()).decode("ascii"),
-                "reference_text": reference_text,
-            }).encode("utf-8")
-            req = urllib.request.Request(modal_url, data=payload, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-        elif local_enabled:
-            if LOCAL_ALIGNER is None:
-                from core.aligner import ReadingAligner
-
-                LOCAL_ALIGNER = ReadingAligner()
-            result = LOCAL_ALIGNER.analyze(str(wav_path), reference_text)
-        else:
-            raise HTTPException(
-                status_code=503,
-                detail="التحليل الصوتي الحي يتطلب ربط خادم GPU (MODAL_ANALYZE_URL). اختر إحدى العينات المسجّلة.",
-            )
+    """Convert browser audio via ffmpeg to 16kHz mono WAV and run aligner."""
+    suffix = Path(audio.filename or "rec.webm").suffix or ".webm"
+    raw_bytes = await audio.read()
+    wav_bytes = _normalize_to_16k_wav(raw_bytes, suffix)
+    result = _run_aligner_on_wav(wav_bytes, reference_text)
 
     if is_reread == "1" and base_session_id:
         return compare_reread(
@@ -665,6 +784,12 @@ async def analyze_live(
             )
         )
 
+    audio_data_url = (
+        f"data:audio/wav;base64,{base64.b64encode(wav_bytes).decode('ascii')}"
+        if len(wav_bytes) <= 2_500_000
+        else ""
+    )
+
     return _evaluate_pipeline(
         student_id=student_id,
         session_id=session_id,
@@ -672,6 +797,7 @@ async def analyze_live(
         wcpm=result["wcpm"],
         reference_text=reference_text,
         next_passage=next_passage,
+        audio_url=audio_data_url,
         update_bkt=False,
     )
 

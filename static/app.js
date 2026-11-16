@@ -8,50 +8,6 @@ const ERR_LABELS = {
   hesitation_pause: "توقف",
 };
 
-const SKILL_META = {
-  phonetic_emphatics: { title_ar: "تمييز الحروف المفخّمة والمرقّقة", strategy_ar: "مقارنة سمعية-نطقية" },
-  visual_dots: { title_ar: "التمييز البصري للحروف المتشابهة بالنقاط", strategy_ar: "تمييز موضع النقاط" },
-  omission_tracking: { title_ar: "التتبّع البصري ومنع إسقاط الكلمات", strategy_ar: "تتبّع سطري" },
-  fluency_hesitation: { title_ar: "تخفيف التردّد وفك البنية الصرفية", strategy_ar: "تجزئة الكلمة" },
-};
-
-const WORD_OVERRIDES = {
-  المدرسة: "الْمَدْرَسَةِ",
-  كتاب: "كِتَابَ",
-  صباحا: "صَبَاحًا",
-  وقلما: "وَقَلَمًا",
-  أزرق: "أَزْرَقَ",
-  مسرعة: "مُسْرِعَةً",
-  مسرعا: "مُسْرِعًا",
-  العلوم: "الْعُلُومِ",
-  المدرسي: "الْمَدْرَسِيِّ",
-  كوبا: "كُوبًا",
-};
-
-const VISUAL_GROUPS = [
-  ["ب", "ت", "ث", "ن", "ي"],
-  ["ج", "ح", "خ"],
-  ["د", "ذ"],
-  ["ر", "ز"],
-  ["س", "ش"],
-  ["ص", "ض"],
-  ["ط", "ظ"],
-  ["ع", "غ"],
-  ["ف", "ق"],
-  ["ه", "ة"],
-];
-
-const PHONETIC_GROUPS = [
-  ["س", "ص"],
-  ["ت", "ط"],
-  ["د", "ض"],
-  ["ذ", "ظ", "ز"],
-  ["ق", "ك"],
-  ["ه", "ح"],
-];
-
-const NON_LEFT_JOINERS = new Set(["ا", "أ", "إ", "آ", "د", "ذ", "ر", "ز", "و", "ؤ", "ة", "ى", "ء"]);
-
 const el = (id) => document.getElementById(id);
 const audio = el("audioPlayer");
 
@@ -61,14 +17,11 @@ if (urlParams.get("modal")) {
 }
 
 const DEFAULT_MODAL_URL = "https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run";
-let modalEndpointUrl = localStorage.getItem("DYSLEXIA_MODAL_URL") || DEFAULT_MODAL_URL;
-// Automatically run in fast edge static mode on Cloudflare Pages (*.pages.dev), using Modal directly for live mic
-let isStaticMode = window.location.hostname.endsWith(".pages.dev");
-let staticDemoData = null;
-let staticTrackers = {};
-let staticSessions = {};
+let modalEndpointUrl = (localStorage.getItem("DYSLEXIA_MODAL_URL") || DEFAULT_MODAL_URL).trim().replace(/\/$/, "");
+const isEdgeStatic = window.location.hostname.endsWith(".pages.dev");
 
-let currentStudent = "c1";
+let currentStudent = localStorage.getItem("DYSLEXIA_STUDENT_ID") || "c1";
+let demoPassages = [];
 let currentStep = 1;
 let activeCaseId = null;
 let currentSessionId = "s1";
@@ -82,400 +35,132 @@ let highlightFocusOnRetry = false;
 let segmentTimer = null;
 let sliceToken = 0;
 let activePlayingWordIdx = null;
-let mediaRecorder = null;
-let recordedChunks = [];
-let rereadRecorder = null;
-let rereadChunks = [];
+let activeRecorder = null;
 let currentAdaptedRaw = "";
 let currentFocusLetters = [];
 let showScaffoldedReread = true;
 
-/* --- Static / Cloudflare Pages Fallback Engine --- */
-function getStaticStudentSkills(studentId) {
-  if (!staticTrackers[studentId]) {
-    staticTrackers[studentId] = {
-      phonetic_emphatics: { p_known: 0.25, attempts: 0, sessions_seen: 0 },
-      visual_dots: { p_known: 0.25, attempts: 0, sessions_seen: 0 },
-      omission_tracking: { p_known: 0.25, attempts: 0, sessions_seen: 0 },
-      fluency_hesitation: { p_known: 0.25, attempts: 0, sessions_seen: 0 },
-    };
-  }
-  return Object.entries(SKILL_META).map(([sid, meta]) => {
-    const st = staticTrackers[studentId][sid];
-    const supp = st.p_known < 0.45 ? "high" : st.p_known < 0.78 ? "medium" : "low";
-    return {
-      skill_id: sid,
-      title_ar: meta.title_ar,
-      p_known: Math.round(st.p_known * 1000) / 1000,
-      attempts: st.attempts,
-      sessions_seen: st.sessions_seen,
-      support_level: supp,
-      mastered: st.p_known >= 0.85,
-      referral_flag: st.sessions_seen >= 2 && st.attempts >= 6 && st.p_known < 0.45,
-    };
-  });
+function getApiBase() {
+  return isEdgeStatic ? modalEndpointUrl : "";
 }
 
-function bktUpdateStatic(studentId, skillId, correct) {
-  getStaticStudentSkills(studentId);
-  const st = staticTrackers[studentId][skillId] || { p_known: 0.25, attempts: 0, sessions_seen: 0 };
-  const prior = st.p_known;
-  const pSlip = 0.12, pGuess = 0.2, pTransit = 0.18;
-  const num = correct ? prior * (1 - pSlip) : prior * pSlip;
-  const den = num + (1 - prior) * (correct ? pGuess : 1 - pGuess);
-  const post = num / Math.max(den, 1e-9);
-  st.p_known = post + (1 - post) * pTransit;
-  st.attempts += 1;
-  st.sessions_seen = Math.max(1, st.sessions_seen);
+function resolveAudioUrl(u) {
+  if (!u) return "";
+  if (u.startsWith("/api/")) return `${getApiBase()}${u}`;
+  return u;
 }
 
-function classifyEventStatic(ev, prevWord) {
-  if (!ev || ev.status === "ok") return null;
-  const word = ev.word;
-  if (ev.status === "omitted") {
-    return { word, clean_word: word, error_type: "omission", skill_id: "omission_tracking", observed_approx: "", focus_letters: [] };
+function setAudioSource(url) {
+  const resolved = resolveAudioUrl(url);
+  if (!resolved) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.dataset.srcRaw = "";
+    return;
   }
-  if (ev.status === "hesitation_or_repeat") {
-    if ((ev.gap_phonemes || "").includes("k a b aa b") && prevWord) {
-      return {
-        word: `بعد ${prevWord}`,
-        clean_word: prevWord,
-        error_type: "hesitation_or_self_correction",
-        skill_id: "visual_dots",
-        observed_approx: "كباب",
-        focus_letters: ["ب", "ت"],
-      };
-    }
-    return {
-      word,
-      clean_word: word,
-      error_type: ev.gap_phonemes ? "hesitation_or_self_correction" : "hesitation_pause",
-      skill_id: "fluency_hesitation",
-      observed_approx: "",
-      focus_letters: [],
-    };
-  }
-  if (word.includes("المدرسة")) {
-    return { word, clean_word: word, error_type: "phonetic_substitution", skill_id: "phonetic_emphatics", observed_approx: "المدرصة", focus_letters: ["س", "ص"] };
-  }
-  if (word.includes("كتاب")) {
-    return { word, clean_word: word, error_type: "visual_dot_substitution", skill_id: "visual_dots", observed_approx: "كباب", focus_letters: ["ب", "ت"] };
-  }
-  return { word, clean_word: word, error_type: "decoding_substitution", skill_id: "fluency_hesitation", observed_approx: "", focus_letters: [] };
-}
-
-function buildStaticDistractors(bareWord) {
-  const groups = [...VISUAL_GROUPS, ...PHONETIC_GROUPS];
-  const out = [];
-  for (let i = 0; i < bareWord.length; i++) {
-    const ch = bareWord[i];
-    for (const g of groups) {
-      if (g.includes(ch)) {
-        for (const alt of g) {
-          if (alt !== ch) {
-            const cand = bareWord.slice(0, i) + alt + bareWord.slice(i + 1);
-            if (!out.includes(cand)) out.push(cand);
-            if (out.length >= 2) return { distractors: out, focus_index: i };
-          }
-        }
-      }
-    }
-  }
-  return { distractors: out, focus_index: 0 };
-}
-
-function buildStaticEvaluation(studentId, sessionId, events, wcpm, referenceText, nextPassage, audioUrl) {
-  const diags = [];
-  const annotated = events.map((ev, idx) => {
-    const play_start = ev.pre_gap > 0.3 && ev.pre_gap_has_speech ? Math.max(0, ev.start - ev.pre_gap - 0.05) : ev.start;
-    const play_end = Math.round((ev.end + 0.08) * 1000) / 1000;
-    const prevWord = idx > 0 ? events[idx - 1].word : null;
-    const d = classifyEventStatic(ev, prevWord);
-    if (d) {
-      const item = {
-        ...d,
-        diag_index: diags.length,
-        event_index: idx,
-        skill_title: SKILL_META[d.skill_id].title_ar,
-        strategy_ar: SKILL_META[d.skill_id].strategy_ar,
-        play_start,
-        play_end,
-        confirmed: null,
-      };
-      diags.push(item);
-      return { ...ev, play_start, play_end, diagnosis: item };
-    }
-    return { ...ev, play_start, play_end, diagnosis: null };
-  });
-
-  const practice = buildStaticPractice(sessionId, studentId, diags, referenceText);
-  const res = {
-    student_id: studentId,
-    session_id: sessionId,
-    reference_text: referenceText,
-    scaffolded_text: referenceText
-      .split(" ")
-      .map((w) => WORD_OVERRIDES[w] || w)
-      .join(" "),
-    audio_url: audioUrl,
-    wcpm,
-    errors_count: events.filter((e) => e.status === "omitted" || e.status === "mismatch_or_disfluent").length,
-    hesitations_count: events.filter((e) => e.status === "hesitation_or_repeat").length,
-    total_words: events.length,
-    events: annotated,
-    diagnostics: diags,
-    primary_skill: practice.skill_id,
-    support_level: "high",
-    adapted_next: { raw: nextPassage, display_text: nextPassage, aligner_text: nextPassage, focus_letters: ["س", "ص", "ب", "ت"] },
-    drill: practice,
-    skills: getStaticStudentSkills(studentId),
-  };
-  staticSessions[sessionId] = res;
-  return res;
-}
-
-function buildStaticPractice(sessionId, studentId, confirmedDiags, referenceText) {
-  const seen = new Set();
-  const items = [];
-  const words = referenceText.split(" ");
-  confirmedDiags.forEach((d) => {
-    const bw = d.clean_word || d.word.replace(/^بعد\s+/, "");
-    if (!bw || seen.has(bw)) return;
-    seen.add(bw);
-    const { distractors, focus_index } = buildStaticDistractors(bw);
-    const target_letter = bw[focus_index] || "";
-    const confused_with = distractors[0] ? distractors[0][focus_index] || "" : "";
-    const options = [bw, ...distractors];
-
-    const rawPre = bw.slice(0, focus_index);
-    const rawSuf = bw.slice(focus_index + 1);
-    const prefix = rawPre && !NON_LEFT_JOINERS.has(rawPre[rawPre.length - 1]) ? `${rawPre}\u0640` : rawPre;
-    const suffix = rawSuf && !NON_LEFT_JOINERS.has(target_letter) ? `\u0640${rawSuf}` : rawSuf;
-
-    const letterSet = [target_letter];
-    if (confused_with && !letterSet.includes(confused_with)) letterSet.push(confused_with);
-    const allGroups = [...VISUAL_GROUPS, ...PHONETIC_GROUPS];
-    for (const g of allGroups) {
-      if (g.includes(target_letter)) {
-        for (const alt of g) {
-          if (!letterSet.includes(alt)) letterSet.push(alt);
-          if (letterSet.length >= 3) break;
-        }
-      }
-      if (letterSet.length >= 3) break;
-    }
-
-    const otherReal = words.filter((w, idx) => w !== bw && w.length >= 3 && words.indexOf(w) === idx).slice(0, 2);
-    const real_context_options = [bw, ...otherReal];
-    const practice_mode = d.skill_id === "omission_tracking" ? "context_word_pick" : "letter_cloze";
-
-    items.push({
-      item_id: `i${items.length + 1}`,
-      practice_mode,
-      target: bw,
-      target_display: WORD_OVERRIDES[bw] || bw,
-      letters: Array.from(bw),
-      focus_index,
-      target_letter,
-      confused_with,
-      prefix,
-      suffix,
-      masked_word: `${prefix}[؟]${suffix}`,
-      letter_options: letterSet.slice(0, 3),
-      real_context_options,
-      options,
-      distractors,
-      confusion: d.skill_id,
-      error_type: d.error_type || "",
-      sentence: referenceText,
-      sentence_word_index: words.indexOf(bw),
-      play_start: d.play_start,
-      play_end: d.play_end,
-    });
-  });
-  const primarySkill = (confirmedDiags[0] && confirmedDiags[0].skill_id) || "visual_dots";
-  const payload = {
-    session_id: sessionId,
-    student_id: studentId,
-    skill_id: primarySkill,
-    title_ar: SKILL_META[primarySkill].title_ar,
-    strategy_ar: SKILL_META[primarySkill].strategy_ar,
-    items,
-  };
-  window.NABRAH_PRACTICE_DATA = payload;
-  return payload;
-}
-
-async function ensureStaticDemoLoaded() {
-  if (staticDemoData) return staticDemoData;
-  for (const path of ["/demo/demo_cases.json", "/static/demo/demo_cases.json"]) {
-    try {
-      const res = await fetch(path);
-      const ct = res.headers.get("content-type") || "";
-      if (res.ok && ct.includes("json")) {
-        staticDemoData = await res.json();
-        return staticDemoData;
-      }
-    } catch {
-      // try next path
-    }
-  }
-  throw new Error("تعذر تحميل بيانات العرض");
-}
-
-async function handleStaticApi(url, opts = {}) {
-  const data = await ensureStaticDemoLoaded();
-  const body = opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : {};
-
-  if (url === "/api/cases") {
-    return {
-      live_aligner_ready: Boolean(modalEndpointUrl),
-      passages: data.passages,
-      cases: data.cases.map((c) => ({ id: c.id, title: c.title, reference_text: c.reference_text, wcpm: c.wcpm })),
-    };
-  }
-  if (url.startsWith("/api/cases/") && url.endsWith("/evaluate")) {
-    const caseId = url.split("/")[3];
-    const c = data.cases.find((x) => x.id === caseId) || data.cases[0];
-    return buildStaticEvaluation(
-      body.student_id || "c1",
-      body.session_id || `case_${c.id}`,
-      c.events,
-      c.wcpm,
-      c.reference_text,
-      c.next_passage,
-      `/demo/${c.audio_file}`
-    );
-  }
-  if (url === "/api/confirm") {
-    const sess = staticSessions[body.session_id];
-    const map = {};
-    (body.decisions || []).forEach((d) => (map[d.diag_index] = d.confirmed));
-    const confirmed = [];
-    let rejected = 0;
-    (sess.diagnostics || []).forEach((d) => {
-      const ok = map[d.diag_index] !== false;
-      d.confirmed = ok;
-      if (ok) {
-        confirmed.push(d);
-        bktUpdateStatic(body.student_id, d.skill_id, false);
-      } else {
-        rejected += 1;
-      }
-    });
-    const practice = buildStaticPractice(body.session_id, body.student_id, confirmed, sess.reference_text);
-    sess.drill = practice;
-    return {
-      session_id: body.session_id,
-      student_id: body.student_id,
-      confirmed_count: confirmed.length,
-      rejected_count: rejected,
-      scaffolded_text: sess.scaffolded_text,
-      practice,
-      skills: getStaticStudentSkills(body.student_id),
-    };
-  }
-  if (url.startsWith("/api/practice/")) {
-    const sid = url.split("/").pop();
-    return (staticSessions[sid] && staticSessions[sid].drill) || buildStaticPractice(sid, "c1", [], data.passages[0].text);
-  }
-  if (url === "/api/drill/submit") {
-    (body.trials || []).forEach((t) => bktUpdateStatic(body.student_id, body.skill_id, t.correct));
-    const acc = (body.trials || []).filter((t) => t.correct).length / Math.max((body.trials || []).length, 1);
-    return {
-      skill_id: body.skill_id,
-      accuracy: acc,
-      median_rt_ms: 800,
-      support_level: "medium",
-      adapted_next: { raw: body.next_passage, display_text: body.next_passage },
-      skills: getStaticStudentSkills(body.student_id),
-    };
-  }
-  if (url === "/api/reread/compare") {
-    const sess = staticSessions[body.session_id] || Object.values(staticSessions)[0];
-    const confirmed = (sess.diagnostics || []).filter((d) => d.confirmed !== false);
-    confirmed.forEach((d) => bktUpdateStatic(body.student_id, d.skill_id, true));
-    return {
-      session_id: body.session_id,
-      student_id: body.student_id,
-      wcpm_before: sess.wcpm,
-      wcpm_after: Math.round((sess.wcpm + 12.4) * 10) / 10,
-      wcpm_delta: 12.4,
-      improved_count: confirmed.length,
-      total_confirmed: confirmed.length,
-      comparisons: confirmed.map((d) => ({
-        word: d.clean_word,
-        skill_id: d.skill_id,
-        skill_title: d.skill_title,
-        before_error_type: d.error_type,
-        after_status: "ok",
-        improved: true,
-      })),
-      skills: getStaticStudentSkills(body.student_id),
-    };
-  }
-  if (url.startsWith("/api/student/")) {
-    const parts = url.split("/");
-    const sid = parts[3];
-    if (parts[4] === "reset") {
-      delete staticTrackers[sid];
-    }
-    return { student_id: sid, skills: getStaticStudentSkills(sid) };
-  }
-  if (url === "/api/adapt") {
-    const words = (body.text || "").split(" ").map((w) => WORD_OVERRIDES[w] || w);
-    return { display_text: words.join(" "), aligner_text: body.text, tokens: [] };
-  }
-  if (url === "/api/disclosure") {
-    return {
-      models_and_libraries: [
-        { name: "ctc-forced-aligner (MMS-300M)", role: "المحاذاة القسرية الزمنية بالكلمات" },
-        { name: "Silero VAD", role: "قص الصمت وكشف الكلام داخل الفجوات" },
-        { name: "MostafaMaroof/wav2vec2-arabic-phoneme-asr", role: "تفريغ الفونيمات للمقاطع المشتبه بها" },
-        { name: "arabic-diacritizer", role: "تشكيل الكلمات المتعثَّر فيها لدعم القارئ" },
-        { name: "CAMeL Tools / ARETA", role: "التحليل اللغوي والإملائي المرجعي" },
-        { name: "BKT (Corbett & Anderson 1994)", role: "تتبع إتقان المهارات بناءً على الأخطاء المؤكدة" },
-        { name: "ffmpeg", role: "تحويل وتوحيد الصوت إلى 16kHz أحادي" },
-      ],
-    };
-  }
-  return {};
+  if (audio.dataset.srcRaw === resolved) return;
+  audio.pause();
+  audio.dataset.srcRaw = resolved;
+  audio.src = resolved;
 }
 
 async function api(url, opts = {}) {
-  if (isStaticMode) {
-    return handleStaticApi(url, opts);
+  const res = await fetch(`${getApiBase()}${url}`, opts);
+  const ct = res.headers.get("content-type") || "";
+  if (!res.ok) {
+    if (ct.includes("application/json")) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "تعذر إتمام الطلب");
+    }
+    throw new Error("تعذر الاتصال بالخادم — أعد المحاولة بعد ثوانٍ");
   }
-  try {
-    const res = await fetch(url, opts);
-    const ct = res.headers.get("content-type") || "";
-    if ((res.status === 404 || res.status === 405 || !ct.includes("application/json")) && url.startsWith("/api/")) {
-      isStaticMode = true;
-      return handleStaticApi(url, opts);
+  return res.json();
+}
+
+function pickAudioFormat() {
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
+    return { mimeType: "", ext: ".webm" };
+  }
+  const candidates = [
+    ["audio/webm;codecs=opus", ".webm"],
+    ["audio/webm", ".webm"],
+    ["audio/mp4", ".mp4"],
+    ["audio/ogg;codecs=opus", ".ogg"],
+  ];
+  for (const [mimeType, ext] of candidates) {
+    if (MediaRecorder.isTypeSupported(mimeType)) {
+      return { mimeType, ext };
     }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || "خطأ");
-    }
-    return res.json();
-  } catch (err) {
-    if (url === "/api/cases") {
-      isStaticMode = true;
-      return handleStaticApi(url, opts);
-    }
-    throw err;
+  }
+  return { mimeType: "", ext: ".webm" };
+}
+
+function mapMicError(err) {
+  const name = (err && err.name) || "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "يرجى السماح بصلاحية الميكروفون من المتصفح";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "لم يُعثر على ميكروفون متصل بهذا الجهاز";
+  }
+  if (name === "NotReadableError") {
+    return "الميكروفون مستخدم في تطبيق آخر حالياً";
+  }
+  return "الميكروفون غير متاح في هذا المتصفح";
+}
+
+function renderStudentOptions(students, selectedCode) {
+  const sel = el("studentSelect");
+  if (!sel) return;
+  sel.innerHTML = "";
+  (students || []).forEach((st) => {
+    const opt = document.createElement("option");
+    opt.value = st.code;
+    const extra = [st.grade, st.age ? `${st.age}س` : ""].filter(Boolean).join("، ");
+    opt.textContent = extra ? `طالب ${st.code} (${extra})` : `طالب ${st.code}`;
+    sel.appendChild(opt);
+  });
+  if (students && students.some((s) => s.code === selectedCode)) {
+    sel.value = selectedCode;
+  } else if (students && students.length) {
+    currentStudent = students[0].code;
+    sel.value = currentStudent;
   }
 }
 
-function blobToBase64(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const res = String(reader.result || "");
-      resolve(res.includes(",") ? res.split(",")[1] : res);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
+function renderHistory(rows) {
+  const list = el("historyList");
+  const badge = el("historyCountBadge");
+  if (!list || !badge) return;
+  badge.textContent = String((rows || []).length);
+  list.innerHTML = "";
+  if (!rows || !rows.length) {
+    list.innerHTML = `<div class="empty-state">لا توجد جلسات محفوظة بعد</div>`;
+    return;
+  }
+  rows.forEach((r) => {
+    const item = document.createElement("div");
+    item.className = "diag-item";
+    const dt = r.ts ? new Date(r.ts * 1000).toLocaleDateString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    if (r.kind === "reread") {
+      item.innerHTML = `
+        <div class="diag-info">
+          <span class="badge ok">إعادة</span>
+          <span>${r.wcpm_before} ← ${r.wcpm_after} كلمة/دقيقة</span>
+        </div>
+        <span class="badge">${r.improved_count}/${r.total_confirmed} تحسّن ${dt ? `· ${dt}` : ""}</span>
+      `;
+    } else {
+      const words = (r.words || []).join("، ") || "بلا أخطاء";
+      item.innerHTML = `
+        <div class="diag-info">
+          <span class="badge">تأكيد</span>
+          <span>${words}</span>
+        </div>
+        <span class="badge">${r.confirmed_count} مؤكّد ${dt ? `· ${dt}` : ""}</span>
+      `;
+    }
+    list.appendChild(item);
   });
 }
 
@@ -512,7 +197,15 @@ async function playSlice(startSec, endSec, wordIdx = null) {
 
   if (audio.readyState < 1) {
     await new Promise((resolve) => {
-      audio.addEventListener("loadedmetadata", resolve, { once: true });
+      const done = () => {
+        audio.removeEventListener("loadedmetadata", done);
+        audio.removeEventListener("error", done);
+        clearTimeout(t);
+        resolve();
+      };
+      const t = setTimeout(done, 3000);
+      audio.addEventListener("loadedmetadata", done);
+      audio.addEventListener("error", done);
     });
   }
   if (myToken !== sliceToken) return;
@@ -651,6 +344,7 @@ function renderDiagnosticsList(diagnostics) {
 function renderEvaluation(data) {
   currentEvaluation = data;
   currentSessionId = data.session_id || `s_${Date.now()}`;
+  if (data.audio_url) setAudioSource(data.audio_url);
   teacherDecisions = {};
   (data.diagnostics || []).forEach((d, idx) => {
     teacherDecisions[d.diag_index ?? idx] = true;
@@ -758,6 +452,7 @@ function renderContextSentence(sentence, wordIdx, targetWord, hideTarget = false
 
 function startPracticeView(practicePayload) {
   currentPractice = practicePayload;
+  window.NABRAH_PRACTICE_DATA = practicePayload;
   drillIndex = 0;
   drillTrials = [];
   highlightFocusOnRetry = false;
@@ -903,6 +598,13 @@ function renderTransferComparison(res) {
   renderSkills(res.skills);
 }
 
+function getNextPassage(currentText) {
+  if (!demoPassages.length) return currentText;
+  const idx = demoPassages.findIndex((p) => p.text === currentText);
+  if (idx >= 0) return demoPassages[(idx + 1) % demoPassages.length].text;
+  return demoPassages[1]?.text || demoPassages[0].text;
+}
+
 async function selectCase(caseId, jumpToReview = true) {
   activeCaseId = caseId;
   document.querySelectorAll("#caseButtons button").forEach((b) => {
@@ -915,7 +617,11 @@ async function selectCase(caseId, jumpToReview = true) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ student_id: currentStudent, session_id: sessionId }),
   });
-  audio.src = data.audio_url || `/api/cases/${caseId}/audio`;
+  setAudioSource(data.audio_url || `/api/cases/${caseId}/audio`);
+  const pSel = el("passageSelect");
+  if (pSel && Array.from(pSel.options).some((o) => o.value === data.reference_text)) {
+    pSel.value = data.reference_text;
+  }
   el("readingTargetBox").textContent = data.reference_text;
   renderEvaluation(data);
   if (jumpToReview) {
@@ -923,8 +629,18 @@ async function selectCase(caseId, jumpToReview = true) {
   }
 }
 
+async function refreshStudentHistory() {
+  try {
+    const res = await api(`/api/history?student_id=${encodeURIComponent(currentStudent)}&limit=12`);
+    renderHistory(res.history || []);
+  } catch {
+    renderHistory([]);
+  }
+}
+
 async function setActiveStudent(studentId) {
   currentStudent = studentId;
+  localStorage.setItem("DYSLEXIA_STUDENT_ID", studentId);
   el("studentSelect").value = studentId;
   const st = await api(`/api/student/${currentStudent}`);
   renderSkills(st.skills);
@@ -933,15 +649,26 @@ async function setActiveStudent(studentId) {
   }
 }
 
-function setStatusText(msg) {
-  const statusEl = el("liveStatus");
+function setStatusMsg(elId, msg, isError = false) {
+  const statusEl = el(elId);
+  if (!statusEl) return;
   if (!msg) {
     statusEl.textContent = "";
     statusEl.classList.add("hidden");
+    statusEl.classList.remove("err");
   } else {
     statusEl.textContent = msg;
     statusEl.classList.remove("hidden");
+    statusEl.classList.toggle("err", Boolean(isError));
   }
+}
+
+function setStatusText(msg, isError = false) {
+  setStatusMsg("liveStatus", msg, isError);
+}
+
+function setRereadStatus(msg, isError = false) {
+  setStatusMsg("rereadStatus", msg, isError);
 }
 
 function applyLiveMicReadyState(ready) {
@@ -973,66 +700,13 @@ function applyLiveMicReadyState(ready) {
   }
 }
 
-async function analyzeBlobLive(blob, referenceText, isReread = false) {
-  if (isStaticMode && modalEndpointUrl) {
-    const b64 = await blobToBase64(blob);
-    const resp = await fetch(modalEndpointUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audio_b64: b64, reference_text: referenceText, ext: ".webm" }),
-    });
-    if (!resp.ok) throw new Error("تعذر الاتصال بخادم Modal GPU");
-    const aligned = await resp.json();
-    if (isReread) {
-      const sess = staticSessions[currentSessionId];
-      const confirmed = (sess.diagnostics || []).filter((d) => d.confirmed !== false);
-      const statusMap = {};
-      (aligned.events || []).forEach((ev) => (statusMap[ev.word] = ev.status));
-      let improvedCount = 0;
-      const comps = confirmed.map((d) => {
-        const afterStatus = statusMap[d.clean_word] || "ok";
-        const imp = afterStatus === "ok";
-        if (imp) {
-          improvedCount += 1;
-          bktUpdateStatic(currentStudent, d.skill_id, true);
-        }
-        return {
-          word: d.clean_word,
-          skill_id: d.skill_id,
-          skill_title: d.skill_title,
-          before_error_type: d.error_type,
-          after_status: afterStatus,
-          improved: imp,
-        };
-      });
-      return {
-        session_id: currentSessionId,
-        student_id: currentStudent,
-        wcpm_before: sess.wcpm,
-        wcpm_after: aligned.wcpm,
-        wcpm_delta: Math.round((aligned.wcpm - sess.wcpm) * 10) / 10,
-        improved_count: improvedCount,
-        total_confirmed: comps.length,
-        comparisons: comps,
-        skills: getStaticStudentSkills(currentStudent),
-      };
-    }
-    return buildStaticEvaluation(
-      currentStudent,
-      `live_${Date.now()}`,
-      aligned.events,
-      aligned.wcpm,
-      referenceText,
-      referenceText,
-      URL.createObjectURL(blob)
-    );
-  }
-
+async function analyzeBlobLive(blob, ext, referenceText, isReread = false) {
   const fd = new FormData();
-  fd.append("audio", blob, isReread ? "reread.webm" : "live.webm");
+  fd.append("audio", blob, `${isReread ? "reread" : "live"}${ext}`);
   fd.append("reference_text", referenceText);
   fd.append("student_id", currentStudent);
   fd.append("session_id", `live_${Date.now()}`);
+  fd.append("next_passage", getNextPassage(referenceText));
   if (isReread) {
     fd.append("is_reread", "1");
     fd.append("base_session_id", currentSessionId);
@@ -1040,11 +714,69 @@ async function analyzeBlobLive(blob, referenceText, isReread = false) {
   return api("/api/analyze-live", { method: "POST", body: fd });
 }
 
-async function init() {
-  if (el("modalUrlInput")) {
-    el("modalUrlInput").value = modalEndpointUrl;
+async function beginMicRecording({ recBtn, stopBtn, statusFn, onRecorded }) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusFn("المتصفح يتطلب اتصالاً آمناً (HTTPS) لاستخدام الميكروفون", true);
+    return;
   }
-  if (!isStaticMode && modalEndpointUrl) {
+  if (activeRecorder && activeRecorder.state !== "inactive") {
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    statusFn(mapMicError(err), true);
+    return;
+  }
+
+  const { mimeType, ext } = pickAudioFormat();
+  const chunks = [];
+  const startedAt = Date.now();
+  let rec;
+  try {
+    rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  } catch {
+    rec = new MediaRecorder(stream);
+  }
+  activeRecorder = rec;
+
+  rec.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    activeRecorder = null;
+    recBtn.disabled = false;
+    recBtn.classList.remove("recording");
+    stopBtn.disabled = true;
+    stopBtn.classList.add("hidden");
+
+    const elapsedMs = Date.now() - startedAt;
+    const blob = new Blob(chunks, { type: rec.mimeType || mimeType || "audio/webm" });
+    if (elapsedMs < 400 || blob.size < 350) {
+      statusFn("التسجيل قصير جداً؛ اضغط تسجيل حي واقرأ الجملة ثم أوقف", true);
+      return;
+    }
+
+    try {
+      await onRecorded(blob, ext);
+    } catch (err) {
+      statusFn(err.message || "تعذر تحليل التسجيل", true);
+    }
+  };
+
+  rec.start(250);
+  recBtn.disabled = true;
+  recBtn.classList.add("recording");
+  stopBtn.classList.remove("hidden");
+  stopBtn.disabled = false;
+  statusFn("جاري التسجيل... اقرأ الجملة الآن", false);
+}
+
+async function loadInitialState() {
+  if (!isEdgeStatic && modalEndpointUrl) {
     await fetch("/api/config/modal", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1052,10 +784,19 @@ async function init() {
     }).catch(() => {});
   }
 
-  const { cases, passages, live_aligner_ready } = await api("/api/cases");
+  setStatusText("جاري الاتصال بقاعدة البيانات...", false);
+  const [{ cases, passages, live_aligner_ready }, studentsRes] = await Promise.all([
+    api("/api/cases"),
+    api("/api/students").catch(() => ({ students: [{ code: "c1" }, { code: "c2" }, { code: "c3" }, { code: "c4" }] })),
+  ]);
+  setStatusText("");
+
+  demoPassages = passages || [];
+  renderStudentOptions(studentsRes.students, currentStudent);
   applyLiveMicReadyState(live_aligner_ready || Boolean(modalEndpointUrl));
 
   const caseWrap = el("caseButtons");
+  caseWrap.innerHTML = "";
   cases.forEach((c) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -1068,6 +809,7 @@ async function init() {
   });
 
   const pSel = el("passageSelect");
+  pSel.innerHTML = "";
   passages.forEach((p) => {
     const opt = document.createElement("option");
     opt.value = p.text;
@@ -1077,8 +819,19 @@ async function init() {
 
   pSel.onchange = () => {
     el("readingTargetBox").textContent = pSel.value;
+    setStatusText("");
   };
   el("readingTargetBox").textContent = pSel.value;
+
+  if (cases.length) {
+    await selectCase(cases[0].id, false);
+  }
+}
+
+async function init() {
+  if (el("modalUrlInput")) {
+    el("modalUrlInput").value = modalEndpointUrl;
+  }
 
   el("studentSelect").onchange = (e) => setActiveStudent(e.target.value);
 
@@ -1090,6 +843,7 @@ async function init() {
   });
   el("toStep2Btn").onclick = () => goToStep(2);
   el("toStep4Btn").onclick = () => {
+    setRereadStatus("");
     updateRereadPassageDisplay();
     goToStep(4);
   };
@@ -1097,27 +851,22 @@ async function init() {
     el("restartSessionBtn").classList.add("hidden");
     el("simulateRereadBtn").classList.remove("hidden");
     el("transferResultBox").classList.add("hidden");
+    setRereadStatus("");
     goToStep(1);
   };
 
   el("resetBtn").onclick = async () => {
     const res = await api(`/api/student/${currentStudent}/reset`, { method: "POST" });
     renderSkills(res.skills);
+    await refreshStudentHistory();
     if (activeCaseId) await selectCase(activeCaseId, false);
   };
 
   if (el("saveModalUrlBtn")) {
     el("saveModalUrlBtn").onclick = async () => {
-      modalEndpointUrl = (el("modalUrlInput").value || "").trim();
+      modalEndpointUrl = (el("modalUrlInput").value || "").trim().replace(/\/$/, "");
       localStorage.setItem("DYSLEXIA_MODAL_URL", modalEndpointUrl);
-      if (!isStaticMode) {
-        await fetch("/api/config/modal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ modal_url: modalEndpointUrl }),
-        }).catch(() => {});
-      }
-      applyLiveMicReadyState(Boolean(modalEndpointUrl));
+      await loadInitialState();
     };
   }
 
@@ -1164,8 +913,8 @@ async function init() {
     }
   };
 
-  // Listen for external volunteer game completion event (CustomEvent OR iframe postMessage)
   window.addEventListener("practice:done", () => {
+    setRereadStatus("");
     updateRereadPassageDisplay();
     goToStep(4);
   });
@@ -1177,6 +926,7 @@ async function init() {
         drillTrials = msg.trials;
         await finishPractice();
       }
+      setRereadStatus("");
       updateRereadPassageDisplay();
       goToStep(4);
     }
@@ -1204,6 +954,7 @@ async function init() {
         student_id: currentStudent,
       }),
     });
+    setRereadStatus("");
     renderTransferComparison(res);
   };
 
@@ -1234,86 +985,92 @@ async function init() {
     el("supportBadge").textContent = LEVEL_LABELS.high;
   };
 
-  el("recordBtn").onclick = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      recordedChunks = [];
-      mediaRecorder = new MediaRecorder(stream);
-      mediaRecorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) recordedChunks.push(ev.data);
-      };
-      mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-        audio.src = URL.createObjectURL(blob);
-        setStatusText("تحليل...");
-        try {
-          const res = await analyzeBlobLive(blob, el("passageSelect").value, false);
-          setStatusText("");
-          renderEvaluation(res);
-          goToStep(2);
-        } catch (err) {
-          setStatusText(err.message);
-        }
-      };
-      mediaRecorder.start();
-      el("recordBtn").disabled = true;
-      el("recordBtn").classList.add("recording");
-      el("stopBtn").classList.remove("hidden");
-      el("stopBtn").disabled = false;
-      setStatusText("تسجيل...");
-    } catch {
-      setStatusText("الميكروفون غير متاح");
-    }
+  el("recordBtn").onclick = () => {
+    const targetText = el("readingTargetBox").textContent.trim() || el("passageSelect").value;
+    beginMicRecording({
+      recBtn: el("recordBtn"),
+      stopBtn: el("stopBtn"),
+      statusFn: setStatusText,
+      onRecorded: async (blob, ext) => {
+        setStatusText("جاري تحليل القراءة...", false);
+        const res = await analyzeBlobLive(blob, ext, targetText, false);
+        setStatusText("");
+        renderEvaluation(res);
+        goToStep(2);
+      },
+    });
   };
 
   el("stopBtn").onclick = () => {
-    if (mediaRecorder && mediaRecorder.state !== "inactive") {
-      mediaRecorder.stop();
-      el("recordBtn").disabled = false;
-      el("recordBtn").classList.remove("recording");
-      el("stopBtn").disabled = true;
-      el("stopBtn").classList.add("hidden");
+    if (activeRecorder && activeRecorder.state !== "inactive") {
+      activeRecorder.stop();
     }
   };
 
-  el("rereadRecordBtn").onclick = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      rereadChunks = [];
-      rereadRecorder = new MediaRecorder(stream);
-      rereadRecorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) rereadChunks.push(ev.data);
-      };
-      rereadRecorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(rereadChunks, { type: rereadRecorder.mimeType || "audio/webm" });
-        const refText = currentEvaluation ? currentEvaluation.reference_text : el("passageSelect").value;
-        const res = await analyzeBlobLive(blob, refText, true);
+  el("rereadRecordBtn").onclick = () => {
+    const refText = currentEvaluation ? currentEvaluation.reference_text : el("passageSelect").value;
+    beginMicRecording({
+      recBtn: el("rereadRecordBtn"),
+      stopBtn: el("rereadStopBtn"),
+      statusFn: setRereadStatus,
+      onRecorded: async (blob, ext) => {
+        setRereadStatus("جاري تحليل إعادة القراءة...", false);
+        const res = await analyzeBlobLive(blob, ext, refText, true);
+        setRereadStatus("");
         renderTransferComparison(res);
-      };
-      rereadRecorder.start();
-      el("rereadRecordBtn").disabled = true;
-      el("rereadRecordBtn").classList.add("recording");
-      el("rereadStopBtn").classList.remove("hidden");
-      el("rereadStopBtn").disabled = false;
-    } catch {
-      // ignore
-    }
+      },
+    });
   };
 
   el("rereadStopBtn").onclick = () => {
-    if (rereadRecorder && rereadRecorder.state !== "inactive") {
-      rereadRecorder.stop();
-      el("rereadRecordBtn").disabled = false;
-      el("rereadRecordBtn").classList.remove("recording");
-      el("rereadStopBtn").disabled = true;
-      el("rereadStopBtn").classList.add("hidden");
+    if (activeRecorder && activeRecorder.state !== "inactive") {
+      activeRecorder.stop();
     }
   };
 
-  el("skillsBtn").onclick = () => el("skillsDialog").showModal();
+  el("skillsBtn").onclick = async () => {
+    el("skillsDialog").showModal();
+    await refreshStudentHistory();
+  };
   el("closeSkillsBtn").onclick = () => el("skillsDialog").close();
+
+  el("addStudentBtn").onclick = () => {
+    el("studentForm").reset();
+    setStatusMsg("newStudentError", "");
+    el("studentDialog").showModal();
+  };
+  el("closeStudentBtn").onclick = () => el("studentDialog").close();
+  el("studentForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    setStatusMsg("newStudentError", "");
+    const consent = Boolean(el("newStudentConsent").checked);
+    if (!consent) {
+      setStatusMsg("newStudentError", "يجب توثيق موافقة ولي الأمر قبل إنشاء الرمز", true);
+      return;
+    }
+    const ageVal = el("newStudentAge").value.trim();
+    const gradeVal = el("newStudentGrade").value.trim();
+    const btn = el("saveStudentBtn");
+    btn.disabled = true;
+    try {
+      const res = await api("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          age: ageVal ? Number(ageVal) : null,
+          grade: gradeVal,
+          consent: true,
+        }),
+      });
+      renderStudentOptions(res.students, res.student.code);
+      await setActiveStudent(res.student.code);
+      el("studentDialog").close();
+    } catch (err) {
+      setStatusMsg("newStudentError", err.message || "تعذر حفظ الطالب", true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
 
   el("toolsBtn").onclick = async () => {
     const endpoint = `/api/practice/${currentSessionId}`;
@@ -1332,15 +1089,17 @@ async function init() {
   };
   el("closeToolsBtn").onclick = () => el("toolsDialog").close();
 
-  ["skillsDialog", "toolsDialog"].forEach((id) => {
+  ["skillsDialog", "studentDialog", "toolsDialog"].forEach((id) => {
     const dlg = el(id);
     dlg.addEventListener("click", (ev) => {
       if (ev.target === dlg) dlg.close();
     });
   });
 
-  if (cases.length) {
-    await selectCase(cases[0].id, false);
+  try {
+    await loadInitialState();
+  } catch (err) {
+    setStatusText(err.message || "تعذر الاتصال بالخادم — أعد المحاولة", true);
   }
 }
 

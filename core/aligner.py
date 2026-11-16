@@ -94,6 +94,7 @@ class ReadingAligner:
 
     def analyze(self, audio_path: str, reference_text: str) -> Dict[str, Any]:
         """Analyze one 16kHz mono WAV recording against its reference Arabic passage."""
+        import numpy as np
         import soundfile as sf
         import torch
         from ctc_forced_aligner import (
@@ -104,15 +105,26 @@ class ReadingAligner:
             preprocess_text,
         )
 
+        clean_ref = strip_diacritics(reference_text).strip()
+        if not clean_ref:
+            raise ValueError("النص المرجعي فارغ")
+
         self.load_models()
         raw_np, sr = sf.read(audio_path, dtype="float32")
         if sr != 16000:
             raise ValueError(f"Expected 16kHz audio, got {sr}Hz for {audio_path}")
+        if getattr(raw_np, "ndim", 1) > 1:
+            raw_np = raw_np.mean(axis=1)
+        if len(raw_np) < int(0.35 * sr):
+            raise ValueError("التسجيل قصير جداً؛ اقرأ الجملة بصوت مسموع ثم أوقف التسجيل")
+        if float(np.max(np.abs(raw_np))) < 1e-4:
+            raise ValueError("لم يُلتقط صوت من الميكروفون؛ تأكد من إلغاء الكتم وأعد المحاولة")
 
         trimmed_np, offset_sec = self._trim_edges(raw_np, sr=sr)
+        if len(trimmed_np) < int(0.35 * sr):
+            trimmed_np, offset_sec = raw_np, 0.0
         wave = torch.from_numpy(trimmed_np).to(dtype=self._align_model.dtype, device=self._align_model.device)
 
-        clean_ref = strip_diacritics(reference_text)
         tokens_starred, text_starred = preprocess_text(clean_ref, romanize=True, language="ara")
         emissions, stride = generate_emissions(self._align_model, wave, batch_size=16)
         segments, scores, blank = get_alignments(emissions, tokens_starred, self._align_tok)

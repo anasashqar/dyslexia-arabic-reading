@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -137,7 +138,29 @@ def main() -> None:
             disc = json.loads(disc_raw.decode("utf-8"))
             assert len(disc["models_and_libraries"]) >= 7
 
-            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure")
+            # 8. Student registry (requires consent) & persisted session history
+            s, st_raw = req("/api/students")
+            st_data = json.loads(st_raw.decode("utf-8"))
+            assert [r["code"] for r in st_data["students"][:4]] == ["c1", "c2", "c3", "c4"]
+
+            try:
+                req("/api/students", {"age": 8, "grade": "الثالث", "consent": False})
+                raise AssertionError("Should reject student registration without parental consent")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 400
+
+            s, created_raw = req("/api/students", {"age": 8, "grade": "الثالث", "consent": True})
+            created = json.loads(created_raw.decode("utf-8"))
+            assert created["student"]["code"] == "c5" and created["student"]["consent"] is True
+
+            s, hist_raw = req("/api/history?student_id=c1")
+            hist = json.loads(hist_raw.decode("utf-8"))
+            assert hist["count"] >= 2 and {h["kind"] for h in hist["history"]} >= {"confirm", "reread"}, hist
+            assert (Path(tmp_data_dir) / "students.json").exists()
+            assert (Path(tmp_data_dir) / "history.json").exists()
+            assert (Path(tmp_data_dir) / "sessions_cache.json").exists()
+
+            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure")
         finally:
             proc.terminate()
             try:
