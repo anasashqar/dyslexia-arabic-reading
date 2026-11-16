@@ -2,21 +2,17 @@
 
 المرجع الدائم المضغوط هو [AGENTS.md](file:///d:/Projects/دسلكسيا/AGENTS.md) — اقرأه أولاً وحدّثه بالاستبدال (حد أقصى 90 سطراً).
 
-## الحالة الراهنة (`d:\Projects\دسلكسيا\dyslexia`)
-- **مستودع GitHub (خاص، مرفوع ومربوط بـ `origin/main`):**
+## الروابط الحية المنشورة والمختبرة
+- **الواجهة الحية (Cloudflare Pages — مربوطة بـ `origin/main`):**
+  1. `https://nabrah.pages.dev`
+  2. `https://dyslexia-ar.pages.dev`
+- **خادم التحليل الصوتي الحي (Modal Serverless — منشور ومربوط افتراضياً بالواجهة والخادم المحلي):**
+  `https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run`
+- **مستودع GitHub (خاص):**
   `https://github.com/anasashqar/dyslexia-arabic-reading`
-- **Cloudflare Pages جاهز للنشر المباشر من GitHub:**
-  - مجلد البناء/النشر: `static` (يضم `_redirects` و`demo/demo_cases.json` و`demo/reading_01..03.wav` ومحرك عمل كامل داخل المتصفح + ربط مباشر بـ `Modal GPU`).
-- **Modal GPU (`server/modal_aligner.py`):**
-  - حزمة `modal 1.6.4` مثبّتة في `.venv`، والملف يدعم تحويل الصوت عبر `ffmpeg` داخل الحاوية والاتصال المباشر من كلٍّ من `FastAPI` و`Cloudflare Pages`.
 
-## خطوتان فقط لتفعيل الروابط الحية (بانتظار تسجيل دخولك في المتصفح)
-1. **تفعيل ونشر Modal GPU:**
-   ```powershell
-   cd d:\Projects\دسلكسيا\dyslexia
-   .\.venv\Scripts\python.exe -m modal setup
-   .\.venv\Scripts\python.exe -m modal deploy server/modal_aligner.py
-   ```
-   ثم انسخ الرابط الناتج (`https://...modal.run`) والصقه في نافذة **`الأدوات` ← `خادم الصوت الحي (Modal GPU)`** داخل الواجهة.
-2. **نشر Cloudflare Pages:**
-   من لوحة Cloudflare ← **Workers & Pages** ← **Create** ← **Pages** ← **Connect to Git** ← اختر المستودع `anasashqar/dyslexia-arabic-reading` ← ضع **Build output directory** = `static` ← اضغط **Save and Deploy**.
+## المتبقي لإغلاق تسليم 1 ديسمبر (أولويات 17–30 نوفمبر)
+1. **جمع تسجيلات الأطفال الأربعة (`c1..c4`)** بموافقة الأهل المكتوبة وفق [recording_protocol.md](file:///d:/Projects/دسلكسيا/dyslexia/tests/recording_protocol.md)، ثم تشغيل:
+   `python tests/ingest_children.py --audio-dir tests/children_audio`
+2. **مراجعة مختص الدسلكسيا لجدول المهارات في `core/skills.py`.**
+3. **دمج لعبة الفريق المتطوع قبل 26 نوفمبر** (أو اعتماد التدريب التفاعلي المدمج الحالي)، وتوقيع إقرار الملكية الفكرية، وتصوير فيديو العرض (2–3 دقائق)، وإغلاق [submission_draft.md](file:///d:/Projects/دسلكسيا/dyslexia/submission_draft.md).

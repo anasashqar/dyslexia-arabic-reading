@@ -168,10 +168,20 @@ class ReadingAligner:
                 status = "ok"
 
             word_ph = ""
-            if "low_alignment_score" in flags or "prolonged_or_stuttered" in flags:
+            has_emphatic_candidate = any(c in w["text"] for c in "سصتطدضذظ")
+            if "low_alignment_score" in flags or "prolonged_or_stuttered" in flags or (status == "ok" and has_emphatic_candidate):
                 s_i = max(0, int((w["start"] - 0.05) * sr))
                 e_i = min(len(raw_np), int((w["end"] + 0.05) * sr))
                 word_ph = self._decode_phonemes(raw_np[s_i:e_i])
+                if status == "ok" and word_ph:
+                    ph_tokens = set(word_ph.split())
+                    word_has_emph = any(c in w["text"] for c in "صضطظ")
+                    obs_has_emph = bool(ph_tokens & {"S", "D", "T", "Z", "SS", "DD", "TT", "ZZ"})
+                    if obs_has_emph and not word_has_emph:
+                        status = "mismatch_or_disfluent"
+                        flags.append("emphatic_phoneme_mismatch")
+                    else:
+                        word_ph = ""
 
             events.append(
                 WordEvent(
