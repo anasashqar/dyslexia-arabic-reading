@@ -1,14 +1,7 @@
-"""Modal serverless GPU endpoint for ReadingAligner (T4 GPU, pre-baked weights, direct browser & FastAPI support).
+"""Modal serverless GPU endpoint for ReadingAligner (T4 GPU, pre-baked weights, CORS-enabled).
 
-Authenticate once (opens browser):
-    .\.venv\Scripts\python.exe -m modal setup
 Deploy:
     .\.venv\Scripts\python.exe -m modal deploy server/modal_aligner.py
-
-Supports:
-1. FastAPI backend forwarding (`{"audio_b64": "...", "reference_text": "..."}`)
-2. Direct Cloudflare Pages browser microphone POST (`{"audio_b64": "...", "reference_text": "...", "full_pipeline": true}`)
-   with automatic `ffmpeg` conversion to 16kHz mono WAV inside the container.
 """
 
 from __future__ import annotations
@@ -51,7 +44,6 @@ image = (
         "transformers",
         "soundfile",
         "numpy",
-        "arabic-diacritizer==1.0.0",
         "fastapi[standard]",
         "git+https://github.com/MahmoudAshraf97/ctc-forced-aligner.git",
     )
@@ -62,7 +54,7 @@ image = (
 app = modal.App("dyslexia-reading-aligner", image=image)
 
 
-@app.cls(gpu="T4", scaledown_window=180)
+@app.cls(cpu=4.0, memory=8192, scaledown_window=180)
 class AlignerWorker:
     @modal.enter()
     def startup(self) -> None:
@@ -75,22 +67,43 @@ class AlignerWorker:
         self.aligner = ReadingAligner()
         self.aligner.load_models()
 
-    @modal.fastapi_endpoint(method="POST")
-    def analyze(self, body: dict) -> dict:
-        audio_b64 = body["audio_b64"]
-        reference_text = body["reference_text"]
-        ext = body.get("ext", ".webm")
-        if not ext.startswith("."):
-            ext = f".{ext}"
+    @modal.asgi_app()
+    def endpoint(self):
+        from fastapi import FastAPI, Request
+        from fastapi.middleware.cors import CORSMiddleware
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            in_path = Path(tmpdir) / f"input{ext}"
-            wav_path = Path(tmpdir) / "norm_16k.wav"
-            in_path.write_bytes(base64.b64decode(audio_b64))
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(wav_path)],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            return self.aligner.analyze(str(wav_path), reference_text)
+        web_app = FastAPI(title="Modal GPU Reading Aligner")
+        web_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+        @web_app.get("/")
+        def health() -> dict:
+            return {"status": "ok", "gpu": "T4"}
+
+        @web_app.post("/")
+        @web_app.post("/analyze")
+        async def analyze_route(req: Request) -> dict:
+            body = await req.json()
+            audio_b64 = body["audio_b64"]
+            reference_text = body["reference_text"]
+            ext = body.get("ext", ".webm")
+            if not ext.startswith("."):
+                ext = f".{ext}"
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                in_path = Path(tmpdir) / f"input{ext}"
+                wav_path = Path(tmpdir) / "norm_16k.wav"
+                in_path.write_bytes(base64.b64decode(audio_b64))
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(wav_path)],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return self.aligner.analyze(str(wav_path), reference_text)
+
+        return web_app

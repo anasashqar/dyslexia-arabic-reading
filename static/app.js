@@ -58,7 +58,8 @@ if (urlParams.get("modal")) {
   localStorage.setItem("DYSLEXIA_MODAL_URL", urlParams.get("modal").trim());
 }
 
-let modalEndpointUrl = localStorage.getItem("DYSLEXIA_MODAL_URL") || "";
+const DEFAULT_MODAL_URL = "https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run";
+let modalEndpointUrl = localStorage.getItem("DYSLEXIA_MODAL_URL") || DEFAULT_MODAL_URL;
 let isStaticMode = false;
 let staticDemoData = null;
 let staticTrackers = {};
