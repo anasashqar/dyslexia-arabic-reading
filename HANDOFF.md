@@ -3,13 +3,20 @@
 المرجع الدائم المضغوط هو [AGENTS.md](file:///d:/Projects/دسلكسيا/AGENTS.md) — اقرأه أولاً وحدّثه بالاستبدال (حد أقصى 90 سطراً).
 
 ## الحالة الراهنة (`d:\Projects\دسلكسيا\dyslexia`)
-- **مبني ومختبر محلياً (اجتاز `test_core_local.py` و`test_server_e2e.py` و`ingest_children.py`):**
-  1. **حفظ البيانات الدائم (`core/storage.py` + `server/app.py`):** حفظ تلقائي لحالات `BKT` (`data/student_states.json`) وقرارات المعلم (`data/teacher_labels.json` + `GET /api/labels`).
-  2. **تصحيح التشكيل والفلتر الصرفي (`core/adapter.py`):** منع اجتماع السكون والشدة (`_sanitize_marks`) + قاموس `WORD_DIACRITIC_OVERRIDES` لتصحيح أخطاء `arabic-diacritizer` في نصوص البروتوكول (`مُسْرِعَةً`، `وَقَلَمًا`، `أَزْرَقَ`، `الْمَدْرَسِيِّ`، `كُوبًا`).
-  3. **أداة استيراد وتقييم تسجيلات الأطفال دفعة واحدة (`tests/ingest_children.py`):** تحوّل ملفات `c1..c4` عبر `ffmpeg` إلى `16kHz mono WAV`، وتربطها بنصوص [recording_protocol.md](file:///d:/Projects/دسلكسيا/dyslexia/tests/recording_protocol.md)، وتشغّل التقييم (`LOCO` + `B1/B2`) وتخرج جدول Markdown جاهزاً لملف التقديم.
-  4. **الواجهة (`static/`):** 4 مراحل متجاوبة للهاتف والحاسوب (`القراءة` ← `المراجعة` ← `التدريب` ← `الإعادة`).
+- **مستودع GitHub (خاص، مرفوع ومربوط بـ `origin/main`):**
+  `https://github.com/anasashqar/dyslexia-arabic-reading`
+- **Cloudflare Pages جاهز للنشر المباشر من GitHub:**
+  - مجلد البناء/النشر: `static` (يضم `_redirects` و`demo/demo_cases.json` و`demo/reading_01..03.wav` ومحرك عمل كامل داخل المتصفح + ربط مباشر بـ `Modal GPU`).
+- **Modal GPU (`server/modal_aligner.py`):**
+  - حزمة `modal 1.6.4` مثبّتة في `.venv`، والملف يدعم تحويل الصوت عبر `ffmpeg` داخل الحاوية والاتصال المباشر من كلٍّ من `FastAPI` و`Cloudflare Pages`.
 
-## المتبقي بالترتيب (أولويات 17–30 نوفمبر)
-1. **جمع تسجيلات الأطفال الأربعة (`c1..c4`)** بموافقة الأهل المكتوبة وفق [recording_protocol.md](file:///d:/Projects/دسلكسيا/dyslexia/tests/recording_protocol.md)، ثم تشغيل `tests/ingest_children.py`.
-2. **تثبيت `modal` ونشر `server/modal_aligner.py`** وربط `MODAL_ANALYZE_URL` لتفعيل الميكروفون الحي، ونشر تطبيق الويب على رابط عام للجنة التحكيم.
-3. **مراجعة مختص لـ `core/skills.py`، ودمج لعبة الفريق المتطوع قبل 26 نوفمبر، وتصوير فيديو العرض (2–3 دقائق)، وإغلاق [submission_draft.md](file:///d:/Projects/دسلكسيا/dyslexia/submission_draft.md) قبل 1 ديسمبر.**
+## خطوتان فقط لتفعيل الروابط الحية (بانتظار تسجيل دخولك في المتصفح)
+1. **تفعيل ونشر Modal GPU:**
+   ```powershell
+   cd d:\Projects\دسلكسيا\dyslexia
+   .\.venv\Scripts\python.exe -m modal setup
+   .\.venv\Scripts\python.exe -m modal deploy server/modal_aligner.py
+   ```
+   ثم انسخ الرابط الناتج (`https://...modal.run`) والصقه في نافذة **`الأدوات` ← `خادم الصوت الحي (Modal GPU)`** داخل الواجهة.
+2. **نشر Cloudflare Pages:**
+   من لوحة Cloudflare ← **Workers & Pages** ← **Create** ← **Pages** ← **Connect to Git** ← اختر المستودع `anasashqar/dyslexia-arabic-reading` ← ضع **Build output directory** = `static` ← اضغط **Save and Deploy**.
