@@ -52,11 +52,14 @@ def main() -> None:
             "NABRAH_DEMO_CODE": "d-code",
             "NABRAH_SECRET": "test-secret",
         }
+        # Server logs go to a file: an unread PIPE fills (4KB on Windows) and freezes the server mid-test.
+        log_path = Path(tmp_data_dir).parent / f"nabrah_e2e_server_{PORT}.log"
+        log_fh = open(log_path, "wb")
         proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "server.app:app", "--host", "127.0.0.1", "--port", str(PORT)],
             cwd=str(ROOT),
             env=env,
-            stdout=subprocess.PIPE,
+            stdout=log_fh,
             stderr=subprocess.STDOUT,
         )
         try:
@@ -68,8 +71,8 @@ def main() -> None:
                 except Exception:
                     time.sleep(0.3)
             else:
-                out = proc.stdout.read().decode("utf-8", errors="replace") if proc.stdout else ""
-                raise RuntimeError(f"Server did not start:\n{out}")
+                log_fh.flush()
+                raise RuntimeError(f"Server did not start:\n{log_path.read_text(encoding='utf-8', errors='replace')}")
 
             # Auth: login, no anonymous access, least privilege
             assert req_status("/api/login", {"code": "bad"}, token="") == 401
@@ -83,6 +86,10 @@ def main() -> None:
             assert req_status("/api/student/c1/reset", {}, token=TOKENS["teacher"]) == 403
             assert req_status("/api/config/modal", {"modal_url": "https://evil.example"}) in (404, 405), "audio redirect endpoint must be gone"
             assert req_status("/api/students", token=TOKENS["teacher"][:-3] + "abc") == 401, "tampered token"
+
+            for _ in range(4):
+                req("/api/students", {"age": 9, "grade": "الثالث", "consent": True})
+            assert req_status("/api/analyze-live", None) in (401, 405, 422)
 
             s, html = req("/", token="")
             assert s == 200 and "مقياس القراءة التكيفي" in html.decode("utf-8")
@@ -126,8 +133,8 @@ def main() -> None:
             assert skills_by_id["omission_tracking"]["attempts"] == 0, "Rejected error should not update BKT!"
 
             # Verify disk persistence of student states and teacher labels
-            assert (Path(tmp_data_dir) / "student_states.json").exists()
-            assert (Path(tmp_data_dir) / "teacher_labels.json").exists()
+            db_path = Path(tmp_data_dir) / "real" / "nabrah.db"
+            assert db_path.exists(), "SQLite database must be created in the workspace folder"
             s, lbl_raw = req("/api/labels", token=TOKENS["admin"])
             lbl_data = json.loads(lbl_raw.decode("utf-8"))
             assert lbl_data["count"] == 3, lbl_data
@@ -242,17 +249,59 @@ def main() -> None:
             s, hist_raw = req("/api/history?student_id=c1")
             hist = json.loads(hist_raw.decode("utf-8"))
             assert hist["count"] >= 2 and {h["kind"] for h in hist["history"]} >= {"confirm", "reread"}, hist
-            assert (Path(tmp_data_dir) / "students.json").exists()
-            assert (Path(tmp_data_dir) / "history.json").exists()
-            assert (Path(tmp_data_dir) / "sessions_cache.json").exists()
+            import sqlite3
+
+            con = sqlite3.connect(str(db_path))
+            assert con.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 3
+            assert con.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] >= 2
+            assert con.execute("SELECT speaker_group, data_origin FROM sessions WHERE id='s1'").fetchone() == ("adult", "demo")
+            assert con.execute("SELECT scopes, by_role FROM consents WHERE student='c5'").fetchone()[0] == '["record", "store"]'
+            con.close()
+
+            # Workspaces never mix: the demo workspace has its own seeded students and no real data
+            demo_token = demo_login["token"]
+            s, demo_st_raw = req("/api/students", token=demo_token)
+            demo_students = json.loads(demo_st_raw.decode("utf-8"))["students"]
+            assert [r["code"] for r in demo_students] == ["c1", "c2", "c3", "c4"] and demo_students[0]["consent_scopes"] == ["demo"]
+            assert req_status("/api/history?student_id=c1", token=demo_token) == 200
+            s, demo_hist_raw = req("/api/history?student_id=c1", token=demo_token)
+            assert json.loads(demo_hist_raw.decode("utf-8"))["count"] == 0, "real history leaked into demo"
+
+            # Consent: revoke blocks child sessions; deletion erases everything and codes are never reused
+            assert req_status("/api/students/c5/consent", None, token=TOKENS["teacher"]) in (405, 422)
+            s, rv = req("/api/child-token", {"student_id": "c5"})
+            req_del = urllib.request.Request(f"{BASE}/api/students/c5/consent", method="DELETE", headers={"Authorization": f"Bearer {TOKENS['teacher']}"})
+            assert urllib.request.urlopen(req_del, timeout=15).status == 200
+            assert req_status("/api/child-token", {"student_id": "c5"}) == 403, "no consent, no child session"
+            req_wipe = urllib.request.Request(f"{BASE}/api/students/c1", method="DELETE", headers={"Authorization": f"Bearer {TOKENS['teacher']}"})
+            try:
+                urllib.request.urlopen(req_wipe, timeout=15)
+                raise AssertionError("teacher must not delete child data")
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 403
+            req_wipe = urllib.request.Request(f"{BASE}/api/students/c1", method="DELETE", headers={"Authorization": f"Bearer {TOKENS['admin']}"})
+            wiped = json.loads(urllib.request.urlopen(req_wipe, timeout=15).read().decode("utf-8"))
+            assert wiped["deleted"] == "c1" and wiped["sessions"] >= 1, wiped
+            con = sqlite3.connect(str(db_path))
+            for table, col in (("sessions", "student"), ("labels", "student"), ("history", "student"), ("trackers", "student"), ("consents", "student")):
+                assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE {col}='c1'").fetchone()[0] == 0, table
+            assert con.execute("SELECT COUNT(*) FROM audit WHERE action='delete_student' AND target='c1'").fetchone()[0] == 1
+            con.close()
+            s, again = req("/api/students", {"age": 7, "grade": "الأول", "consent": True})
+            assert json.loads(again.decode("utf-8"))["student"]["code"] == "c6", "child codes must never be reused"
+            s, bk = req("/api/admin/backup", token=TOKENS["admin"])
+            assert bk[:15] == b"SQLite format 3", "backup must be a valid SQLite file"
 
             print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure")
         finally:
+            if os.name == "nt":  # the venv launcher spawns the real python: kill the whole tree so SQLite files unlock
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
             proc.terminate()
             try:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+            log_fh.close()
 
 
 if __name__ == "__main__":

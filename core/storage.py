@@ -1,25 +1,48 @@
-"""Disk persistence: student BKT states, teacher labels, student registry, and session history.
+"""SQLite persistence, one database per workspace (`real` and `demo` never mix).
 
 On Modal the data directory is a persistent Volume; `PERSIST_HOOK` (set by the Modal wrapper) is called
-after every write so the Volume is committed and survives container restarts.
+after every committed write so the Volume survives container restarts. Child recordings are kept as WAV
+files next to the database and are deleted together with the child's data.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import sqlite3
+import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional
 
 from core.tracker import SkillState, SkillTracker
 
 ROOT = Path(__file__).resolve().parents[1]
 PERSIST_HOOK: Optional[Callable[[], None]] = None
+CONSENT_VERSION = "v1"
+WORKSPACES = ("real", "demo")
+DEMO_STUDENTS = ("c1", "c2", "c3", "c4")
+_CODE_RE = re.compile(r"^c\d{1,4}$")
 
-DEFAULT_STUDENTS = ("c1", "c2", "c3", "c4")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS consents(id INTEGER PRIMARY KEY AUTOINCREMENT, student TEXT NOT NULL, version TEXT NOT NULL,
+  scopes TEXT NOT NULL, by_role TEXT NOT NULL, ts INTEGER NOT NULL, revoked_ts INTEGER);
+CREATE TABLE IF NOT EXISTS trackers(student TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, student TEXT NOT NULL, kind TEXT NOT NULL,
+  speaker_group TEXT NOT NULL, data_origin TEXT NOT NULL, audio_path TEXT, created_at INTEGER NOT NULL,
+  result TEXT NOT NULL, practice TEXT);
+CREATE TABLE IF NOT EXISTS labels(session_id TEXT NOT NULL, student TEXT NOT NULL, event_index INTEGER NOT NULL,
+  word TEXT, event TEXT NOT NULL, confirmed INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(session_id, event_index));
+CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, student TEXT,
+  kind TEXT, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, role TEXT,
+  action TEXT NOT NULL, target TEXT);
+"""
 
 
 def get_data_dir() -> Path:
@@ -37,149 +60,303 @@ def _after_write() -> None:
             pass
 
 
-def _write_json(path: Path, payload) -> None:
-    tmp_path = path.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp_path.replace(path)
-    _after_write()
+class Store:
+    """All persistent state of one workspace. Thread-safe (one writer at a time)."""
 
+    def __init__(self, ws: str) -> None:
+        if ws not in WORKSPACES:
+            raise ValueError("workspace")
+        self.ws = ws
+        base = get_data_dir() / ws
+        base.mkdir(parents=True, exist_ok=True)
+        self.base = base
+        self.audio_dir = base / "audio"
+        self.audio_dir.mkdir(exist_ok=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(str(base / "nabrah.db"), check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        self.db.commit()
+        self._trackers: Dict[str, SkillTracker] = {}
+        self._seen: Dict[str, set] = {}
+        self._load_trackers()
+        if ws == "demo" and not self.students():
+            for code in DEMO_STUDENTS:
+                self._insert_student(code, None, "", ["demo"], "system")
 
-def _read_json(path: Path, default):
-    if not path.exists():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+    # ---- internals ----
+    def _commit(self) -> None:
+        self.db.commit()
+        _after_write()
 
-
-def save_student_store(trackers: Dict[str, SkillTracker], seen_sessions: Dict[str, set[str]]) -> None:
-    """Persist all students' BKT states and seen session IDs to `student_states.json`."""
-    payload = {
-        "students": {
-            sid: {
-                "states": {k: asdict(v) for k, v in tr.states.items()},
-                "seen_sessions": sorted(seen_sessions.get(sid, set())),
-            }
-            for sid, tr in trackers.items()
-        }
-    }
-    _write_json(get_data_dir() / "student_states.json", payload)
-
-
-def load_student_store() -> Tuple[Dict[str, SkillTracker], Dict[str, set[str]]]:
-    """Load persisted student BKT trackers and seen session sets from disk."""
-    raw = _read_json(get_data_dir() / "student_states.json", None)
-    trackers: Dict[str, SkillTracker] = {}
-    seen_sessions: Dict[str, set[str]] = {}
-    if not raw:
-        return trackers, seen_sessions
-    try:
-        for sid, data in raw.get("students", {}).items():
+    def _load_trackers(self) -> None:
+        for row in self.db.execute("SELECT student, data FROM trackers"):
+            raw = json.loads(row["data"])
             tr = SkillTracker()
-            for skill_id, st_dict in data.get("states", {}).items():
+            for skill_id, d in raw.get("states", {}).items():
                 tr.states[skill_id] = SkillState(
-                    skill_id=st_dict["skill_id"],
-                    p_known=float(st_dict.get("p_known", 0.25)),
-                    attempts=int(st_dict.get("attempts", 0)),
-                    sessions_seen=int(st_dict.get("sessions_seen", 0)),
-                    last_session_id=st_dict.get("last_session_id"),
-                    history=list(st_dict.get("history", [])),
+                    skill_id=d["skill_id"],
+                    p_known=float(d.get("p_known", 0.25)),
+                    attempts=int(d.get("attempts", 0)),
+                    sessions_seen=int(d.get("sessions_seen", 0)),
+                    last_session_id=d.get("last_session_id"),
+                    history=list(d.get("history", [])),
                 )
-            trackers[sid] = tr
-            seen_sessions[sid] = set(data.get("seen_sessions", []))
-    except Exception:
-        return {}, {}
-    return trackers, seen_sessions
+            self._trackers[row["student"]] = tr
+            self._seen[row["student"]] = set(raw.get("seen", []))
+
+    # ---- trackers (BKT) ----
+    def tracker(self, student: str) -> SkillTracker:
+        with self.lock:
+            if student not in self._trackers:
+                self._trackers[student] = SkillTracker()
+            return self._trackers[student]
+
+    def seen(self, student: str) -> set:
+        with self.lock:
+            return self._seen.setdefault(student, set())
+
+    def save_tracker(self, student: str) -> None:
+        with self.lock:
+            tr = self.tracker(student)
+            payload = {"states": {k: asdict(v) for k, v in tr.states.items()}, "seen": sorted(self.seen(student))}
+            self.db.execute(
+                "INSERT INTO trackers(student, data) VALUES(?, ?) ON CONFLICT(student) DO UPDATE SET data=excluded.data",
+                (student, json.dumps(payload, ensure_ascii=False)),
+            )
+            self._commit()
+
+    def reset_tracker(self, student: str) -> None:
+        with self.lock:
+            self._trackers[student] = SkillTracker()
+            self._seen[student] = set()
+            self.save_tracker(student)
+
+    # ---- students and consent ----
+    def _consent_row(self, code: str) -> Optional[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT * FROM consents WHERE student=? AND revoked_ts IS NULL ORDER BY id DESC LIMIT 1", (code,)
+        ).fetchone()
+
+    def _student_dict(self, row: sqlite3.Row) -> dict:
+        c = self._consent_row(row["code"])
+        return {
+            "code": row["code"],
+            "age": row["age"],
+            "grade": row["grade"],
+            "created_at": row["created_at"],
+            "consent": c is not None,
+            "consent_scopes": json.loads(c["scopes"]) if c else [],
+            "consent_ts": c["ts"] if c else None,
+            "consent_version": c["version"] if c else None,
+        }
+
+    def students(self) -> List[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM students ORDER BY created_at, code").fetchall()
+            return [self._student_dict(r) for r in rows]
+
+    def get_student(self, code: str) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute("SELECT * FROM students WHERE code=?", (code,)).fetchone()
+            return self._student_dict(row) if row else None
+
+    def has_consent(self, code: str) -> bool:
+        with self.lock:
+            return self._consent_row(code) is not None
+
+    def _next_code(self) -> str:
+        row = self.db.execute("SELECT v FROM meta WHERE k='next_code'").fetchone()
+        n = int(row["v"]) if row else 1
+        self.db.execute("INSERT INTO meta(k, v) VALUES('next_code', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (str(n + 1),))
+        return f"c{n}"  # codes are never reused, even after a deletion
+
+    def _insert_student(self, code: Optional[str], age: Optional[int], grade: str, scopes: List[str], by: str) -> dict:
+        code = code or self._next_code()
+        now = int(time.time())
+        self.db.execute(
+            "INSERT INTO students(code, age, grade, created_at) VALUES(?, ?, ?, ?)", (code, age, grade, now)
+        )
+        self.db.execute(
+            "INSERT INTO consents(student, version, scopes, by_role, ts) VALUES(?, ?, ?, ?, ?)",
+            (code, CONSENT_VERSION, json.dumps(scopes), by, now),
+        )
+        self._commit()
+        return self.get_student(code)  # type: ignore[return-value]
+
+    def register_student(self, age: Optional[int], grade: str, consent: bool, scopes: Optional[List[str]], by: str) -> dict:
+        """Create the next child code. Parental consent must be explicitly confirmed and is recorded."""
+        if not consent:
+            raise ValueError("يجب تأكيد موافقة ولي الأمر قبل تسجيل الطالب")
+        scopes = [s for s in (scopes or ["record", "store"]) if s in ("record", "store", "research")]
+        if "record" not in scopes:
+            scopes.insert(0, "record")
+        with self.lock:
+            row = self._insert_student(None, age, (grade or "").strip()[:20], scopes, by)
+            self.save_tracker(row["code"])
+            return row
+
+    def set_consent(self, code: str, scopes: List[str], by: str) -> dict:
+        with self.lock:
+            if self.get_student(code) is None:
+                raise KeyError(code)
+            self.db.execute("UPDATE consents SET revoked_ts=? WHERE student=? AND revoked_ts IS NULL", (int(time.time()), code))
+            self.db.execute(
+                "INSERT INTO consents(student, version, scopes, by_role, ts) VALUES(?, ?, ?, ?, ?)",
+                (code, CONSENT_VERSION, json.dumps(scopes), by, int(time.time())),
+            )
+            self._commit()
+            return self.get_student(code)  # type: ignore[return-value]
+
+    def revoke_consent(self, code: str) -> dict:
+        with self.lock:
+            self.db.execute("UPDATE consents SET revoked_ts=? WHERE student=? AND revoked_ts IS NULL", (int(time.time()), code))
+            self._commit()
+            return self.get_student(code)  # type: ignore[return-value]
+
+    def delete_student(self, code: str, role: str) -> dict:
+        """Erase everything about a child: sessions, recordings, labels, history, BKT, consents."""
+        with self.lock:
+            if self.get_student(code) is None:
+                raise KeyError(code)
+            sess = self.db.execute("SELECT id, audio_path FROM sessions WHERE student=?", (code,)).fetchall()
+            files = 0
+            for r in sess:
+                if r["audio_path"]:
+                    p = self.audio_dir / r["audio_path"]
+                    if p.exists():
+                        p.unlink()
+                        files += 1
+            counts = {"sessions": len(sess), "recordings": files}
+            counts["labels"] = self.db.execute("DELETE FROM labels WHERE student=?", (code,)).rowcount
+            self.db.execute("DELETE FROM sessions WHERE student=?", (code,))
+            self.db.execute("DELETE FROM history WHERE student=?", (code,))
+            self.db.execute("DELETE FROM trackers WHERE student=?", (code,))
+            self.db.execute("DELETE FROM consents WHERE student=?", (code,))
+            self.db.execute("DELETE FROM students WHERE code=?", (code,))
+            self._trackers.pop(code, None)
+            self._seen.pop(code, None)
+            self.db.execute(
+                "INSERT INTO audit(ts, role, action, target) VALUES(?, ?, 'delete_student', ?)", (int(time.time()), role, code)
+            )
+            self._commit()
+            return counts
+
+    # ---- sessions, practice, audio ----
+    def put_session(self, sid: str, student: str, result: dict, kind: str = "live", speaker_group: str = "child",
+                    data_origin: str = "live", audio_path: Optional[str] = None) -> None:
+        with self.lock:
+            old = self.db.execute("SELECT audio_path, created_at FROM sessions WHERE id=?", (sid,)).fetchone()
+            created = old["created_at"] if old else int(time.time())
+            audio_path = audio_path or (old["audio_path"] if old else None)
+            self.db.execute(
+                "INSERT INTO sessions(id, student, kind, speaker_group, data_origin, audio_path, created_at, result) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET result=excluded.result, "
+                "audio_path=excluded.audio_path, kind=excluded.kind, speaker_group=excluded.speaker_group, "
+                "data_origin=excluded.data_origin",
+                (sid, student, kind, speaker_group, data_origin, audio_path, created, json.dumps(result, ensure_ascii=False)),
+            )
+            self._commit()
+
+    def get_session(self, sid: str) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute("SELECT result FROM sessions WHERE id=?", (sid,)).fetchone()
+            return json.loads(row["result"]) if row else None
+
+    def session_meta(self, sid: str) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute(
+                "SELECT id, student, kind, speaker_group, data_origin, audio_path, created_at FROM sessions WHERE id=?", (sid,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def put_practice(self, sid: str, payload: Optional[dict]) -> None:
+        with self.lock:
+            self.db.execute(
+                "UPDATE sessions SET practice=? WHERE id=?",
+                (json.dumps(payload, ensure_ascii=False) if payload is not None else None, sid),
+            )
+            self._commit()
+
+    def get_practice(self, sid: str) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute("SELECT practice FROM sessions WHERE id=?", (sid,)).fetchone()
+            return json.loads(row["practice"]) if row and row["practice"] else None
+
+    def save_audio(self, sid: str, wav_bytes: bytes) -> str:
+        name = hashlib.sha1(f"{self.ws}:{sid}".encode("utf-8")).hexdigest()[:20] + ".wav"
+        (self.audio_dir / name).write_bytes(wav_bytes)
+        return name
+
+    def audio_file(self, sid: str) -> Optional[Path]:
+        meta = self.session_meta(sid)
+        if not meta or not meta["audio_path"]:
+            return None
+        p = self.audio_dir / meta["audio_path"]
+        return p if p.exists() else None
+
+    # ---- labels ----
+    def upsert_labels(self, entries: List[dict]) -> None:
+        with self.lock:
+            now = int(time.time())
+            for e in entries:
+                ev = e.get("event", {})
+                self.db.execute(
+                    "INSERT INTO labels(session_id, student, event_index, word, event, confirmed, ts) VALUES(?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(session_id, event_index) DO UPDATE SET confirmed=excluded.confirmed, ts=excluded.ts, event=excluded.event",
+                    (e["session_id"], e["student_id"], int(ev.get("index", -1)), e.get("word", ""),
+                     json.dumps(ev, ensure_ascii=False), 1 if e["teacher_confirmed"] else 0, now),
+                )
+            self._commit()
+
+    def labels(self) -> List[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT * FROM labels ORDER BY ts, session_id, event_index").fetchall()
+            return [
+                {"session_id": r["session_id"], "student_id": r["student"], "word": r["word"],
+                 "event": json.loads(r["event"]), "teacher_confirmed": bool(r["confirmed"]), "ts": r["ts"]}
+                for r in rows
+            ]
+
+    # ---- history and audit ----
+    def append_history(self, entry: dict) -> None:
+        with self.lock:
+            self.db.execute(
+                "INSERT INTO history(ts, student, kind, data) VALUES(?, ?, ?, ?)",
+                (int(time.time()), entry.get("student_id"), entry.get("kind"), json.dumps(entry, ensure_ascii=False)),
+            )
+            self._commit()
+
+    def history(self, student: str = "", limit: int = 40) -> List[dict]:
+        with self.lock:
+            if student:
+                rows = self.db.execute("SELECT ts, data FROM history WHERE student=? ORDER BY id DESC LIMIT ?", (student, limit))
+            else:
+                rows = self.db.execute("SELECT ts, data FROM history ORDER BY id DESC LIMIT ?", (limit,))
+            return [{**json.loads(r["data"]), "ts": r["ts"]} for r in rows.fetchall()]
+
+    def backup_to(self, dest: Path) -> None:
+        with self.lock:
+            out = sqlite3.connect(str(dest))
+            try:
+                self.db.backup(out)
+            finally:
+                out.close()
+
+
+_STORES: Dict[str, Store] = {}
+_STORES_LOCK = threading.Lock()
+
+
+def get_store(ws: str = "real") -> Store:
+    """One Store per workspace per data directory."""
+    key = f"{get_data_dir()}|{ws}"
+    with _STORES_LOCK:
+        if key not in _STORES:
+            _STORES[key] = Store(ws)
+        return _STORES[key]
 
 
 def load_teacher_labels() -> List[dict]:
-    """Load accumulated teacher confirmation/rejection records from `teacher_labels.json`."""
-    return _read_json(get_data_dir() / "teacher_labels.json", [])
-
-
-def upsert_teacher_labels(existing: List[dict], new_entries: List[dict]) -> List[dict]:
-    """Merge new teacher decisions (by session_id + student_id + event_index) and save to disk."""
-    by_key: Dict[tuple, dict] = {}
-    for item in list(existing) + list(new_entries):
-        ev_idx = item.get("event", {}).get("index", item.get("word", ""))
-        by_key[(item.get("session_id", ""), item.get("student_id", ""), ev_idx)] = item
-    merged = list(by_key.values())
-    _write_json(get_data_dir() / "teacher_labels.json", merged)
-    return merged
-
-
-# ----- Student registry (child codes only, parental consent required) -----
-
-_CODE_RE = re.compile(r"^c\d{1,3}$")
-
-
-def load_students() -> List[dict]:
-    """Return registered students; seeds c1..c4 (consent recorded as pending) on first use."""
-    path = get_data_dir() / "students.json"
-    rows = _read_json(path, None)
-    if rows is None:
-        rows = [
-            {"code": c, "age": None, "grade": "", "consent": False, "created_at": int(time.time())}
-            for c in DEFAULT_STUDENTS
-        ]
-        _write_json(path, rows)
-    return rows
-
-
-def register_student(age: Optional[int], grade: str, consent: bool) -> dict:
-    """Create the next child code (c5, c6, ...). Parental consent must be explicitly confirmed."""
-    if not consent:
-        raise ValueError("يجب تأكيد موافقة ولي الأمر قبل تسجيل الطالب")
-    rows = load_students()
-    nums = [int(r["code"][1:]) for r in rows if _CODE_RE.match(r["code"])]
-    code = f"c{(max(nums) if nums else 0) + 1}"
-    row = {
-        "code": code,
-        "age": age,
-        "grade": (grade or "").strip()[:20],
-        "consent": True,
-        "created_at": int(time.time()),
-    }
-    rows.append(row)
-    _write_json(get_data_dir() / "students.json", rows)
-    return row
-
-
-# ----- Session history (reading -> confirmation -> reread outcomes) -----
-
-
-def load_history() -> List[dict]:
-    return _read_json(get_data_dir() / "history.json", [])
-
-
-def append_history(entry: dict) -> None:
-    rows = load_history()
-    entry = {**entry, "ts": int(time.time())}
-    rows.append(entry)
-    _write_json(get_data_dir() / "history.json", rows[-2000:])
-
-
-# ----- Ephemeral-safe session cache (prevents 404 across serverless restarts) -----
-
-
-def _strip_audio_data(sess: dict) -> dict:
-    clean = dict(sess)
-    if str(clean.get("audio_url", "")).startswith("data:"):
-        clean["audio_url"] = ""
-    return clean
-
-
-def load_sessions_cache() -> Tuple[Dict[str, dict], Dict[str, dict]]:
-    raw = _read_json(get_data_dir() / "sessions_cache.json", {})
-    pending = raw.get("pending", {}) if isinstance(raw, dict) else {}
-    practice = raw.get("practice", {}) if isinstance(raw, dict) else {}
-    return dict(pending), dict(practice)
-
-
-def save_sessions_cache(pending: Dict[str, dict], practice: Dict[str, dict]) -> None:
-    keep_keys = list(pending.keys())[-40:]
-    p_trimmed = {k: _strip_audio_data(pending[k]) for k in keep_keys}
-    pr_keys = list(practice.keys())[-40:]
-    pr_trimmed = {k: dict(practice[k]) for k in pr_keys}
-    _write_json(get_data_dir() / "sessions_cache.json", {"pending": p_trimmed, "practice": pr_trimmed})
+    """Labels of the real workspace (used by the offline evaluation scripts)."""
+    return get_store("real").labels()

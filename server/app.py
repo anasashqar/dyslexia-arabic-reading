@@ -9,6 +9,7 @@ import os
 import statistics
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -36,18 +37,7 @@ from core import auth
 from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
 from core.skills import SKILL_CURRICULUM, classify_event
-from core.storage import (
-    append_history,
-    load_history,
-    load_sessions_cache,
-    load_student_store,
-    load_students,
-    load_teacher_labels,
-    register_student,
-    save_sessions_cache,
-    save_student_store,
-    upsert_teacher_labels,
-)
+from core.storage import Store, get_store
 from core.tracker import SkillTracker
 
 app = FastAPI(title="Dyslexia Reading & Practice Loop API", version="0.2.0")
@@ -70,6 +60,8 @@ app.add_middleware(
 def _claims(request: Request) -> dict:
     header = request.headers.get("authorization", "")
     token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if not token and request.url.path.endswith("/audio"):
+        token = request.query_params.get("access_token", "")  # <audio> elements cannot send headers
     claims = auth.verify(token) if token else None
     if claims is None:
         raise HTTPException(status_code=401, detail="سجّل الدخول")
@@ -105,21 +97,37 @@ def _own_student(claims: dict, student_id: str) -> None:
     if claims["role"] == "child" and claims.get("student") != student_id:
         raise HTTPException(status_code=403, detail="غير مسموح")
 
+
+def _store(claims: dict) -> Store:
+    """The database of the caller's workspace (`real` or `demo`)."""
+    return get_store(claims.get("ws", "real"))
+
+
+def _require_student(st: Store, student_id: str) -> dict:
+    row = st.get_student(student_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    return row
+
+
+def _resave(st: Store, sid: str, session: dict) -> None:
+    """Persist a modified session result, keeping its workspace metadata."""
+    m = st.session_meta(sid) or {}
+    st.put_session(
+        sid,
+        session["student_id"],
+        session,
+        kind=m.get("kind", "live"),
+        speaker_group=m.get("speaker_group", "child"),
+        data_origin=m.get("data_origin", "live"),
+    )
+
+
 ADAPTER = TextAdapter()
-TRACKERS, SEEN_SESSIONS = load_student_store()
-PENDING_SESSIONS, PRACTICE_SESSIONS = load_sessions_cache()
-load_students()
-TEACHER_LABELS: List[dict] = load_teacher_labels()
 LOCAL_ALIGNER = None
 
 with (TESTS_DIR / "demo_cases.json").open("r", encoding="utf-8") as fh:
     DEMO_DATA = json.load(fh)
-
-
-def _get_tracker(student_id: str) -> SkillTracker:
-    if student_id not in TRACKERS:
-        TRACKERS[student_id] = SkillTracker()
-    return TRACKERS[student_id]
 
 
 def _tracker_snapshot(tracker: SkillTracker) -> List[dict]:
@@ -185,6 +193,7 @@ def _awaiting_practice(session_id: str, student_id: str, primary_skill: str) -> 
 
 
 def _evaluate_pipeline(
+    st: Store,
     student_id: str,
     session_id: str,
     events: List[dict],
@@ -193,8 +202,10 @@ def _evaluate_pipeline(
     next_passage: str,
     audio_url: str = "",
     update_bkt: bool = False,
+    meta: Optional[dict] = None,
+    persist: bool = True,
 ) -> dict:
-    tracker = _get_tracker(student_id)
+    tracker = st.tracker(student_id)
     classified: List[dict] = []
     focus_letters: set[str] = set()
     touched_skills: set[str] = set()
@@ -263,7 +274,6 @@ def _evaluate_pipeline(
     )
 
     # Practice is built only after the teacher confirms errors (`/api/confirm`), never from raw suggestions.
-    PRACTICE_SESSIONS.pop(session_id, None)
     practice_payload = _awaiting_practice(session_id, student_id, primary_skill)
 
     errors_count = sum(1 for e in events if e["status"] in ("omitted", "mismatch_or_disfluent"))
@@ -293,8 +303,18 @@ def _evaluate_pipeline(
         "skills": _tracker_snapshot(tracker),
     }
 
-    PENDING_SESSIONS[session_id] = result
-    save_sessions_cache(PENDING_SESSIONS, PRACTICE_SESSIONS)
+    if persist:
+        meta = meta or {}
+        st.put_session(
+            session_id,
+            student_id,
+            result,
+            kind=meta.get("kind", "live"),
+            speaker_group=meta.get("speaker_group", "child"),
+            data_origin=meta.get("data_origin", "live"),
+            audio_path=meta.get("audio_path"),
+        )
+        st.put_practice(session_id, None)  # a fresh analysis never inherits an older practice
     return result
 
 
@@ -358,6 +378,11 @@ class StudentRegisterRequest(BaseModel):
     age: Optional[int] = None
     grade: str = ""
     consent: bool = False
+    scopes: List[str] = ["record", "store"]
+
+
+class ConsentRequest(BaseModel):
+    scopes: List[str] = ["record", "store"]
 
 
 @app.post("/api/login")
@@ -381,9 +406,9 @@ def me(claims: dict = Depends(_claims)) -> dict:
 @app.post("/api/child-token")
 def child_token(body: ChildTokenRequest, claims: dict = Depends(need("teacher"))) -> dict:
     """Teacher starts a child session: a short-lived token scoped to one consented student."""
-    student = next((r for r in load_students() if r["code"] == body.student_id), None)
-    if student is None:
-        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    student = _require_student(_store(claims), body.student_id)
+    if not student["consent"]:
+        raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
     return auth.issue("child", ws=claims.get("ws", "real"), student=body.student_id)
 
 
@@ -444,7 +469,10 @@ def evaluate_case(case_id: str, body: EvaluateCaseRequest, claims: dict = Depend
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found")
     session_id = body.session_id or f"case_{case_id}"
+    st = _store(claims)
+    _require_student(st, body.student_id)
     return _evaluate_pipeline(
+        st,
         student_id=body.student_id,
         session_id=session_id,
         events=case["events"],
@@ -453,17 +481,21 @@ def evaluate_case(case_id: str, body: EvaluateCaseRequest, claims: dict = Depend
         next_passage=case["next_passage"],
         audio_url=f"/api/cases/{case_id}/audio",
         update_bkt=False,
+        meta={"kind": "sample", "speaker_group": "adult", "data_origin": "demo"},
     )
 
 
 @app.post("/api/confirm")
 def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teacher"))) -> dict:
     """Apply teacher confirm/reject decisions, update BKT ONLY on confirmed errors, and build practice."""
-    session = PENDING_SESSIONS.get(body.session_id)
+    st = _store(claims)
+    session = st.get_session(body.session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    if session["student_id"] != body.student_id:
+        raise HTTPException(status_code=400, detail="الجلسة لطالب آخر")
 
-    tracker = _get_tracker(body.student_id)
+    tracker = st.tracker(body.student_id)
     decision_map = {d.diag_index: d.confirmed for d in body.decisions}
 
     confirmed_diags: List[dict] = []
@@ -473,7 +505,7 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
     focus_letters: set[str] = set()
     trouble_words: List[str] = []
 
-    seen_confirm = SEEN_SESSIONS.setdefault(body.student_id, set())
+    seen_confirm = st.seen(body.student_id)
     confirm_key = f"confirm_{body.session_id}"
     should_update_bkt = confirm_key not in seen_confirm
     seen_confirm.add(confirm_key)
@@ -511,10 +543,9 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
         else:
             rejected_count += 1
 
-    global TEACHER_LABELS
     if new_labels:
-        TEACHER_LABELS = upsert_teacher_labels(TEACHER_LABELS, new_labels)
-    save_student_store(TRACKERS, SEEN_SESSIONS)
+        st.upsert_labels(new_labels)
+    st.save_tracker(body.student_id)
 
     candidate_skills = [s for s in SKILL_CURRICULUM if s in touched_skills] or [session["primary_skill"]]
     primary_skill = min(candidate_skills, key=lambda s: tracker.get_state(s).p_known)
@@ -535,11 +566,11 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
         reference_text=session["reference_text"],
         audio_url=session.get("audio_url", ""),
     )
-    PRACTICE_SESSIONS[body.session_id] = practice_payload
+    st.put_practice(body.session_id, practice_payload)
     session["drill"] = practice_payload
     session["skills"] = _tracker_snapshot(tracker)
-    save_sessions_cache(PENDING_SESSIONS, PRACTICE_SESSIONS)
-    append_history({
+    _resave(st, body.session_id, session)
+    st.append_history({
         "kind": "confirm",
         "session_id": body.session_id,
         "student_id": body.student_id,
@@ -566,10 +597,11 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
 DEMO_PREFIXES = ("demo", "test")
 
 
-def _demo_practice(session_id: str, student_id: str) -> dict:
-    """Explicitly labelled adult demo practice (for the game team and the public demo only)."""
+def _demo_practice(st: Store, session_id: str, student_id: str) -> dict:
+    """Explicitly labelled adult demo practice (for the game team and the public demo only). Never persisted."""
     case = DEMO_DATA["cases"][0]
     res = _evaluate_pipeline(
+        st,
         student_id=student_id,
         session_id=session_id,
         events=case["events"],
@@ -578,6 +610,7 @@ def _demo_practice(session_id: str, student_id: str) -> dict:
         next_passage=case["next_passage"],
         audio_url=f"/api/cases/{case['id']}/audio",
         update_bkt=False,
+        persist=False,
     )
     payload = _build_practice_payload(
         session_id=session_id,
@@ -592,21 +625,22 @@ def _demo_practice(session_id: str, student_id: str) -> dict:
 
 @app.get("/api/practice/{session_id}")
 def get_practice(session_id: str, student_id: str = "c1", claims: dict = Depends(need("teacher", "child"))) -> dict:
-    payload = _practice_for(session_id, student_id)
+    payload = _practice_for(_store(claims), session_id, student_id)
     _own_student(claims, payload.get("student_id", student_id))
     return payload
 
 
-def _practice_for(session_id: str, student_id: str) -> dict:
+def _practice_for(st: Store, session_id: str, student_id: str) -> dict:
     """Practice for the game (`docs/game_contract.md`): teacher-confirmed items only.
 
     Unknown sessions return 404. Only ids starting with `demo`/`test` return a labelled adult demo.
     """
-    if session_id in PRACTICE_SESSIONS:
-        return PRACTICE_SESSIONS[session_id]
+    ready = st.get_practice(session_id)
+    if ready is not None:
+        return ready
     if session_id.startswith(DEMO_PREFIXES):
-        return _demo_practice(session_id, student_id)
-    pending = PENDING_SESSIONS.get(session_id)
+        return _demo_practice(st, session_id, student_id)
+    pending = st.get_session(session_id)
     if pending is not None:
         return pending["drill"]
     raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
@@ -630,16 +664,26 @@ def adapt_passage(body: AdaptRequest, claims: dict = Depends(need("teacher"))) -
 @app.post("/api/drill/submit")
 def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher", "child"))) -> dict:
     _own_student(claims, body.student_id)
-    tracker = _get_tracker(body.student_id)
+    st = _store(claims)
+    _require_student(st, body.student_id)
+    tracker = st.tracker(body.student_id)
     for t in body.trials:
         trial_skill = t.skill_id if (t.skill_id and t.skill_id in SKILL_CURRICULUM) else body.skill_id
         tracker.update(trial_skill, correct=t.correct, session_id=body.session_id)
-    save_student_store(TRACKERS, SEEN_SESSIONS)
+    st.save_tracker(body.student_id)
 
     state = tracker.get_state(body.skill_id)
     rts = [t.rt_ms for t in body.trials if t.rt_ms > 0]
     median_rt = int(statistics.median(rts)) if rts else 0
     acc = round(sum(1 for t in body.trials if t.correct) / max(len(body.trials), 1), 2)
+    st.append_history({
+        "kind": "drill",
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "trials": len(body.trials),
+        "correct": sum(1 for t in body.trials if t.correct),
+        "median_rt_ms": median_rt,
+    })
     adapted = ADAPTER.adapt(body.next_passage, level=state.support_level, focus_letters=body.focus_letters)
 
     return {
@@ -661,21 +705,23 @@ def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher"
 @app.post("/api/reread/compare")
 def compare_reread_endpoint(body: RereadCompareRequest, claims: dict = Depends(need("teacher", "child"))) -> dict:
     _own_student(claims, body.student_id)
-    return compare_reread(body)
+    return compare_reread(_store(claims), body)
 
 
-def compare_reread(body: RereadCompareRequest) -> dict:
+def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
     """Measure transfer from practice back to connected text on the same sentence.
 
     Requires a real re-reading (events + wcpm from an actual recording). Nothing is simulated.
     """
-    session = PENDING_SESSIONS.get(body.session_id)
+    session = st.get_session(body.session_id)
     if session is None:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    if session["student_id"] != body.student_id:
+        raise HTTPException(status_code=400, detail="الجلسة لطالب آخر")
     if body.reread_events is None or body.reread_wcpm is None:
         raise HTTPException(status_code=400, detail="يلزم تسجيل إعادة القراءة لقياس الأثر")
 
-    tracker = _get_tracker(body.student_id)
+    tracker = st.tracker(body.student_id)
     confirmed_diags = [d for d in session["diagnostics"] if d.get("confirmed") is True]
     confirmed_words = {d["clean_word"]: d for d in confirmed_diags if d.get("clean_word")}
 
@@ -708,8 +754,8 @@ def compare_reread(body: RereadCompareRequest) -> dict:
             "improved": improved,
         })
 
-    save_student_store(TRACKERS, SEEN_SESSIONS)
-    append_history({
+    st.save_tracker(body.student_id)
+    st.append_history({
         "kind": "reread",
         "session_id": body.session_id,
         "student_id": body.student_id,
@@ -737,47 +783,83 @@ def compare_reread(body: RereadCompareRequest) -> dict:
 
 @app.get("/api/students")
 def list_students(claims: dict = Depends(need("teacher"))) -> dict:
-    return {"students": load_students()}
+    return {"students": _store(claims).students()}
 
 
 @app.post("/api/students")
 def create_student(body: StudentRegisterRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
     try:
-        row = register_student(age=body.age, grade=body.grade, consent=body.consent)
+        row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    _get_tracker(row["code"])
-    save_student_store(TRACKERS, SEEN_SESSIONS)
-    return {"student": row, "students": load_students()}
+    return {"student": row, "students": st.students()}
+
+
+@app.post("/api/students/{code}/consent")
+def set_consent(code: str, body: ConsentRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    _require_student(st, code)
+    return {"student": st.set_consent(code, body.scopes, by=claims["role"])}
+
+
+@app.delete("/api/students/{code}/consent")
+def revoke_consent(code: str, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    _require_student(st, code)
+    return {"student": st.revoke_consent(code)}
+
+
+@app.delete("/api/students/{code}")
+def delete_student(code: str, claims: dict = Depends(need("admin"))) -> dict:
+    """Erase all data of one child (recordings, sessions, labels, history, consent). Admin only."""
+    st = _store(claims)
+    _require_student(st, code)
+    return {"deleted": code, **st.delete_student(code, claims["role"])}
 
 
 @app.get("/api/history")
 def get_history(student_id: str = "", limit: int = 40, claims: dict = Depends(need("teacher"))) -> dict:
-    rows = load_history()
-    if student_id:
-        rows = [r for r in rows if r.get("student_id") == student_id]
-    n = max(1, min(limit, 200))
-    recent = list(reversed(rows[-n:]))
-    return {"count": len(recent), "history": recent}
+    rows = _store(claims).history(student_id, max(1, min(limit, 200)))
+    return {"count": len(rows), "history": rows}
 
 
 @app.get("/api/student/{student_id}")
 def get_student(student_id: str, claims: dict = Depends(need("teacher"))) -> dict:
-    tracker = _get_tracker(student_id)
-    return {"student_id": student_id, "skills": _tracker_snapshot(tracker)}
+    st = _store(claims)
+    _require_student(st, student_id)
+    return {"student_id": student_id, "skills": _tracker_snapshot(st.tracker(student_id))}
 
 
 @app.post("/api/student/{student_id}/reset")
 def reset_student(student_id: str, claims: dict = Depends(need("admin"))) -> dict:
-    TRACKERS[student_id] = SkillTracker()
-    SEEN_SESSIONS[student_id] = set()
-    save_student_store(TRACKERS, SEEN_SESSIONS)
-    return {"student_id": student_id, "skills": _tracker_snapshot(TRACKERS[student_id])}
+    st = _store(claims)
+    _require_student(st, student_id)
+    st.reset_tracker(student_id)
+    return {"student_id": student_id, "skills": _tracker_snapshot(st.tracker(student_id))}
 
 
 @app.get("/api/labels")
 def get_teacher_labels(claims: dict = Depends(need("admin"))) -> dict:
-    return {"count": len(TEACHER_LABELS), "labels": TEACHER_LABELS}
+    rows = _store(claims).labels()
+    return {"count": len(rows), "labels": rows}
+
+
+@app.get("/api/sessions/{session_id}/audio")
+def get_session_audio(session_id: str, claims: dict = Depends(need("teacher"))) -> FileResponse:
+    path = _store(claims).audio_file(session_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="لا يوجد تسجيل")
+    return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/api/admin/backup")
+def backup(claims: dict = Depends(need("admin"))) -> FileResponse:
+    """Download a consistent copy of this workspace's database."""
+    st = _store(claims)
+    dest = Path(tempfile.gettempdir()) / f"nabrah_{st.ws}_{int(time.time())}.db"
+    st.backup_to(dest)
+    return FileResponse(dest, media_type="application/octet-stream", filename=f"nabrah_{st.ws}.db")
 
 
 def _normalize_to_16k_wav(raw_bytes: bytes, ext: str = ".webm") -> bytes:
@@ -866,44 +948,55 @@ async def analyze_live(
     audio: UploadFile = File(...),
     reference_text: str = Form(...),
     student_id: str = Form("c1"),
-    session_id: str = Form("s_live"),
     next_passage: str = Form(DEMO_DATA["passages"][1]["text"]),
     is_reread: str = Form("0"),
     base_session_id: str = Form(""),
+    speaker_group: str = Form(""),
     claims: dict = Depends(need("teacher", "child")),
 ) -> dict:
+    """Convert browser audio via ffmpeg to 16kHz mono WAV, run the aligner, and keep the recording."""
     _own_student(claims, student_id)
-    """Convert browser audio via ffmpeg to 16kHz mono WAV and run aligner."""
+    st = _store(claims)
+    student = _require_student(st, student_id)
+    if not student["consent"]:
+        raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
     suffix = Path(audio.filename or "rec.webm").suffix or ".webm"
     raw_bytes = await audio.read()
     wav_bytes = _normalize_to_16k_wav(raw_bytes, suffix)
     result = _run_aligner_on_wav(wav_bytes, reference_text)
+    group = speaker_group if speaker_group in ("child", "adult") else ("adult" if st.ws == "demo" else "child")
+    origin = "demo" if st.ws == "demo" else "live"
+    stamp = int(time.time() * 1000)
 
     if is_reread == "1" and base_session_id:
-        return compare_reread(
+        res = compare_reread(
+            st,
             RereadCompareRequest(
                 session_id=base_session_id,
                 student_id=student_id,
                 reread_events=result["events"],
                 reread_wcpm=result["wcpm"],
-            )
+            ),
         )
+        rid = f"{base_session_id}_rr{stamp}"
+        res["reread_session_id"] = rid
+        res["audio_url"] = f"/api/sessions/{rid}/audio"
+        st.put_session(rid, student_id, res, kind="reread", speaker_group=group, data_origin=origin,
+                       audio_path=st.save_audio(rid, wav_bytes))
+        return res
 
-    audio_data_url = (
-        f"data:audio/wav;base64,{base64.b64encode(wav_bytes).decode('ascii')}"
-        if len(wav_bytes) <= 2_500_000
-        else ""
-    )
-
+    session_id = f"{student_id}_{stamp}"  # server-generated: a new reading never overwrites another
     return _evaluate_pipeline(
+        st,
         student_id=student_id,
         session_id=session_id,
         events=result["events"],
         wcpm=result["wcpm"],
         reference_text=reference_text,
         next_passage=next_passage,
-        audio_url=audio_data_url,
+        audio_url=f"/api/sessions/{session_id}/audio",
         update_bkt=False,
+        meta={"kind": "reading", "speaker_group": group, "data_origin": origin, "audio_path": st.save_audio(session_id, wav_bytes)},
     )
 
 

@@ -20,3 +20,8 @@ data/teacher_labels.json
 tests/children_audio/
 tests/children_wav/
 *.tmp
+
+# Workspace databases and child recordings
+data/real/
+data/demo/
+data/*.db
