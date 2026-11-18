@@ -11,6 +11,7 @@ import Login from "./login.jsx";
 import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report } from "./teacher.jsx";
 import Child from "./child.jsx";
 import { AdminUsers, AdminConsent, AdminData, AdminDisclosure } from "./admin.jsx";
+import { AdminEval, AdminSettings, AdminQueue, AdminUpload } from "./admin2.jsx";
 
 const useRoute = () => {
   const [h, setH] = useState(location.hash || "#/");
@@ -22,24 +23,27 @@ const useRoute = () => {
   return h.replace(/^#\/?/, "").split("/");
 };
 
-function Bar({ s, here }) {
+function Bar({ s, here, sub }) {
   const [menu, setMenu] = useState(false);
-  const nav = [["class", "الصف"], ["texts", "النصوص"], ["reports", "التقارير"]];
-  const out = () => { session.clear(); go("login"); };
   const admin = here === "admin";
+  const nav = admin ? [["admin/upload", "رفع"], ["admin/queue", "الوسم"], ["admin/eval", "التقييم"]] : [["class", "الصف"], ["texts", "النصوص"], ["reports", "التقارير"]];
+  const out = () => { session.clear(); go("login"); };
   return (
     <div class={`bar ${admin ? "pu" : ""}`}>
       <a class="brand" href="#/class"><Art n="logo-mark" w={22} cls="invert" />{admin ? "نبرة · إدارة" : "نبرة"}</a>
       {s.ws === "demo" && <span class="tag a">تجريبي</span>}
       <nav>
-        {nav.map(([k, t]) => <a href={`#/${k}`} class={here === k ? "on" : ""}>{t}</a>)}
+        {nav.map(([k, t]) => <a href={`#/${k}`} class={(admin ? `admin/${sub}` : here) === k ? "on" : ""}>{t}</a>)}
         <button onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon n="dots" s={18} /> المزيد</button>
       </nav>
       {menu && (
         <div class="menu" onClick={() => setMenu(false)}>
-          {s.role === "admin" && <a href="#/admin/users">الإدارة</a>}
+          {s.role === "admin" && !admin && <a href="#/admin/eval">الإدارة والبحث</a>}
+          {s.role === "admin" && <a href="#/admin/users">الحسابات</a>}
           {s.role === "admin" && <a href="#/admin/consent">الموافقات</a>}
+          {s.role === "admin" && <a href="#/admin/settings">الإعدادات</a>}
           {s.role === "admin" && <a href="#/admin/data">التصدير والحذف</a>}
+          {admin && <a href="#/class">المعلم</a>}
           <a href="#/admin/disclosure">الإفصاح</a>
           <button onClick={out}>خروج</button>
         </div>
@@ -77,10 +81,10 @@ function App() {
   else if (page === "child") view = <Class />;
   else if (page === "admin") {
     if (s.role !== "admin" && a !== "disclosure") view = <div class="body">غير مسموح</div>;
-    else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : <AdminUsers />;
+    else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : a === "eval" ? <AdminEval /> : a === "settings" ? <AdminSettings /> : a === "queue" ? <AdminQueue /> : a === "upload" ? <AdminUpload /> : <AdminUsers />;
   } else view = <Class />;
 
-  return <Shell><Bar s={s} here={page} /><div class="view" key={parts.join("/")} style="display:flex;flex-direction:column;flex:1">{view}</div></Shell>;
+  return <Shell><Bar s={s} here={page} sub={a} /><div class="view" key={parts.join("/")} style="display:flex;flex-direction:column;flex:1">{view}</div></Shell>;
 }
 
 const Shell = ({ children }) => <div class="shell">{children}<Toaster /></div>;

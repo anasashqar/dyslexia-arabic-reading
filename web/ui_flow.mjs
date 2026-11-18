@@ -79,6 +79,21 @@ try {
   await page.getByRole("heading", { name: "اقرأ الجملة مرة ثانية" }).waitFor({ timeout: 8000 });
   await shot("07_child_reread");
   check(true, "child drill finishes and moves to re-reading");
+  // Admin screens (dev sign-in is enabled only in this test server)
+  const admin = await (await fetch(`${BASE}/api/login/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "dev:admin@test.example" }) })).json();
+  await page.evaluate((s) => sessionStorage.setItem("nabrah.session", JSON.stringify(s)), admin);
+  await page.goto(`${BASE}/#/admin/eval`);
+  await page.reload();
+  await page.getByRole("heading", { name: "التقييم" }).waitFor();
+  check(await page.getByText("لا توجد بيانات بعد").count() > 0 || await page.getByText("بالغ / تجريبي").count() > 0, "evaluation shows an honest empty state or labelled data");
+  await shot("08_admin_eval");
+  await page.goto(`${BASE}/#/admin/settings`);
+  await page.getByRole("heading", { name: "الإعدادات" }).waitFor();
+  await page.goto(`${BASE}/#/admin/queue`);
+  await page.getByRole("heading", { name: "الوسم" }).waitFor();
+  await page.goto(`${BASE}/#/admin/upload`);
+  await page.getByRole("heading", { name: "رفع" }).waitFor();
+  check(true, "admin screens: evaluation, settings, queue, upload");
   check(errors.filter((e) => !/favicon|Failed to load resource/.test(e)).length === 0, "no browser errors: " + errors.join(" | "));
   await browser.close();
   console.log("UI FLOW PASS; screenshots in", SHOTS);

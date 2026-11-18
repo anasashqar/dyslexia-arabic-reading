@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
 from core import auth
 from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
+from core import evaluation
 from core.skills import SKILL_CURRICULUM, classify_event
 from core.storage import Store, get_store
 from core.tracker import SkillTracker
@@ -334,6 +335,8 @@ class ConfirmRequest(BaseModel):
     session_id: str
     student_id: str = "c1"
     decisions: List[ConfirmDecision]
+    missed: List[int] = []  # word indexes the teacher says were wrong but the system did not flag
+    review_complete: bool = False  # the teacher listened to every word (enables recall / false-alarm numbers)
 
 
 class AdaptRequest(BaseModel):
@@ -555,10 +558,28 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
     seen_confirm.add(confirm_key)
 
     new_labels: List[dict] = []
+    events = session["events"]
+    have = {d.get("event_index") for d in session["diagnostics"]}
+    for ev_idx in dict.fromkeys(body.missed):
+        if 0 <= ev_idx < len(events) and ev_idx not in have:
+            ev = events[ev_idx]
+            inter = SKILL_CURRICULUM["fluency_hesitation"]
+            session["diagnostics"].append({
+                "diag_index": len(session["diagnostics"]), "event_index": ev_idx, "word": ev["word"],
+                "clean_word": clean_target_word(ev["word"]), "error_type": "decoding_substitution",
+                "skill_id": "fluency_hesitation", "skill_title": inter.title_ar, "strategy_ar": inter.strategy_ar,
+                "observed_approx": "", "confused_pairs": [], "focus_letters": [], "dialect_alert": False,
+                "dialect_note_ar": "", "play_start": ev.get("start", 0.0), "play_end": round(ev.get("end", 0.0) + 0.08, 3),
+                "confirmed": True, "kind": "missed",
+            })
+            have.add(ev_idx)
+    session["missed"] = [d["event_index"] for d in session["diagnostics"] if d.get("kind") == "missed"]
+    if body.review_complete:
+        session["review_complete"] = True
     for diag in session["diagnostics"]:
         idx = diag["diag_index"]
-        # No decision means "pending": never treated as confirmed (no label, no BKT update, no practice).
-        is_confirmed = decision_map.get(idx)
+        # No NEW decision keeps the earlier one; never decided means "pending" (no label, no BKT, no practice).
+        is_confirmed = decision_map.get(idx, diag.get("confirmed"))
         diag["confirmed"] = is_confirmed
         if is_confirmed is None:
             pending_count += 1
@@ -573,6 +594,9 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
                 "word": diag["clean_word"],
                 "event": session["events"][ev_idx],
                 "teacher_confirmed": is_confirmed,
+                "skill_id": diag.get("skill_id"),
+                "error_type": diag.get("error_type"),
+                "kind": diag.get("kind", "suggestion"),
             })
 
         if is_confirmed:
@@ -582,8 +606,9 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
             focus_letters.update(diag.get("focus_letters", []))
             if diag.get("clean_word"):
                 trouble_words.append(diag["clean_word"])
-            if should_update_bkt:
+            if not diag.get("bkt_applied"):  # each confirmed error updates BKT once, even across partial confirms
                 tracker.update(sid, correct=False, session_id=body.session_id)
+                diag["bkt_applied"] = True
         else:
             rejected_count += 1
 
@@ -1044,6 +1069,106 @@ def suggest_tashkeel(body: TashkeelRequest, claims: dict = Depends(need("teacher
     return {"words": out}
 
 
+def _eval_group(group: str) -> str:
+    if group not in ("child", "adult"):
+        raise HTTPException(status_code=400, detail="مجموعة غير صحيحة")
+    return group
+
+
+@app.get("/api/eval")
+def eval_report(group: str = "child", claims: dict = Depends(need("admin"))) -> dict:
+    """Detector quality against teacher decisions. Child and adult/demo numbers are never mixed."""
+    group = _eval_group(group)
+    st = _store(claims)
+    return {"group": group, "thresholds": st.get_meta("thresholds", {"score": -0.45, "omit": -1.5, "gap": 0.3}),
+            **evaluation.evaluate(st.eval_sessions(group))}
+
+
+class WhatIfRequest(BaseModel):
+    threshold: float
+    group: str = "child"
+
+
+@app.post("/api/eval/whatif")
+def eval_whatif(body: WhatIfRequest, claims: dict = Depends(need("admin"))) -> dict:
+    """Recompute the score-rule metrics with another threshold on the saved labels (no new analysis)."""
+    return evaluation.what_if(_store(claims).eval_sessions(_eval_group(body.group)), body.threshold)
+
+
+@app.post("/api/eval/recalibrate")
+def eval_recalibrate(body: WhatIfRequest, claims: dict = Depends(need("admin"))) -> dict:
+    """Propose the best threshold on the reviewed child sessions. Nothing changes until the admin applies it."""
+    st = _store(claims)
+    sessions = st.eval_sessions(_eval_group(body.group))
+    best = evaluation.best_threshold(sessions)
+    cur = st.get_meta("thresholds", {"score": -0.45})["score"]
+    if best is None:
+        return {"proposal": None, "message": "لا توجد جلسات مراجَعة بالكامل"}
+    return {"proposal": best, "current": evaluation.what_if(sessions, cur), "proposed": evaluation.what_if(sessions, best)}
+
+
+class ThresholdsRequest(BaseModel):
+    score: float
+    omit: float = -1.5
+    gap: float = 0.3
+
+
+@app.get("/api/settings/thresholds")
+def get_thresholds(claims: dict = Depends(need("admin"))) -> dict:
+    return _store(claims).get_meta("thresholds", {"score": -0.45, "omit": -1.5, "gap": 0.3})
+
+
+@app.post("/api/settings/thresholds")
+def set_thresholds(body: ThresholdsRequest, claims: dict = Depends(need("admin"))) -> dict:
+    if not (-3.0 <= body.score <= 0.0 and -6.0 <= body.omit <= 0.0 and 0.1 <= body.gap <= 2.0):
+        raise HTTPException(status_code=400, detail="قيمة خارج المدى")
+    st = _store(claims)
+    st.set_meta("thresholds", {"score": body.score, "omit": body.omit, "gap": body.gap})
+    st.append_history({"kind": "thresholds", "score": body.score, "omit": body.omit, "gap": body.gap})
+    return {"applied": True}
+
+
+@app.get("/api/queue")
+def label_queue(claims: dict = Depends(need("teacher"))) -> dict:
+    """Undecided suggestions across sessions, closest to the threshold first (the most informative to label)."""
+    st = _store(claims)
+    thr = st.get_meta("thresholds", {"score": -0.45})["score"]
+    items = []
+    for stu in st.students():
+        for sess in st.list_sessions(stu["code"]):
+            res = sess["result"]
+            if sess["kind"] == "reread":
+                continue
+            for d in res.get("diagnostics", []):
+                if d.get("confirmed") is not None:
+                    continue
+                ev = res["events"][d["event_index"]] if d["event_index"] < len(res["events"]) else {}
+                items.append({
+                    "session_id": sess["id"], "student_id": stu["code"], "diag_index": d["diag_index"],
+                    "word": d.get("clean_word") or d.get("word"), "error_type": d.get("error_type"),
+                    "observed_approx": d.get("observed_approx", ""), "score": ev.get("score"),
+                    "play_start": d.get("play_start"), "play_end": d.get("play_end"), "audio_url": res.get("audio_url", ""),
+                    "speaker_group": sess["speaker_group"],
+                    "distance": abs((ev.get("score") or 0.0) - thr),
+                })
+    items.sort(key=lambda x: x["distance"])
+    return {"items": items[:50], "total": len(items)}
+
+
+@app.get("/api/export")
+def export_data(claims: dict = Depends(need("admin"))):
+    """Anonymised export (child codes only, no names, no audio): labels with their features and group tags."""
+    from fastapi.responses import JSONResponse
+
+    st = _store(claims)
+    groups = {}
+    for g in ("child", "adult"):
+        for sess in st.eval_sessions(g):
+            groups[sess["id"]] = {"speaker_group": g, "review_complete": sess["review_complete"]}
+    labels = [{**l, **groups.get(l["session_id"], {})} for l in st.labels()]
+    return JSONResponse({"workspace": st.ws, "labels": labels}, headers={"Content-Disposition": "attachment; filename=nabrah_labels.json"})
+
+
 @app.get("/api/sessions/{session_id}/audio")
 def get_session_audio(session_id: str, claims: dict = Depends(need("teacher"))) -> FileResponse:
     path = _store(claims).audio_file(session_id)
@@ -1094,6 +1219,9 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
             wav_path = Path(tmpdir) / "norm_16k.wav"
             wav_path.write_bytes(wav_bytes)
             try:
+                thr = get_store("real").get_meta("thresholds")
+                if thr:  # thresholds chosen by the admin from the evaluation screen
+                    LOCAL_ALIGNER.score_threshold, LOCAL_ALIGNER.omit_threshold, LOCAL_ALIGNER.gap_threshold = thr["score"], thr["omit"], thr["gap"]
                 return LOCAL_ALIGNER.analyze(str(wav_path), reference_text)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))

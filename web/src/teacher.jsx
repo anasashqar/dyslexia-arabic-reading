@@ -160,6 +160,9 @@ export function Review({ sid }) {
   const [dec, setDec] = useState({});
   const [sel, setSel] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [mm, setMm] = useState(false);
+  const [missed, setMissed] = useState([]);
+  const [complete, setComplete] = useState(false);
   const audio = useRef(null);
 
   useEffect(() => {
@@ -200,7 +203,7 @@ export function Review({ sid }) {
   const rest = () => { const d = { ...dec }; diags.forEach((x) => { if (d[x.diag_index] === undefined) d[x.diag_index] = true; }); setDec(d); };
   const submit = async () => {
     try {
-      await api("/api/confirm", { method: "POST", body: { session_id: sid, student_id: res.student_id, decisions: Object.entries(dec).map(([k, v]) => ({ diag_index: +k, confirmed: v })) } });
+      await api("/api/confirm", { method: "POST", body: { session_id: sid, student_id: res.student_id, decisions: Object.entries(dec).map(([k, v]) => ({ diag_index: +k, confirmed: v })), missed, review_complete: complete } });
       const yes = Object.values(dec).filter(Boolean).length;
       ok(yes ? `اعتُمد ${yes} ${yes === 1 ? "خطأ" : "أخطاء"}` : "لا أخطاء مؤكَّدة");
       if (left) toast(`${left} بلا قرار، لن تُحتسب`);
@@ -219,7 +222,9 @@ export function Review({ sid }) {
         {(res.events || []).map((ev, i) => {
           const d = byEvent[i];
           const st = d ? (dec[d.diag_index] === undefined ? "flag" : dec[d.diag_index] ? "done" : "no") : "";
-          return <button class={`wchip ${st} ${d && diags[sel] === d ? "sel" : ""}`} onClick={() => d && setSel(diags.indexOf(d))} tabIndex={d ? 0 : -1}>{ev.word}</button>;
+          const isMissed = !d && missed.includes(i);
+          const click = () => (d ? setSel(diags.indexOf(d)) : mm ? setMissed(isMissed ? missed.filter((x) => x !== i) : [...missed, i]) : null);
+          return <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} onClick={click} tabIndex={d || mm ? 0 : -1}>{ev.word}</button>;
         })}
       </div></div>
       {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
@@ -236,6 +241,12 @@ export function Review({ sid }) {
           </div>
         </div>
       )}
+      <Fold label="المزيد">
+        <div class="row">
+          <button class={`btn sm ${mm ? "sel" : ""}`} onClick={() => setMm(!mm)} title="اضغط الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ</button>
+          <label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" checked={complete} onChange={(e) => setComplete(e.target.checked)} /><span>راجعت كل الكلمات</span></label>
+        </div>
+      </Fold>
       <div class="row">
         {diags.length > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
         <Btn class="g sp" onClick={submit}>التدريب</Btn>

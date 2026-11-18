@@ -199,6 +199,25 @@ def main() -> None:
             child3 = json.loads(req("/api/child-token", {"student_id": "c3"})[1])["token"]
             s, cs3 = req("/api/child/state", token=child3)
             assert json.loads(cs3.decode("utf-8"))["mode"] == "practice" and json.loads(cs3.decode("utf-8"))["session_id"] == "s3"
+            # Missed words + review-complete flag feed the evaluation; earlier decisions are preserved
+            s, mc = req("/api/confirm", {"session_id": "s3", "student_id": "c3", "decisions": [], "missed": [0], "review_complete": True})
+            mcj = json.loads(mc.decode("utf-8"))
+            assert mcj["confirmed_count"] == 4 and mcj["pending_count"] == 0, mcj
+            s, ev_raw = req("/api/eval?group=adult", token=TOKENS["admin"])
+            evj = json.loads(ev_raw.decode("utf-8"))
+            assert evj["complete"]["sessions"] == 1 and evj["precision"]["all"]["value"] is None, "tiny sample: no percentages"
+            assert json.loads(req("/api/eval?group=child", token=TOKENS["admin"])[1].decode("utf-8"))["sessions"] == 0, "adult data never enters child numbers"
+            assert req_status("/api/eval?group=adult", token=TOKENS["teacher"]) == 403
+            s, rc = req("/api/eval/recalibrate", {"threshold": 0, "group": "adult"}, token=TOKENS["admin"])
+            assert json.loads(rc.decode("utf-8"))["proposal"] is not None
+            assert req_status("/api/settings/thresholds", {"score": -9}, token=TOKENS["admin"]) == 400
+            assert req_status("/api/settings/thresholds", {"score": -0.5}, token=TOKENS["admin"]) == 200
+            s, qq = req("/api/queue")
+            assert json.loads(qq.decode("utf-8"))["total"] >= 1
+            s, exp = req("/api/export", token=TOKENS["admin"])
+            kinds = {l["kind"] for l in json.loads(exp.decode("utf-8"))["labels"]}
+            assert "missed" in kinds and "suggestion" in kinds, kinds
+
             assert req_status("/api/sessions/s1/assign", {"item_ids": None}, token=child) == 403, "a child cannot assign"
 
             # Texts library: seeded samples, add, tashkeel suggestion, delete
@@ -290,7 +309,7 @@ def main() -> None:
             import sqlite3
 
             con = sqlite3.connect(str(db_path))
-            assert con.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 6
+            assert con.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 7
             assert con.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] >= 2
             assert con.execute("SELECT speaker_group, data_origin FROM sessions WHERE id='s1'").fetchone() == ("adult", "demo")
             assert con.execute("SELECT scopes, by_role FROM consents WHERE student='c5'").fetchone()[0] == '["record", "store"]'
