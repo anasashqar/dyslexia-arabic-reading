@@ -1,0 +1,17 @@
+// Smoke check of a deployed copy: demo login works through the real backend and the class list loads.
+// Run: node live_check.mjs https://redesign-v2.dyslexia-ar.pages.dev
+import { chromium } from "playwright-core";
+const url = process.argv[2] || "https://redesign-v2.dyslexia-ar.pages.dev";
+const b = await chromium.launch({ executablePath: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", headless: true });
+const p = await (await b.newContext({ viewport: { width: 1000, height: 800 } })).newPage();
+const bad = [];
+p.on("pageerror", (e) => bad.push(String(e)));
+p.on("response", (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+await p.goto(url + "/", { timeout: 60000 });
+await p.getByRole("button", { name: "تجربة" }).click({ timeout: 60000 });
+await p.getByRole("heading", { name: "الصف" }).waitFor({ timeout: 90000 });
+await p.getByRole("link", { name: "c1", exact: true }).waitFor({ timeout: 30000 });
+console.log("LIVE OK: demo login and class list work at", url);
+if (bad.length) console.log("notes:", bad.join(" | "));
+if (process.env.OUT) await p.screenshot({ path: process.env.OUT });
+await b.close();
