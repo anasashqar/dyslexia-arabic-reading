@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, audioUrl, session } from "./api.js";
-import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, BAND, opsText, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
 
 const Err = ErrorBox;
 
@@ -231,9 +231,10 @@ export function Review({ sid }) {
       {cur && (
         <div class="card" style="display:flex;flex-direction:column;gap:12px">
           <div class="row"><h4 style="font-size:1.5rem">{cur.clean_word || cur.word}</h4><span class="tag a">{ERR[cur.error_type] || cur.error_type}</span>
-            {cur.dialect_alert && <span class="tag p" title={cur.dialect_note_ar}>نطق لهجي محتمل</span>}</div>
+            {cur.dialect_alert && <span class="tag p" title={cur.dialect_note_ar}>نطق لهجي محتمل</span>}
+            {cur.confidence_band && <span class={`tag ${cur.confidence_band === "low" ? "m" : ""}`} title="غير معايَرة">{BAND[cur.confidence_band]}</span>}</div>
           <div class="row"><button class="btn p" onClick={play}><Icon n="play" s={18} /> {playing ? "…" : "اسمع"}</button>
-            {cur.observed_approx && <span class="muted">قرأ: <b>{cur.observed_approx}</b></span>}</div>
+            {cur.observed_approx && <span class="muted" title={opsText(cur.phoneme_ops)}>قرأ: <b>{cur.observed_approx}</b></span>}</div>
           <div class="row">
             <button class={`btn ${dec[cur.diag_index] === true ? "sel" : ""}`} onClick={() => decide(true)}><Icon n="x" s={18} /> خطأ</button>
             <button class={`btn ${dec[cur.diag_index] === false ? "sel" : ""}`} onClick={() => decide(false)}><Icon n="chk" s={18} /> سليم</button>

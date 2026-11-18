@@ -33,6 +33,10 @@ class WordEvent:
     flags: List[str]
     phonemes: str = ""
     gap_phonemes: str = ""
+    vocalized: str = ""
+    ph: Optional[Dict[str, Any]] = None  # phoneme-level analysis (core.phonetics), None if unavailable
+    ph_start: Optional[float] = None  # word boundaries from the phoneme model (comparison with MMS)
+    ph_end: Optional[float] = None
 
 
 class ReadingAligner:
@@ -80,6 +84,25 @@ class ReadingAligner:
             logits = self._ph_model(inp).logits
         return self._ph_proc.batch_decode(torch.argmax(logits, dim=-1))[0].strip()
 
+    def _phoneme_logits(self, audio_np, sr: int = 16000):
+        """Phoneme-model logits for the whole recording in one pass (20s chunks), 20ms per frame."""
+        import numpy as np
+        import torch
+
+        chunk = 20 * sr
+        outs = []
+        for s0 in range(0, len(audio_np), chunk):
+            seg = audio_np[s0 : s0 + chunk]
+            if len(seg) < 800:
+                break
+            inp = self._ph_proc(seg, sampling_rate=sr, return_tensors="pt").input_values.to(self._device)
+            with torch.no_grad():
+                outs.append(self._ph_model(inp).logits[0].float().cpu().numpy())
+        return np.concatenate(outs, axis=0) if outs else np.zeros((0, len(self._ph_id2tok())))
+
+    def _ph_id2tok(self):
+        return {i: t for t, i in self._ph_proc.tokenizer.get_vocab().items()}
+
     def _trim_edges(self, audio_np, sr: int = 16000):
         """Trim leading/trailing silence using Silero VAD (0.08s safety pad)."""
         import torch
@@ -92,8 +115,18 @@ class ReadingAligner:
         end_idx = min(len(audio_np), int(segs[-1]["end"]) + pad)
         return audio_np[start_idx:end_idx], start_idx / sr
 
-    def analyze(self, audio_path: str, reference_text: str) -> Dict[str, Any]:
-        """Analyze one 16kHz mono WAV recording against its reference Arabic passage."""
+    def analyze(
+        self,
+        audio_path: str,
+        reference_text: str,
+        vocalized_text: Optional[str] = None,
+        tashkeel_source: str = "teacher",
+    ) -> Dict[str, Any]:
+        """Analyze one 16kHz mono WAV recording against its reference Arabic passage.
+
+        `vocalized_text` (same words, with diacritics) enables vowel-level analysis; `tashkeel_source`
+        is "teacher" (reviewed), "auto" (diacritizer) or "none".
+        """
         import numpy as np
         import soundfile as sf
         import torch
@@ -139,6 +172,22 @@ class ReadingAligner:
         durs = [(w["end"] - w["start"]) / max(len(w["text"]), 1) for w in words if w["score"] >= self.score_threshold]
         char_rate = (sum(durs) / len(durs)) if durs else 0.07
 
+        # ---- phoneme-level analysis (axis B): one pass of the phoneme model over the whole recording
+        voc_words = self._vocalized_words(reference_text, vocalized_text, len(words))
+        if voc_words is None:
+            voc_words = [w["text"] for w in words]
+            tashkeel_source = "none"
+        ph_lp = None
+        ph_spans: List[Any] = [None] * len(words)
+        try:
+            from core.phonetics import align_passage, class_logprobs
+
+            ph_lp = class_logprobs(self._phoneme_logits(raw_np, sr), self._ph_id2tok())
+            ph_spans = align_passage(ph_lp, voc_words)
+        except Exception as exc:  # phoneme analysis must never break the MMS path
+            print(f"[aligner] phoneme analysis unavailable: {exc}")
+            ph_lp = None
+
         events: List[WordEvent] = []
         n_words = len(words)
         for idx, w in enumerate(words):
@@ -180,20 +229,34 @@ class ReadingAligner:
                 status = "ok"
 
             word_ph = ""
-            has_emphatic_candidate = any(c in w["text"] for c in "سصتطدضذظ")
-            if "low_alignment_score" in flags or "prolonged_or_stuttered" in flags or (status == "ok" and has_emphatic_candidate):
+            ph_res = None
+            if ph_lp is not None and len(ph_lp):
+                from core.phonetics import analyze_word_lp
+
+                # window = union of MMS and phoneme-model boundaries + margin: MMS onsets run ~0.1-0.2s late
+                # (word-initial consonants fell outside). Free-edge alignment absorbs neighbouring phonemes.
+                sp = ph_spans[idx] if idx < len(ph_spans) else None
+                t0 = min(w["start"], sp[0] * 0.02) if sp else w["start"]
+                t1 = max(w["end"], (sp[1] + 1) * 0.02) if sp else w["end"]
+                f0 = max(0, int((t0 - 0.15) * 50))
+                f1 = min(len(ph_lp), int((t1 + 0.15) * 50) + 1)
+                try:
+                    r = analyze_word_lp(ph_lp[f0:f1], voc_words[idx], tashkeel_source=tashkeel_source)
+                except Exception as exc:
+                    print(f"[aligner] phoneme analysis failed on word {idx}: {exc}")
+                    r = None
+                if r is not None:
+                    ph_res = r.as_dict()
+                    ph_res["tashkeel_source"] = tashkeel_source
+                    word_ph = ph_res["observed"]
+                    if r.kind != "ok" and status == "ok":
+                        status = "mismatch_or_disfluent"
+                        flags.append(f"phoneme_{r.kind}")
+            elif "low_alignment_score" in flags or "prolonged_or_stuttered" in flags:
                 s_i = max(0, int((w["start"] - 0.05) * sr))
                 e_i = min(len(raw_np), int((w["end"] + 0.05) * sr))
                 word_ph = self._decode_phonemes(raw_np[s_i:e_i])
-                if status == "ok" and word_ph:
-                    ph_tokens = set(word_ph.split())
-                    word_has_emph = any(c in w["text"] for c in "صضطظ")
-                    obs_has_emph = bool(ph_tokens & {"S", "D", "T", "Z", "SS", "DD", "TT", "ZZ"})
-                    if obs_has_emph and not word_has_emph:
-                        status = "mismatch_or_disfluent"
-                        flags.append("emphatic_phoneme_mismatch")
-                    else:
-                        word_ph = ""
+            span = ph_spans[idx] if idx < len(ph_spans) else None
 
             events.append(
                 WordEvent(
@@ -212,6 +275,10 @@ class ReadingAligner:
                     flags=flags,
                     phonemes=word_ph,
                     gap_phonemes=gap_ph,
+                    vocalized=voc_words[idx],
+                    ph=ph_res,
+                    ph_start=round(span[0] * 0.02, 3) if span else None,
+                    ph_end=round((span[1] + 1) * 0.02, 3) if span else None,
                 )
             )
 
@@ -225,5 +292,20 @@ class ReadingAligner:
             "correct_words": correct_words,
             "total_words": n_words,
             "char_rate": round(char_rate, 4),
+            "tashkeel_source": tashkeel_source,
+            "phoneme_analysis": ph_lp is not None,
             "events": [asdict(e) for e in events],
         }
+
+    @staticmethod
+    def _vocalized_words(reference_text: str, vocalized_text: Optional[str], n_words: int) -> Optional[List[str]]:
+        """Vocalized words aligned one-to-one with the reference words, or None."""
+        for cand in (vocalized_text, reference_text):
+            if not cand:
+                continue
+            from core.phonetics import split_words
+
+            toks = split_words(cand)
+            if len(toks) == n_words and any(strip_diacritics(t) != t for t in toks):
+                return toks
+        return None

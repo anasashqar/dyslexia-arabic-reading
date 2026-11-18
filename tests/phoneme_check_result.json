@@ -1,0 +1,1331 @@
+[
+ {
+  "file": "reading_01_errors.wav",
+  "wcpm": 66.0,
+  "phoneme_analysis": true,
+  "words": [
+   {
+    "word": "ذهب",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     1.358,
+     1.738
+    ],
+    "ph_span": [
+     1.22,
+     1.7
+    ],
+    "expected": "* a h a b",
+    "variant": "pause",
+    "observed": "* a h a b",
+    "gop": [
+     6.32,
+     3.94,
+     6.33,
+     3.16,
+     4.64
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "سالم",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     1.898,
+     2.358
+    ],
+    "ph_span": [
+     1.9,
+     2.32
+    ],
+    "expected": "s aa l i m",
+    "variant": "pause",
+    "observed": "a s aa l i m",
+    "gop": [
+     5.68,
+     4.24,
+     5.42,
+     2.73,
+     4.89
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "إلى",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     2.558,
+     2.678
+    ],
+    "ph_span": [
+     2.5,
+     2.7
+    ],
+    "expected": "< i l aa",
+    "variant": "pause",
+    "observed": "< i l aa",
+    "gop": [
+     4.77,
+     4.66,
+     5.41,
+     5.87
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "المدرسة",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     2.758,
+     3.478
+    ],
+    "ph_span": [
+     2.7,
+     3.48
+    ],
+    "expected": "l m a d r a s a",
+    "variant": "pause1_nowasl",
+    "observed": "aa l m a d r a s a",
+    "gop": [
+     7.06,
+     7.45,
+     3.1,
+     1.36,
+     4.75,
+     1.96,
+     1.34,
+     1.49
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "صباحا",
+    "status": "omitted",
+    "flags": [
+     "omitted"
+    ],
+    "mms": [
+     3.858,
+     3.958
+    ],
+    "ph_span": [
+     3.48,
+     3.7
+    ],
+    "expected": "S a b aa H aa",
+    "variant": "pause",
+    "observed": "s a w a H a",
+    "gop": [
+     -1.34,
+     1.49,
+     -8.47,
+     -5.47,
+     5.21,
+     -5.46
+    ],
+    "kind": "consonant",
+    "band": "high",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 0,
+      "obs_idx": 0,
+      "exp": "S",
+      "obs": "s"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 2,
+      "exp": "b",
+      "obs": "w"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 3,
+      "obs_idx": 3,
+      "exp": "aa",
+      "obs": "a"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 5,
+      "obs_idx": 5,
+      "exp": "aa",
+      "obs": "a"
+     }
+    ],
+    "error_type": "omission"
+   },
+   {
+    "word": "وحمل",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     3.978,
+     4.358
+    ],
+    "ph_span": [
+     3.84,
+     4.34
+    ],
+    "expected": "w a H a m a l",
+    "variant": "pause",
+    "observed": "w a H a m a l",
+    "gop": [
+     4.96,
+     2.26,
+     5.21,
+     3.17,
+     4.08,
+     4.23,
+     6.59
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "معه",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     4.458,
+     4.838
+    ],
+    "ph_span": [
+     4.46,
+     4.82
+    ],
+    "expected": "m a E a h",
+    "variant": "pause",
+    "observed": "a m a E a h",
+    "gop": [
+     7.11,
+     0.28,
+     5.77,
+     3.08,
+     1.39
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "كتاب",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "low_alignment_score"
+    ],
+    "mms": [
+     5.298,
+     5.658
+    ],
+    "ph_span": [
+     5.26,
+     5.64
+    ],
+    "expected": "k i t aa b",
+    "variant": "pause",
+    "observed": "k a b aa b",
+    "gop": [
+     4.4,
+     -4.15,
+     -10.39,
+     5.66,
+     6.65
+    ],
+    "kind": "consonant",
+    "band": "high",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "vowel",
+      "exp_idx": 1,
+      "obs_idx": 1,
+      "exp": "i",
+      "obs": "a"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 2,
+      "exp": "t",
+      "obs": "b"
+     }
+    ],
+    "error_type": "visual_dot_substitution"
+   },
+   {
+    "word": "العلوم",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "phoneme_consonant"
+    ],
+    "mms": [
+     5.758,
+     6.278
+    ],
+    "ph_span": [
+     5.66,
+     6.26
+    ],
+    "expected": "l E u l uu m",
+    "variant": "pause_nowasl",
+    "observed": "a l y uu m",
+    "gop": [
+     3.37,
+     -2.63,
+     -0.07,
+     -2.44,
+     3.03,
+     5.11
+    ],
+    "kind": "consonant",
+    "band": "medium",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 1,
+      "obs_idx": 2,
+      "exp": "E",
+      "obs": ""
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 3,
+      "obs_idx": 2,
+      "exp": "l",
+      "obs": "y"
+     }
+    ],
+    "error_type": "decoding_substitution"
+   },
+   {
+    "word": "وقلما",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     6.498,
+     7.038
+    ],
+    "ph_span": [
+     6.5,
+     7.04
+    ],
+    "expected": "w a q a l a m aa",
+    "variant": "pause",
+    "observed": "u f a q a l a m aa",
+    "gop": [
+     0.01,
+     0.69,
+     4.52,
+     2.35,
+     5.57,
+     2.92,
+     6.06,
+     1.8
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "أزرق",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "phoneme_omission"
+    ],
+    "mms": [
+     7.258,
+     7.718
+    ],
+    "ph_span": [
+     7.2,
+     7.56
+    ],
+    "expected": "< a z r a q",
+    "variant": "pause",
+    "observed": "< a z r aa",
+    "gop": [
+     4.38,
+     3.48,
+     1.08,
+     3.61,
+     -2.44,
+     -8.35
+    ],
+    "kind": "omission",
+    "band": "high",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 5,
+      "obs_idx": 5,
+      "exp": "q",
+      "obs": ""
+     }
+    ],
+    "error_type": "intra_word_omission"
+   }
+  ]
+ },
+ {
+  "file": "reading_02_noisy_fast.wav",
+  "wcpm": 78.9,
+  "phoneme_analysis": true,
+  "words": [
+   {
+    "word": "ذهب",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     1.578,
+     1.918
+    ],
+    "ph_span": [
+     1.38,
+     1.9
+    ],
+    "expected": "* a h a b",
+    "variant": "pause",
+    "observed": "* a h a b",
+    "gop": [
+     6.27,
+     2.26,
+     1.19,
+     2.38,
+     4.83
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "سالم",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "phoneme_consonant"
+    ],
+    "mms": [
+     2.038,
+     2.358
+    ],
+    "ph_span": [
+     2.04,
+     2.34
+    ],
+    "expected": "s aa l i m",
+    "variant": "pause",
+    "observed": "a ss a n i",
+    "gop": [
+     -0.68,
+     -1.24,
+     -2.4,
+     1.9,
+     -1.67
+    ],
+    "kind": "consonant",
+    "band": "medium",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 3,
+      "exp": "l",
+      "obs": "n"
+     },
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 4,
+      "obs_idx": 5,
+      "exp": "m",
+      "obs": ""
+     }
+    ],
+    "error_type": "decoding_substitution"
+   },
+   {
+    "word": "إلى",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     2.418,
+     2.478
+    ],
+    "ph_span": [
+     2.38,
+     2.5
+    ],
+    "expected": "< i l aa",
+    "variant": "pause",
+    "observed": "i i aa",
+    "gop": [
+     -0.36,
+     0.39,
+     -0.25,
+     0.03
+    ],
+    "kind": "ok",
+    "band": "medium",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "المدرسة",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "low_alignment_score"
+    ],
+    "mms": [
+     2.538,
+     2.878
+    ],
+    "ph_span": [
+     2.5,
+     2.92
+    ],
+    "expected": "l m a d r a s a",
+    "variant": "pause1_nowasl",
+    "observed": "aa l m a d r a s a",
+    "gop": [
+     4.38,
+     5.89,
+     0.99,
+     2.17,
+     3.29,
+     1.73,
+     1.99,
+     2.74
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": "morphological_substitution"
+   },
+   {
+    "word": "صباحا",
+    "status": "omitted",
+    "flags": [
+     "omitted"
+    ],
+    "mms": [
+     2.898,
+     2.998
+    ],
+    "ph_span": [
+     2.92,
+     3.18
+    ],
+    "expected": "S a b aa H aa",
+    "variant": "pause",
+    "observed": "a s a w a H aa",
+    "gop": [
+     -1.99,
+     2.74,
+     -5.14,
+     -3.78,
+     4.68,
+     3.1
+    ],
+    "kind": "consonant",
+    "band": "high",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 0,
+      "obs_idx": 1,
+      "exp": "S",
+      "obs": "s"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 3,
+      "exp": "b",
+      "obs": "w"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 3,
+      "obs_idx": 4,
+      "exp": "aa",
+      "obs": "a"
+     }
+    ],
+    "error_type": "omission"
+   },
+   {
+    "word": "وحمل",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "phoneme_vowel"
+    ],
+    "mms": [
+     3.018,
+     3.358
+    ],
+    "ph_span": [
+     3.22,
+     3.4
+    ],
+    "expected": "w a H a m a l",
+    "variant": "pause",
+    "observed": "a w a H aa m a l",
+    "gop": [
+     2.79,
+     1.57,
+     4.68,
+     -3.1,
+     4.53,
+     2.7,
+     1.67
+    ],
+    "kind": "vowel",
+    "band": "medium",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 3,
+      "obs_idx": 4,
+      "exp": "a",
+      "obs": "aa"
+     }
+    ],
+    "error_type": "vowel_length_or_diacritic"
+   },
+   {
+    "word": "معه",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "low_alignment_score"
+    ],
+    "mms": [
+     3.398,
+     3.558
+    ],
+    "ph_span": [
+     3.42,
+     3.58
+    ],
+    "expected": "m a E a h",
+    "variant": "pause",
+    "observed": "a m a E h",
+    "gop": [
+     1.04,
+     0.51,
+     0.29,
+     -2.51,
+     2.13
+    ],
+    "kind": "ok",
+    "band": "low",
+    "ops": [],
+    "error_type": "decoding_substitution"
+   },
+   {
+    "word": "كتاب",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "low_alignment_score"
+    ],
+    "mms": [
+     3.678,
+     3.958
+    ],
+    "ph_span": [
+     3.66,
+     3.94
+    ],
+    "expected": "k i t aa b",
+    "variant": "pause",
+    "observed": "u k a b aa b",
+    "gop": [
+     5.34,
+     -3.84,
+     -8.42,
+     1.49,
+     3.1
+    ],
+    "kind": "consonant",
+    "band": "high",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "vowel",
+      "exp_idx": 1,
+      "obs_idx": 2,
+      "exp": "i",
+      "obs": "a"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 3,
+      "exp": "t",
+      "obs": "b"
+     }
+    ],
+    "error_type": "visual_dot_substitution"
+   },
+   {
+    "word": "العلوم",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     4.018,
+     4.318
+    ],
+    "ph_span": [
+     3.94,
+     4.32
+    ],
+    "expected": "l E u l uu m",
+    "variant": "pause_nowasl",
+    "observed": "a l E u l uu m",
+    "gop": [
+     4.9,
+     5.52,
+     2.82,
+     3.09,
+     0.85,
+     5.9
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "وقلما",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     4.378,
+     4.758
+    ],
+    "ph_span": [
+     4.34,
+     4.76
+    ],
+    "expected": "w q a l a m aa",
+    "variant": "pause_wglide",
+    "observed": "m u q aa l a m aa",
+    "gop": [
+     3.1,
+     1.91,
+     -0.09,
+     4.7,
+     3.12,
+     5.29,
+     1.19
+    ],
+    "kind": "ok",
+    "band": "medium",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "أزرق",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     4.918,
+     5.378
+    ],
+    "ph_span": [
+     4.88,
+     5.22
+    ],
+    "expected": "< a z r a q",
+    "variant": "pause",
+    "observed": "aa < a z r aa",
+    "gop": [
+     1.41,
+     1.4,
+     2.53,
+     2.45,
+     -0.7,
+     -0.58
+    ],
+    "kind": "ok",
+    "band": "medium",
+    "ops": [],
+    "error_type": null
+   }
+  ]
+ },
+ {
+  "file": "reading_03_hesitation_repeat.wav",
+  "wcpm": 57.9,
+  "phoneme_analysis": true,
+  "words": [
+   {
+    "word": "ذهب",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     0.838,
+     1.098
+    ],
+    "ph_span": [
+     0.66,
+     1.08
+    ],
+    "expected": "* a h a b",
+    "variant": "pause",
+    "observed": "* a h a b",
+    "gop": [
+     5.68,
+     1.78,
+     5.59,
+     3.3,
+     5.8
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "سالم",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     1.218,
+     1.538
+    ],
+    "ph_span": [
+     1.2,
+     1.52
+    ],
+    "expected": "s aa l i m",
+    "variant": "pause",
+    "observed": "a s aa l i m",
+    "gop": [
+     5.36,
+     4.17,
+     5.37,
+     1.98,
+     2.39
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "إلى",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     1.718,
+     1.858
+    ],
+    "ph_span": [
+     1.66,
+     1.86
+    ],
+    "expected": "< i l aa",
+    "variant": "pause",
+    "observed": "m < i l aa",
+    "gop": [
+     2.8,
+     3.11,
+     5.27,
+     4.85
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "المدرسة",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "low_alignment_score"
+    ],
+    "mms": [
+     1.898,
+     2.518
+    ],
+    "ph_span": [
+     1.86,
+     2.66
+    ],
+    "expected": "l m a d r a s a",
+    "variant": "pause1_nowasl",
+    "observed": "aa l m a d r a s a",
+    "gop": [
+     2.56,
+     1.22,
+     3.18,
+     5.39,
+     3.1,
+     0.5,
+     4.61,
+     2.39
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": "morphological_substitution"
+   },
+   {
+    "word": "صباحا",
+    "status": "omitted",
+    "flags": [
+     "omitted"
+    ],
+    "mms": [
+     2.558,
+     2.658
+    ],
+    "ph_span": [
+     2.68,
+     2.82
+    ],
+    "expected": "S a b aa H aa",
+    "variant": "pause",
+    "observed": "a s a H a",
+    "gop": [
+     -4.61,
+     2.39,
+     -6.76,
+     -5.67,
+     4.12,
+     -2.57
+    ],
+    "kind": "consonant",
+    "band": "high",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 0,
+      "obs_idx": 0,
+      "exp": "S",
+      "obs": ""
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 1,
+      "exp": "b",
+      "obs": "s"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 3,
+      "obs_idx": 2,
+      "exp": "aa",
+      "obs": "a"
+     }
+    ],
+    "error_type": "omission"
+   },
+   {
+    "word": "وحمل",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     2.678,
+     3.118
+    ],
+    "ph_span": [
+     2.82,
+     3.1
+    ],
+    "expected": "w H a m a l",
+    "variant": "pause_wglide",
+    "observed": "a H a m a l",
+    "gop": [
+     -0.43,
+     4.12,
+     2.57,
+     2.51,
+     3.59,
+     4.98
+    ],
+    "kind": "ok",
+    "band": "medium",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "معه",
+    "status": "hesitation_or_repeat",
+    "flags": [
+     "pre_gap_speech"
+    ],
+    "mms": [
+     3.918,
+     4.238
+    ],
+    "ph_span": [
+     3.86,
+     4.24
+    ],
+    "expected": "m a E a h",
+    "variant": "pause",
+    "observed": "m a E a h",
+    "gop": [
+     0.2,
+     2.75,
+     3.52,
+     2.0,
+     3.45
+    ],
+    "kind": "ok",
+    "band": "high",
+    "ops": [],
+    "error_type": "hesitation_or_self_correction"
+   },
+   {
+    "word": "كتاب",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     4.358,
+     4.698
+    ],
+    "ph_span": [
+     4.34,
+     4.66
+    ],
+    "expected": "k i t aa b",
+    "variant": "pause",
+    "observed": "u k t aa b",
+    "gop": [
+     5.5,
+     -2.52,
+     3.39,
+     4.89,
+     5.0
+    ],
+    "kind": "ok",
+    "band": "low",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "العلوم",
+    "status": "hesitation_or_repeat",
+    "flags": [
+     "pre_gap_speech"
+    ],
+    "mms": [
+     5.438,
+     5.998
+    ],
+    "ph_span": [
+     5.18,
+     6.0
+    ],
+    "expected": "l E u l uu m",
+    "variant": "pause_nowasl",
+    "observed": "a E l uu m",
+    "gop": [
+     -0.1,
+     3.18,
+     -3.0,
+     3.9,
+     4.28,
+     4.14
+    ],
+    "kind": "ok",
+    "band": "low",
+    "ops": [],
+    "error_type": "hesitation_or_self_correction"
+   },
+   {
+    "word": "وقلما",
+    "status": "ok",
+    "flags": [],
+    "mms": [
+     6.078,
+     6.518
+    ],
+    "ph_span": [
+     6.0,
+     6.52
+    ],
+    "expected": "w q a l a m aa",
+    "variant": "pause_wglide",
+    "observed": "m u q aa l a m",
+    "gop": [
+     2.08,
+     5.42,
+     -0.93,
+     4.61,
+     2.67,
+     2.41,
+     -0.95
+    ],
+    "kind": "ok",
+    "band": "medium",
+    "ops": [],
+    "error_type": null
+   },
+   {
+    "word": "أزرق",
+    "status": "mismatch_or_disfluent",
+    "flags": [
+     "phoneme_omission"
+    ],
+    "mms": [
+     6.678,
+     7.058
+    ],
+    "ph_span": [
+     6.62,
+     6.96
+    ],
+    "expected": "< a z r a q",
+    "variant": "pause",
+    "observed": "< u z r aa",
+    "gop": [
+     3.84,
+     -0.24,
+     0.26,
+     3.19,
+     -1.55,
+     -7.19
+    ],
+    "kind": "omission",
+    "band": "high",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 5,
+      "obs_idx": 5,
+      "exp": "q",
+      "obs": ""
+     }
+    ],
+    "error_type": "intra_word_omission"
+   }
+  ]
+ },
+ {
+  "file": "reading_01_errors.wav (auto: auto) ذَهَبَ سَالِمٌ إلَى الْمَدْرَسَةِ صَبَاحًا وَحَمَلَ مَعَهُ كِتَابَ الْعُلُومِ وَقَلَمًا أَزْرَقَ",
+  "wcpm": 66.0,
+  "phoneme_analysis": true,
+  "words": [
+   {
+    "word": "ذهب",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "* a h a b",
+    "observed": "* a h a b",
+    "ops": []
+   },
+   {
+    "word": "سالم",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "s aa l i m",
+    "observed": "a s aa l i m",
+    "ops": []
+   },
+   {
+    "word": "إلى",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "< i l aa",
+    "observed": "< i l aa",
+    "ops": []
+   },
+   {
+    "word": "المدرسة",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "l m a d r a s a",
+    "observed": "aa l m a d r a s a",
+    "ops": []
+   },
+   {
+    "word": "صباحا",
+    "status": "omitted",
+    "kind": "consonant",
+    "band": "high",
+    "expected": "S a b aa H aa",
+    "observed": "s a w a H a",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 0,
+      "obs_idx": 0,
+      "exp": "S",
+      "obs": "s"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 2,
+      "exp": "b",
+      "obs": "w"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 3,
+      "obs_idx": 3,
+      "exp": "aa",
+      "obs": "a"
+     },
+     {
+      "op": "sub",
+      "kind": "vowel_length",
+      "exp_idx": 5,
+      "obs_idx": 5,
+      "exp": "aa",
+      "obs": "a"
+     }
+    ]
+   },
+   {
+    "word": "وحمل",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "w a H a m a l",
+    "observed": "w a H a m a l",
+    "ops": []
+   },
+   {
+    "word": "معه",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "m a E a h",
+    "observed": "a m a E a h",
+    "ops": []
+   },
+   {
+    "word": "كتاب",
+    "status": "mismatch_or_disfluent",
+    "kind": "consonant",
+    "band": "high",
+    "expected": "k i t aa b",
+    "observed": "k a b aa b",
+    "ops": [
+     {
+      "op": "sub",
+      "kind": "vowel",
+      "exp_idx": 1,
+      "obs_idx": 1,
+      "exp": "i",
+      "obs": "a"
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 2,
+      "obs_idx": 2,
+      "exp": "t",
+      "obs": "b"
+     }
+    ]
+   },
+   {
+    "word": "العلوم",
+    "status": "mismatch_or_disfluent",
+    "kind": "consonant",
+    "band": "medium",
+    "expected": "l E u l uu m",
+    "observed": "a l y uu m",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 1,
+      "obs_idx": 2,
+      "exp": "E",
+      "obs": ""
+     },
+     {
+      "op": "sub",
+      "kind": "consonant",
+      "exp_idx": 3,
+      "obs_idx": 2,
+      "exp": "l",
+      "obs": "y"
+     }
+    ]
+   },
+   {
+    "word": "وقلما",
+    "status": "ok",
+    "kind": "ok",
+    "band": "high",
+    "expected": "w a q a l a m aa",
+    "observed": "u f a q a l a m aa",
+    "ops": []
+   },
+   {
+    "word": "أزرق",
+    "status": "mismatch_or_disfluent",
+    "kind": "omission",
+    "band": "high",
+    "expected": "< a z r a q",
+    "observed": "< a z r aa",
+    "ops": [
+     {
+      "op": "del",
+      "kind": "consonant",
+      "exp_idx": 5,
+      "obs_idx": 5,
+      "exp": "q",
+      "obs": ""
+     }
+    ]
+   }
+  ]
+ }
+]

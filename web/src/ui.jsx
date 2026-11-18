@@ -60,7 +60,12 @@ export const ERR = {
   vowel_length_or_diacritic: "حركات ومدود", vowel_migration: "حركات ومدود", morphological_substitution: "صرفي",
   omission: "حذف", intra_word_omission: "حذف", hesitation_or_self_correction: "تردد", hesitation_pause: "تردد",
   lexical_or_guessing_substitution: "استبدال كلمة", decoding_substitution: "فك الترميز",
+  intra_word_addition: "إضافة", unclear_pronunciation: "غير واضح",
 };
+
+export const BAND = { high: "ثقة عالية", medium: "ثقة متوسطة", low: "ثقة منخفضة" };
+
+export const opsText = (ops) => (ops || []).map((o) => o.op === "del" ? `حذف ${o.exp}` : o.op === "ins" ? `إضافة ${o.obs}` : `${o.exp} ← ${o.obs}`).join("، ");
 
 export function speak(text) {
   try {

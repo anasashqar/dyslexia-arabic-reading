@@ -247,6 +247,10 @@ def _evaluate_pipeline(
                 "focus_letters": err.get("focus_letters", []),
                 "dialect_alert": bool(err.get("dialect_alert", False)),
                 "dialect_note_ar": err.get("dialect_note_ar", ""),
+                "expected_approx": err.get("expected_approx", ""),
+                "confidence_band": err.get("confidence_band", ""),
+                "phoneme_kind": err.get("phoneme_kind", ""),
+                "phoneme_ops": err.get("phoneme_ops", []),
                 "play_start": play_start,
                 "play_end": play_end,
                 "confirmed": None,
@@ -1205,7 +1209,33 @@ def _normalize_to_16k_wav(raw_bytes: bytes, ext: str = ".webm") -> bytes:
         return wav_path.read_bytes()
 
 
-def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
+def _vocalize(st: Optional[Store], reference_text: str) -> tuple:
+    """Vocalized version of the passage for phoneme analysis: teacher-reviewed tashkeel when the text
+    is in the library, the text itself if it already carries diacritics, else the automatic diacritizer."""
+    plain = strip_diacritics(reference_text).split()
+    if strip_diacritics(reference_text) != reference_text:
+        return reference_text, "teacher"
+    if st is not None:
+        try:
+            for t in st.texts():
+                if t.get("tashkeel") and strip_diacritics(t["body"]).split() == plain:
+                    return t["tashkeel"], "teacher"
+        except Exception:
+            pass
+    try:
+        from core.adapter import WORD_DIACRITIC_OVERRIDES, _apply_word_override
+
+        diac = ADAPTER._get_diacritizer().diacritize(" ".join(plain)).split()
+        if len(diac) == len(plain):
+            out = [WORD_DIACRITIC_OVERRIDES.get(w) or _apply_word_override(d) for w, d in zip(plain, diac)]
+            return " ".join(out), "auto"
+    except Exception as exc:
+        print(f"[vocalize] automatic diacritics unavailable: {exc}")
+    return None, "none"
+
+
+def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str, vocalized_text: Optional[str] = None,
+                        tashkeel_source: str = "none") -> dict:
     global LOCAL_ALIGNER
     modal_url = os.environ.get("MODAL_ANALYZE_URL", "").strip()
     local_enabled = os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
@@ -1222,7 +1252,8 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
                 thr = get_store("real").get_meta("thresholds")
                 if thr:  # thresholds chosen by the admin from the evaluation screen
                     LOCAL_ALIGNER.score_threshold, LOCAL_ALIGNER.omit_threshold, LOCAL_ALIGNER.gap_threshold = thr["score"], thr["omit"], thr["gap"]
-                return LOCAL_ALIGNER.analyze(str(wav_path), reference_text)
+                return LOCAL_ALIGNER.analyze(str(wav_path), reference_text, vocalized_text=vocalized_text,
+                                             tashkeel_source=tashkeel_source)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
             except Exception as exc:
@@ -1236,6 +1267,8 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
         payload = json.dumps({
             "audio_b64": base64.b64encode(wav_bytes).decode("ascii"),
             "reference_text": reference_text,
+            "vocalized_text": vocalized_text,
+            "tashkeel_source": tashkeel_source,
             "ext": ".wav",
         }).encode("utf-8")
         headers = {"Content-Type": "application/json"}
@@ -1267,7 +1300,8 @@ def analyze_raw(body: dict, claims: dict = Depends(_teacher_or_service)) -> dict
     """Direct alignment endpoint accepting `{audio_b64, reference_text, ext}`."""
     raw_bytes = base64.b64decode(body["audio_b64"])
     wav_bytes = _normalize_to_16k_wav(raw_bytes, body.get("ext", ".webm"))
-    return _run_aligner_on_wav(wav_bytes, body["reference_text"])
+    return _run_aligner_on_wav(wav_bytes, body["reference_text"], body.get("vocalized_text"),
+                               body.get("tashkeel_source", "none"))
 
 
 @app.post("/api/analyze-live")
@@ -1290,7 +1324,8 @@ async def analyze_live(
     suffix = Path(audio.filename or "rec.webm").suffix or ".webm"
     raw_bytes = await audio.read()
     wav_bytes = _normalize_to_16k_wav(raw_bytes, suffix)
-    result = _run_aligner_on_wav(wav_bytes, reference_text)
+    vocalized, tashkeel_source = _vocalize(st, reference_text)
+    result = _run_aligner_on_wav(wav_bytes, reference_text, vocalized, tashkeel_source)
     group = speaker_group if speaker_group in ("child", "adult") else ("adult" if st.ws == "demo" else "child")
     origin = "demo" if st.ws == "demo" else "live"
     stamp = int(time.time() * 1000)

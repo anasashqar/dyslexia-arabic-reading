@@ -127,16 +127,6 @@ def _normalize_arabic_for_match(word: str) -> str:
     return word.replace("إ", "أ").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
 
 
-def _detect_phoneme_vowel_mismatch(word: str, phoneme_str: str) -> bool:
-    """Detect pure short-vowel / shadda acoustic discrepancy when consonant skeletons match."""
-    toks = phoneme_str.split()
-    if not toks:
-        return False
-    has_geminate = any(len(t) == 2 and t[0] == t[1] and t[0] in PHONEME_TO_ARABIC for t in toks)
-    short_count = sum(1 for t in toks if t in SHORT_VOWELS)
-    return has_geminate or short_count > 0
-
-
 def classify_substitution(expected_word: str, observed_word: str) -> dict:
     """Classify a word-level reading discrepancy into evidence-based Arabic dyslexia skills."""
     exp_norm = _normalize_arabic_for_match(expected_word.strip())
@@ -272,7 +262,9 @@ PHONEME_TO_ARABIC: Dict[str, str] = {
     "<": "أ",
     "b": "ب",
     "t": "ت",
-    "v": "ث",
+    "^": "ث",
+    "th": "ث",
+    "sh": "ش",
     "j": "ج",
     "H": "ح",
     "x": "خ",
@@ -325,6 +317,85 @@ def phonemes_to_approx_arabic(phoneme_str: str) -> str:
     return "".join(chars)
 
 
+DIALECT_NOTE_AR = "قد يكون نطقاً لهجياً كويتياً (مثل ق تُنطق g، أو ج تُنطق ي) — تأكد بالسماع قبل التثبيت."
+
+
+def classify_phoneme_result(word: str, ph: dict) -> dict:
+    """Map a phoneme-level analysis (core.phonetics) to the error taxonomy and skills."""
+    from core.phonetics import base_of, is_vowel, token_letter, tokens_to_arabic
+
+    ops = ph.get("ops", [])
+    expected = ph.get("expected", "").split()
+    kind = ph.get("kind", "unclear")
+    pairs: List[Tuple[str, str]] = []
+    focus: List[str] = []
+    dialect_alert = False
+
+    def letter(tok: str) -> str:
+        return token_letter(tok) if tok else ""
+
+    def carrier(idx: int) -> str:
+        """Consonant letter carrying a vowel at expected index idx."""
+        for k in range(idx - 1, -1, -1):
+            if not is_vowel(expected[k]):
+                return letter(expected[k])
+        return ""
+
+    if kind == "swap":
+        o = next(x for x in ops if x["op"] == "swap")
+        a, b = expected[o["exp_idx"]], expected[o["exp_idx"] + 1]
+        pairs = [(letter(a), letter(b))]
+        focus = [letter(a), letter(b)]
+        err_type, skill = "letter_transposition", "visual_dots"
+    elif kind == "consonant":
+        o = next(x for x in ops if x["op"] == "sub" and x["kind"] in ("consonant", "mixed"))
+        a, b = letter(base_of(o["exp"])), letter(base_of(o["obs"]))
+        pairs = [(a, b)]
+        focus = [a, b]
+        if letters_share_group(a, b, PHONETIC_GROUPS):
+            err_type, skill = "phonetic_substitution", "phonetic_emphatics"
+        elif letters_share_group(a, b, VISUAL_GROUPS):
+            err_type, skill = "visual_dot_substitution", "visual_dots"
+        else:
+            err_type, skill = "decoding_substitution", "fluency_hesitation"
+    elif kind == "omission":
+        dels = [x for x in ops if x["op"] == "del" and not is_vowel(x["exp"])]
+        focus = [letter(x["exp"]) for x in dels]
+        err_type, skill = "intra_word_omission", "omission_tracking"
+    elif kind == "addition":
+        focus = [letter(x["obs"]) for x in ops if x["op"] == "ins"]
+        err_type, skill = "intra_word_addition", "omission_tracking"
+    elif kind == "vowel":
+        focus = [carrier(x["exp_idx"]) if is_vowel(x["exp"]) else letter(x["exp"]) for x in ops if x["exp_idx"] >= 0]
+        err_type, skill = "vowel_length_or_diacritic", "vowel_diacritics"
+    elif kind == "dialect":
+        o = next(x for x in ops if x["kind"] == "dialect")
+        pairs = [(letter(base_of(o["exp"])), letter(base_of(o["obs"])))]
+        focus = list(pairs[0])
+        err_type, skill = "phonetic_substitution", "phonetic_emphatics"
+        dialect_alert = True
+    else:
+        err_type, skill = "unclear_pronunciation", "fluency_hesitation"
+
+    ops_view = [{"op": x["op"], "kind": x["kind"], "exp": tokens_to_arabic([x["exp"]]) if not is_vowel(x["exp"]) else letter(x["exp"]),
+                 "obs": tokens_to_arabic([x["obs"]]) if x["obs"] and not is_vowel(x["obs"]) else letter(x["obs"])} for x in ops]
+    return {
+        "word": word,
+        "error_type": err_type,
+        "skill_id": skill,
+        "confused_pairs": pairs,
+        "focus_letters": sorted({f for f in focus if f}),
+        "dialect_alert": dialect_alert,
+        "dialect_note_ar": DIALECT_NOTE_AR if dialect_alert else "",
+        "observed_approx": tokens_to_arabic(ph.get("observed", "").split()),
+        "expected_approx": tokens_to_arabic(expected),
+        "confidence_band": ph.get("band", "low"),
+        "phoneme_kind": kind,
+        "phoneme_ops": ops_view,
+        "intervention": SKILL_CURRICULUM[skill],
+    }
+
+
 def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
     """Map one WordEvent from ReadingAligner to skill & intervention, or None if ok."""
     status = event.get("status", "ok")
@@ -366,23 +437,15 @@ def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
             "intervention": SKILL_CURRICULUM["fluency_hesitation"],
         }
 
+    ph_res = event.get("ph")
+    if ph_res and ph_res.get("kind", "ok") != "ok":
+        return classify_phoneme_result(word, ph_res)
+
     # mismatch_or_disfluent: compare expected Arabic word against observed phoneme string
     ph = event.get("phonemes", "")
     approx = phonemes_to_approx_arabic(ph) if ph else ""
     if approx:
         norm_exp = _normalize_arabic_for_match(word)
-        if approx == norm_exp and _detect_phoneme_vowel_mismatch(word, ph):
-            return {
-                "word": word,
-                "error_type": "vowel_length_or_diacritic",
-                "skill_id": "vowel_diacritics",
-                "confused_pairs": [],
-                "focus_letters": [],
-                "dialect_alert": False,
-                "dialect_note_ar": "",
-                "observed_approx": approx,
-                "intervention": SKILL_CURRICULUM["vowel_diacritics"],
-            }
         res = classify_substitution(word, approx)
         res["word"] = word
         res["observed_approx"] = approx
