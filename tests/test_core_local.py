@@ -97,8 +97,9 @@ def test_practice_generator() -> None:
         diacritize_word_fn=lambda w: ad.diacritize_word(w, sentence_context=passage),
     )
     assert len(items) == 2, items
-    assert items[0]["target"] == "المدرسة" and "المدرسة" in items[0]["options"], items[0]
-    assert items[1]["target"] == "كتاب" and "كباب" in items[1]["options"], items[1]
+    assert items[0]["target"] == "المدرسة" and items[1]["target"] == "كتاب", items
+    for it in items:
+        assert "options" not in it and "distractors" not in it, "legacy misspelled-word fields must not be emitted"
     assert items[1]["target_display"] != "كتاب", "Expected full tashkeel on target_display"
     assert items[1]["child_audio_url"].endswith("#t=5.30,5.66"), items[1]
     assert items[1]["prefix_display"] == "كِـ" and items[1]["suffix_display"] == "ـابَ", items[1]
@@ -149,7 +150,7 @@ def test_practice_generator() -> None:
     f_it = by_mode["fluency_hesitation:hesitation_or_self_correction"]
     assert f_it["practice_mode"] == "syllable_chunk" and f_it["letter_options"] == [] and f_it["phrase_context"] == "وحمل معه كتاب", f_it
 
-    print("[PASS] practice.py | generated items:", [(i["target"], i["target_display"], i["options"]) for i in items])
+    print("[PASS] practice.py | generated items:", [(i["target"], i["target_display"], i["letter_options"]) for i in items])
 
 
 def test_closed_loop() -> None:

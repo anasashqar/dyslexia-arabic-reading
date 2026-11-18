@@ -437,9 +437,6 @@ def build_practice_items(
         if not distractors and skill_id not in no_letter_cloze_skills and error_type != "letter_transposition":
             continue
 
-        options = [bare_word] + [d["text"] for d in distractors]
-        rng.shuffle(options)
-
         focus_idx = find_focus_index(bare_word, confused_pairs, focus_letters)
         target_letter = bare_word[focus_idx] if 0 <= focus_idx < len(bare_word) else ""
         confused_with = ""
@@ -533,8 +530,6 @@ def build_practice_items(
             "vowel_contrast": vowel_contrast,
             "letter_options": letter_opts,
             "real_context_options": real_choices,
-            "options": options,
-            "distractors": [d["text"] for d in distractors],
             "confusion": skill_id,
             "error_type": error_type,
             "sentence": passage_text,

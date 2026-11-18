@@ -1058,17 +1058,9 @@ async function init() {
     updateRereadPassageDisplay();
   };
 
-  el("simulateRereadBtn").onclick = async () => {
-    const res = await api("/api/reread/compare", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        session_id: currentSessionId,
-        student_id: currentStudent,
-      }),
-    });
-    setRereadStatus("");
-    renderTransferComparison(res);
+  // No simulated measurement: transfer is measured only from a real re-reading recording.
+  el("simulateRereadBtn").onclick = () => {
+    setRereadStatus("سجّل إعادة القراءة أولاً", true);
   };
 
   document.querySelectorAll(".lvl-btn").forEach((btn) => {

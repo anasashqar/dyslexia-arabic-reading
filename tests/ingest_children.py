@@ -4,7 +4,7 @@ Usage:
   1. Place child audio files (`.m4a`, `.wav`, `.mp3`, `.ogg`, `.webm`) in `tests/children_audio/`
      named according to `tests/recording_protocol.md`:
          c1_9_A1.m4a, c1_9_A2.m4a, c1_9_B1.m4a, c1_9_B2.m4a, c2_10_A1.m4a, ...
-  2. Run with Modal GPU endpoint (or inside Colab / local GPU environment):
+  2. Run with the Modal endpoint (or inside Colab / a local environment):
          python tests/ingest_children.py --audio-dir tests/children_audio --modal-url <URL>
   3. Or evaluate an already-aligned JSON bundle locally:
          python tests/ingest_children.py --from-json tests/demo_cases.json

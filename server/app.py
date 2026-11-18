@@ -110,27 +110,28 @@ def _build_practice_payload(
         ),
     )
     inter = SKILL_CURRICULUM.get(primary_skill, SKILL_CURRICULUM["fluency_hesitation"])
-    trials = [
-        {
-            "item_id": it["item_id"],
-            "prompt": it["target_display"],
-            "target": it["target"],
-            "options": it["options"],
-            "answer": it["target"],
-            "focus_index": it["focus_index"],
-            "confusion": it["confusion"],
-            "sentence": it["sentence"],
-        }
-        for it in items
-    ]
     return {
         "session_id": session_id,
         "student_id": student_id,
         "skill_id": primary_skill,
         "title_ar": inter.title_ar,
         "strategy_ar": inter.strategy_ar,
+        "status": "ready",
         "items": items,
-        "trials": trials,
+    }
+
+
+def _awaiting_practice(session_id: str, student_id: str, primary_skill: str) -> dict:
+    """Empty practice shell: nothing is offered to the child until the teacher confirms errors."""
+    inter = SKILL_CURRICULUM.get(primary_skill, SKILL_CURRICULUM["fluency_hesitation"])
+    return {
+        "session_id": session_id,
+        "student_id": student_id,
+        "skill_id": primary_skill,
+        "title_ar": inter.title_ar,
+        "strategy_ar": inter.strategy_ar,
+        "status": "awaiting_teacher",
+        "items": [],
     }
 
 
@@ -212,15 +213,9 @@ def _evaluate_pipeline(
         trouble_words=trouble_words,
     )
 
-    practice_payload = _build_practice_payload(
-        session_id=session_id,
-        student_id=student_id,
-        primary_skill=primary_skill,
-        diagnostics=classified,
-        reference_text=reference_text,
-        audio_url=audio_url,
-    )
-    PRACTICE_SESSIONS[session_id] = practice_payload
+    # Practice is built only after the teacher confirms errors (`/api/confirm`), never from raw suggestions.
+    PRACTICE_SESSIONS.pop(session_id, None)
+    practice_payload = _awaiting_practice(session_id, student_id, primary_skill)
 
     errors_count = sum(1 for e in events if e["status"] in ("omitted", "mismatch_or_disfluent"))
     hesitations_count = sum(1 for e in events if e["status"] == "hesitation_or_repeat")
@@ -393,6 +388,7 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
 
     confirmed_diags: List[dict] = []
     rejected_count = 0
+    pending_count = 0
     touched_skills: set[str] = set()
     focus_letters: set[str] = set()
     trouble_words: List[str] = []
@@ -405,8 +401,12 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
     new_labels: List[dict] = []
     for diag in session["diagnostics"]:
         idx = diag["diag_index"]
-        is_confirmed = decision_map.get(idx, True)
+        # No decision means "pending": never treated as confirmed (no label, no BKT update, no practice).
+        is_confirmed = decision_map.get(idx)
         diag["confirmed"] = is_confirmed
+        if is_confirmed is None:
+            pending_count += 1
+            continue
 
         # Store ground-truth teacher label for classifier training
         ev_idx = diag.get("event_index", -1)
@@ -466,6 +466,7 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
         "wcpm": session.get("wcpm"),
         "confirmed_count": len(confirmed_diags),
         "rejected_count": rejected_count,
+        "pending_count": pending_count,
         "words": trouble_words,
         "primary_skill": primary_skill,
     })
@@ -475,21 +476,20 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
         "student_id": body.student_id,
         "confirmed_count": len(confirmed_diags),
         "rejected_count": rejected_count,
+        "pending_count": pending_count,
         "scaffolded_text": scaffolded.display_text,
         "practice": practice_payload,
         "skills": session["skills"],
     }
 
 
-@app.get("/api/practice/{session_id}")
-def get_practice(session_id: str, student_id: str = "c1") -> dict:
-    """Return the practice payload for the volunteer game team (`docs/game_contract.md`)."""
-    if session_id in PRACTICE_SESSIONS:
-        return PRACTICE_SESSIONS[session_id]
+DEMO_PREFIXES = ("demo", "test")
 
-    # Fallback demo session so the game team can test any session_id (e.g. c1_s2) directly
+
+def _demo_practice(session_id: str, student_id: str) -> dict:
+    """Explicitly labelled adult demo practice (for the game team and the public demo only)."""
     case = DEMO_DATA["cases"][0]
-    eval_res = _evaluate_pipeline(
+    res = _evaluate_pipeline(
         student_id=student_id,
         session_id=session_id,
         events=case["events"],
@@ -499,7 +499,31 @@ def get_practice(session_id: str, student_id: str = "c1") -> dict:
         audio_url=f"/api/cases/{case['id']}/audio",
         update_bkt=False,
     )
-    return eval_res["drill"]
+    payload = _build_practice_payload(
+        session_id=session_id,
+        student_id=student_id,
+        primary_skill=res["primary_skill"],
+        diagnostics=res["diagnostics"],
+        reference_text=case["reference_text"],
+        audio_url=f"/api/cases/{case['id']}/audio",
+    )
+    return {**payload, "demo": True, "speaker_group": "adult", "data_origin": "demo"}
+
+
+@app.get("/api/practice/{session_id}")
+def get_practice(session_id: str, student_id: str = "c1") -> dict:
+    """Practice for the game (`docs/game_contract.md`): teacher-confirmed items only.
+
+    Unknown sessions return 404. Only ids starting with `demo`/`test` return a labelled adult demo.
+    """
+    if session_id in PRACTICE_SESSIONS:
+        return PRACTICE_SESSIONS[session_id]
+    if session_id.startswith(DEMO_PREFIXES):
+        return _demo_practice(session_id, student_id)
+    pending = PENDING_SESSIONS.get(session_id)
+    if pending is not None:
+        return pending["drill"]
+    raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
 
 
 @app.post("/api/adapt")
@@ -549,40 +573,22 @@ def submit_drill(body: DrillSubmitRequest) -> dict:
 
 @app.post("/api/reread/compare")
 def compare_reread(body: RereadCompareRequest) -> dict:
-    """Measure transfer from practice back to connected text on the same sentence."""
+    """Measure transfer from practice back to connected text on the same sentence.
+
+    Requires a real re-reading (events + wcpm from an actual recording). Nothing is simulated.
+    """
     session = PENDING_SESSIONS.get(body.session_id)
     if session is None:
-        # Fallback to first demo case if session was not cached
-        case = DEMO_DATA["cases"][0]
-        session = _evaluate_pipeline(
-            student_id=body.student_id,
-            session_id=body.session_id,
-            events=case["events"],
-            wcpm=case["wcpm"],
-            reference_text=case["reference_text"],
-            next_passage=case["next_passage"],
-            audio_url=f"/api/cases/{case['id']}/audio",
-            update_bkt=False,
-        )
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    if body.reread_events is None or body.reread_wcpm is None:
+        raise HTTPException(status_code=400, detail="يلزم تسجيل إعادة القراءة لقياس الأثر")
 
     tracker = _get_tracker(body.student_id)
-    confirmed_diags = [d for d in session["diagnostics"] if d.get("confirmed") is not False]
+    confirmed_diags = [d for d in session["diagnostics"] if d.get("confirmed") is True]
     confirmed_words = {d["clean_word"]: d for d in confirmed_diags if d.get("clean_word")}
 
-    # If no live reread_events were provided, simulate a post-practice rereading for demo preview
-    simulated = body.reread_events is None
-    if simulated:
-        reread_events = [
-            {**ev, "status": "ok", "flags": []}
-            if strip_diacritics(ev.get("word", "")).strip() in confirmed_words
-            else dict(ev)
-            for ev in session["events"]
-        ]
-        reread_wcpm = round(session["wcpm"] + 12.4, 1)
-    else:
-        reread_events = body.reread_events
-        reread_wcpm = body.reread_wcpm or session["wcpm"]
-
+    reread_events = body.reread_events
+    reread_wcpm = body.reread_wcpm
     reread_status_by_word: Dict[str, str] = {}
     for ev in reread_events:
         w = strip_diacritics(ev.get("word", "")).strip()
@@ -591,8 +597,12 @@ def compare_reread(body: RereadCompareRequest) -> dict:
 
     comparisons: List[dict] = []
     improved_count = 0
+    unmeasured_count = 0
     for word, diag in confirmed_words.items():
-        after_status = reread_status_by_word.get(word, "ok")
+        after_status = reread_status_by_word.get(word)
+        if after_status is None:
+            after_status = "unmeasured"  # word absent from the re-reading: never counted as improved
+            unmeasured_count += 1
         improved = after_status == "ok"
         if improved:
             improved_count += 1
@@ -611,21 +621,21 @@ def compare_reread(body: RereadCompareRequest) -> dict:
         "kind": "reread",
         "session_id": body.session_id,
         "student_id": body.student_id,
-        "simulated": simulated,
         "wcpm_before": session["wcpm"],
         "wcpm_after": reread_wcpm,
         "improved_count": improved_count,
+        "unmeasured_count": unmeasured_count,
         "total_confirmed": len(comparisons),
     })
     return {
         "session_id": body.session_id,
         "student_id": body.student_id,
-        "simulated": simulated,
         "reference_text": session["reference_text"],
         "wcpm_before": session["wcpm"],
         "wcpm_after": reread_wcpm,
         "wcpm_delta": round(reread_wcpm - session["wcpm"], 1),
         "improved_count": improved_count,
+        "unmeasured_count": unmeasured_count,
         "total_confirmed": len(comparisons),
         "comparisons": comparisons,
         "reread_events": reread_events,

@@ -44,7 +44,7 @@
 - إرشادات تصميم ألعاب ذوي الدسلكسيا: تجنّب الضغط الزمني والتغذية الراجعة العقابية.
 
 ## 7. الإفصاح عن التقنيات الخارجية
-`ctc-forced-aligner` (MMS-300M)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr`، `ffmpeg`، `CAMeL Tools`، `arabic-diacritizer`، `ARETA`، `FastAPI`/`Uvicorn`، `Modal` (استضافة GPU)، `Abjad-Kids` (اختبار فقط)، ومحرك اللعبة وأصولها: `[يحددها الفريق المتطوع]`.
+`ctc-forced-aligner` (MMS-300M)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr`، `ffmpeg`، `CAMeL Tools`، `arabic-diacritizer`، `ARETA`، `FastAPI`/`Uvicorn`، `Modal` (استضافة CPU)، `Abjad-Kids` (اختبار فقط)، ومحرك اللعبة وأصولها: `[يحددها الفريق المتطوع]`.
 
 ## 8. رابط النظام والفيديو
 `[رابط النظام الحي]` — `[فيديو 2–3 دقائق: طفل يقرأ ← المعلم يسمع ويؤكد ← اللعبة ← إعادة القراءة]`

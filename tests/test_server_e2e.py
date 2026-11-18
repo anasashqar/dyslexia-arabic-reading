@@ -26,6 +26,14 @@ def req(path: str, data: dict | None = None) -> tuple[int, bytes]:
         return resp.status, resp.read()
 
 
+def req_status(path: str, data: dict | None = None) -> int:
+    """Return the HTTP status even for error responses."""
+    try:
+        return req(path, data)[0]
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_data_dir:
         env = {**os.environ, "DYSLEXIA_DATA_DIR": tmp_data_dir}
@@ -63,6 +71,11 @@ def main() -> None:
             eval1 = json.loads(eval1_raw.decode("utf-8"))
             assert eval1["errors_count"] == 3 and len(eval1["diagnostics"]) == 3, eval1
             assert all(sk["attempts"] == 0 for sk in eval1["skills"]), "BKT updated before teacher confirmation!"
+            # Honesty: no practice from unconfirmed suggestions
+            assert eval1["drill"]["items"] == [] and eval1["drill"]["status"] == "awaiting_teacher", eval1["drill"]
+            s, pre_raw = req("/api/practice/s1")
+            pre = json.loads(pre_raw.decode("utf-8"))
+            assert pre["items"] == [] and pre["status"] == "awaiting_teacher", pre
 
             # 2. Teacher confirms 2 errors (diag 0: المدرسة, diag 2: كتاب) and rejects 1 (diag 1: صباحا)
             s, conf_raw = req(
@@ -94,12 +107,29 @@ def main() -> None:
             # 3. Verify GET /api/practice/{session_id} matches docs/game_contract.md
             s, prac_raw = req("/api/practice/s1")
             prac = json.loads(prac_raw.decode("utf-8"))
-            assert len(prac["items"]) == 2, prac
+            assert len(prac["items"]) == 2 and prac["status"] == "ready", prac
             targets = [it["target"] for it in prac["items"]]
             assert targets == ["المدرسة", "كتاب"], targets
+            assert "trials" not in prac, "legacy trials (misspelled words) must be gone"
             for it in prac["items"]:
-                assert it["target"] in it["options"] and len(it["options"]) >= 2
+                assert "options" not in it and "distractors" not in it
+                assert len(it["real_context_options"]) >= 2
                 assert "target_display" in it and "focus_index" in it and "sentence" in it
+            # Unknown sessions are 404, never a fabricated demo; only demo*/test* ids give a labelled demo
+            assert req_status("/api/practice/no_such_session") == 404
+            s, demo_raw = req("/api/practice/test1")
+            demo = json.loads(demo_raw.decode("utf-8"))
+            assert demo["demo"] is True and demo["speaker_group"] == "adult" and demo["items"], demo
+
+            # Undecided errors are pending: never confirmed, no label, no BKT, no practice
+            s, ev_p_raw = req("/api/cases/reading_01_errors/evaluate", {"student_id": "c2", "session_id": "sp"})
+            s, conf_p_raw = req("/api/confirm", {"session_id": "sp", "student_id": "c2", "decisions": []})
+            conf_p = json.loads(conf_p_raw.decode("utf-8"))
+            assert conf_p["confirmed_count"] == 0 and conf_p["pending_count"] == 3, conf_p
+            assert conf_p["practice"]["items"] == [], conf_p["practice"]
+            assert all(sk["attempts"] == 0 for sk in conf_p["skills"]), "BKT updated without any teacher decision!"
+            s, lbl_p_raw = req("/api/labels")
+            assert json.loads(lbl_p_raw.decode("utf-8"))["count"] == 3, "pending decisions must not create labels"
 
             # 4. Evaluate reading_03 (hesitation & gap phoneme self-correction)
             s, eval3_raw = req("/api/cases/reading_03_hesitation_repeat/evaluate", {"student_id": "c1", "session_id": "s2"})
@@ -126,10 +156,27 @@ def main() -> None:
             assert drill_skills["visual_dots"]["attempts"] == 2 and drill_skills["phonetic_emphatics"]["attempts"] == 2, drill_skills
 
             # 6. Mandatory rereading comparison (transfer check)
-            s, reread_raw = req("/api/reread/compare", {"session_id": "s1", "student_id": "c1"})
+            # No recording, no measurement (nothing is simulated); unknown session is 404
+            assert req_status("/api/reread/compare", {"session_id": "s1", "student_id": "c1"}) == 400
+            assert req_status("/api/reread/compare", {"session_id": "nope", "student_id": "c1", "reread_events": [], "reread_wcpm": 10.0}) == 404
+            real_events = [
+                {"word": "المدرسة", "status": "ok"},
+                {"word": "كتاب", "status": "mismatch_or_disfluent"},
+            ]
+            s, reread_raw = req(
+                "/api/reread/compare",
+                {"session_id": "s1", "student_id": "c1", "reread_events": real_events, "reread_wcpm": 50.0},
+            )
             reread = json.loads(reread_raw.decode("utf-8"))
-            assert reread["total_confirmed"] == 2 and reread["improved_count"] == 2, reread
-            assert reread["wcpm_after"] > reread["wcpm_before"], reread
+            assert reread["total_confirmed"] == 2 and reread["improved_count"] == 1, reread
+            assert "simulated" not in reread
+            # A confirmed word absent from the re-reading is "unmeasured", never counted as improved
+            s, reread2_raw = req(
+                "/api/reread/compare",
+                {"session_id": "s1", "student_id": "c1", "reread_events": [{"word": "المدرسة", "status": "ok"}], "reread_wcpm": 50.0},
+            )
+            reread2 = json.loads(reread2_raw.decode("utf-8"))
+            assert reread2["unmeasured_count"] == 1 and reread2["improved_count"] == 1, reread2
 
             # 7. Adapt endpoint & Disclosure
             s, adapt_raw = req("/api/adapt", {"text": "استبشر الصياد قرب الساحل", "level": "high", "focus_letters": ["س", "ص"]})
