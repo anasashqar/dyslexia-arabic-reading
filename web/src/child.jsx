@@ -64,11 +64,12 @@ function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/ap
 }
 
 // Letter-sound grid: one calm board, no colours, no timer, no counters. The child reads row by row and stops.
-function LetterGrid({ st, onDone, lock }) {
+function LetterGrid({ st, onDone, lock, again }) {
   return (
     <>
       <div class="body" style="gap:14px">
         <div class="row" style="width:100%">{lock}</div>
+        {again && <h2 class="center" id="lagain">كل الحروف</h2>}
         <div class="lgrid child" role="group" aria-label="الحروف" style={`grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
           {st.items.map((x) => <div class="lcell" key={x.index}>{x.vocalized}</div>)}
         </div>
@@ -152,12 +153,14 @@ export default function Child({ s, onExit }) {
   const [screen, setScreen] = useState("welcome");
   const [lf, setLf] = useState(true);
   const [base, setBase] = useState(null);
+  const [tries, setTries] = useState(0);  // letters: incomplete reading -> the same grid again (the server allows 2 retries)
 
   useEffect(() => { api("/api/child/state").then(setSt).catch((e) => toast(e.message, true)); }, []);
   if (!st) return <div class="body center muted" style="flex:1;justify-content:center">…</div>;
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
-  const start = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
+  const start = () => { if (st.mode === "letters" && st.retry) setTries(1); go(); };
+  const go = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
   const lock = <div class="row" style="width:100%"><LockButton onExit={() => onExit()} /></div>;
 
   if (screen === "welcome") {
@@ -182,7 +185,8 @@ export default function Child({ s, onExit }) {
       </>
     );
   }
-  if (screen === "letters") return <LetterGrid st={st} onDone={() => setScreen("lthanks")} lock={<LockButton onExit={() => onExit()} />} />;
+  if (screen === "letters") return <LetterGrid key={tries} st={st} again={tries > 0} lock={<LockButton onExit={() => onExit()} />}
+    onDone={(r) => (r && r.retry ? setTries((t) => t + 1) : setScreen("lthanks"))} />;
   // end screens: the teacher button is the main action and opens the result just recorded
   if (screen === "lthanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2.2rem">أحسنت</h2><LockButton big onExit={() => onExit(`letters/${st.session_id}`)} /></div>;
   if (screen === "thanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-reading" w={210} /><h2 style="font-size:2rem">شكراً</h2><LockButton big onExit={() => onExit(base ? `review/${base}` : null)} /></div>;

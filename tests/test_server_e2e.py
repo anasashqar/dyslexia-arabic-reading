@@ -57,12 +57,21 @@ FAKE_CALLS: list = []
 FAKE_HEARD = {"ث": "s a", "ض": "d a", "خ": ""}  # what the "child" said instead of the letter + fatha
 
 
+FAKE_SHORT = {"on": False}  # the "child" read ~5 letters then pressed done: all 20 squeezed into 1.55-5.18 s, 6 speech segments
+
+
 def fake_letter_events() -> list:
     import test_phonetics as tp
     from core import letters
     from core.phonetics import LETTER_TO_CONS
 
     events = []
+    if FAKE_SHORT["on"]:
+        for k, (ch, sp) in enumerate(zip(letters.LETTERS, tp._squeezed_spans())):
+            ph = tp.run_letter(ch + letters.FATHA, "").as_dict()  # the squeezed letters look like omissions: would all be flagged
+            events.append({"index": k, "word": ch, "start": sp[0], "end": sp[1], "status": "ok", "flags": [], "ph": ph,
+                           "ph_start": sp[0], "ph_end": sp[1]})
+        return events
     for k, ch in enumerate(letters.LETTERS):
         spoken = FAKE_HEARD.get(ch, f"{LETTER_TO_CONS[ch]} a")
         ph = tp.run_letter(ch + letters.FATHA, spoken).as_dict()
@@ -75,7 +84,11 @@ class FakeAligner(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
         FAKE_CALLS.append({**{k: v for k, v in payload.items() if k != "audio_b64"}, "audio_chars": len(payload.get("audio_b64", ""))})
-        body = json.dumps({"events": fake_letter_events(), "wcpm": 0.0, "phoneme_analysis": True, "task": payload.get("task")}).encode("utf-8")
+        out = {"events": fake_letter_events(), "wcpm": 0.0, "phoneme_analysis": True, "task": payload.get("task")}
+        if FAKE_SHORT["on"]:
+            import test_phonetics as tp
+            out["speech_segments"] = [list(v) for v in tp.REAL_VAD]
+        body = json.dumps(out).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -451,7 +464,7 @@ def main() -> None:
             child2b = json.loads(req("/api/child-token", {"student_id": "c2"})[1])["token"]
             assert post_audio(f"/api/probes/letters/{lsid}/audio", wav, child2b)[0] == 403, "another child cannot record into it"
             code, raw = post_audio(f"/api/probes/letters/{lsid}/audio", wav, child4)
-            assert code == 200 and json.loads(raw.decode("utf-8")) == {"session_id": lsid, "stage": "recorded"}, (code, raw)
+            assert code == 200 and json.loads(raw.decode("utf-8")) == {"session_id": lsid, "stage": "recorded", "retry": False}, (code, raw)
             call = FAKE_CALLS[-1]
             assert call["task"] == "letters" and call["reference_text"].split() == [i["letter"] for i in cfg["items"]], call
             assert len(call["vocalized_text"].split()) == 20 and all(w.endswith("\u064e") for w in call["vocalized_text"].split()), call
@@ -499,6 +512,54 @@ def main() -> None:
             dres = json.loads(req(f"/api/probes/letters/{demo_c2['letters']['id']}", token=demo_token)[1].decode("utf-8"))
             assert dres["session"]["demo"] is True and dres["meta"]["data_origin"] == "demo" and dres["meta"]["speaker_group"] == "adult", dres["meta"]
             assert dres["session"]["summary"]["correct"] == 15 and dres["session"]["audio_url"] == ""
+
+            # ---------------- incomplete reading: unread letters are not errors; the child retries (max 2), the latest attempt wins
+            def jget(path: str, token: str | None = None) -> dict:
+                return json.loads(req(path, token=token)[1].decode("utf-8"))
+
+            def jpost(path: str, token: str, data: bytes) -> dict:
+                code_, raw_ = post_audio(path, data, token)
+                assert code_ == 200, (code_, raw_)
+                return json.loads(raw_.decode("utf-8"))
+
+            child3 = json.loads(req("/api/child-token", {"student_id": "c3"})[1])["token"]
+            sid3 = json.loads(req("/api/probes/letters/assign", {"student_id": "c3"})[1].decode("utf-8"))["session_id"]
+            FAKE_SHORT["on"] = True
+            r1 = jpost(f"/api/probes/letters/{sid3}/audio", child3, wav)
+            assert r1 == {"session_id": sid3, "stage": "recorded", "retry": True}, r1
+            v3 = jget(f"/api/probes/letters/{sid3}")["session"]
+            unread3 = [i for i in v3["items"] if i["status"] == "unread"]
+            assert v3["incomplete"] is True and len(unread3) >= 14 and v3["summary"]["incomplete"] and v3["summary"]["total"] == 20, v3["summary"]
+            assert all(i["ok"] is None and i["code"] is None and i["band"] is None for i in unread3), unread3[0]
+            assert all(i["band"] != "high" for i in v3["items"] if i["status"] == "read"), "squeezed letters are never high confidence"
+            assert v3["summary"]["read"] == 20 - len(unread3) and v3["summary"]["pending"] == v3["summary"]["read"], v3["summary"]
+            ibox = jget("/api/decisions")
+            lit3 = next(i for i in ibox["items"] if i["type"] == "letters" and i["session_id"] == sid3)
+            assert lit3["count"] == v3["summary"]["read"] <= 6, ("the inbox counts only the letters that were read", lit3)
+            assert {r["code"]: r for r in jget("/api/students")["students"]}["c3"]["letters"]["pending"] == lit3["count"]
+            cst = jget("/api/child/state", child3)
+            assert cst["mode"] == "letters" and cst["retry"] is True and cst["session_id"] == sid3 and "summary" not in cst, cst
+            assert req_status(f"/api/probes/letters/{sid3}/review", {"decisions": [{"index": unread3[0]["index"], "error": True}]}) == 200
+            assert jget(f"/api/probes/letters/{sid3}")["session"]["items"][unread3[0]["index"]]["teacher"] is None, "an unread letter cannot be judged"
+            r2 = jpost(f"/api/probes/letters/{sid3}/audio", child3, wav)  # retry 1: still short
+            assert r2["retry"] is True
+            r3 = jpost(f"/api/probes/letters/{sid3}/audio", child3, wav)  # retry 2: still short -> accepted, finish normally
+            assert r3["retry"] is False, r3
+            assert post_audio(f"/api/probes/letters/{sid3}/audio", wav, child3)[0] == 409, "no third retry"
+            assert jget("/api/child/state", child3)["mode"] == "read", "after the last retry the child moves on"
+            v3 = jget(f"/api/probes/letters/{sid3}")["session"]
+            assert v3["attempt"] == 3 and len(v3["attempts"]) == 2 and v3["incomplete"] is True, (v3["attempt"], v3["attempts"])
+
+            # a retry that is complete replaces the incomplete attempt (which stays on record)
+            sid2 = json.loads(req("/api/probes/letters/assign", {"student_id": "c2"})[1].decode("utf-8"))["session_id"]
+            assert jpost(f"/api/probes/letters/{sid2}/audio", child2b, wav)["retry"] is True
+            FAKE_SHORT["on"] = False
+            assert jpost(f"/api/probes/letters/{sid2}/audio", child2b, wav) == {"session_id": sid2, "stage": "recorded", "retry": False}
+            v2 = jget(f"/api/probes/letters/{sid2}")["session"]
+            assert v2["incomplete"] is False and v2["attempt"] == 2 and len(v2["attempts"]) == 1 and v2["summary"]["unread"] == 0, v2["summary"]
+            assert v2["summary"]["correct"] == 17 and v2["summary"]["read"] == 20 and v2["summary"]["pending"] == 3, v2["summary"]
+            assert next(i for i in jget("/api/decisions")["items"] if i["session_id"] == sid2)["count"] == 3
+            assert post_audio(f"/api/probes/letters/{sid2}/audio", wav, child2b)[0] == 409, "a complete attempt is final"
 
             # ---------------- teacher inbox «القرارات»: derived from stored data, items vanish when resolved
             def inbox(token: str | None = None) -> dict:

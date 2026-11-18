@@ -212,6 +212,89 @@ def test_letters_module():
     print("[PASS] letters module: scoring, 8-way codes, confusable-set summary, teacher review, demo seed")
 
 
+def _ev(span, band="high"):
+    return {"start": span[0], "end": span[1], "ph_start": span[0], "ph_end": span[1],
+            "ph": {"kind": "ok", "observed": "b a", "expected": "b a", "band": band}}
+
+
+# the owner's real recording (live site): ~5 letters read in 5.5 s, all 20 letters force-aligned into 1.55-5.18 s
+REAL_VAD = [(1.68, 1.82), (1.84, 2.02), (2.64, 2.84), (3.52, 3.68), (4.10, 4.22), (4.96, 5.04)]
+
+
+def _squeezed_spans():
+    step = (5.18 - 1.55 - 0.18) / 19
+    return [(1.55 + k * step, 1.55 + k * step + (0.2 if k % 2 else 0.15)) for k in range(20)]
+
+
+def test_letters_coverage():
+    """Unread letters are not errors: pure coverage rules on the real incomplete recording and on a full reading."""
+    spans = _squeezed_spans()
+    items, cov = letters.score_attempt([_ev(sp) for sp in spans], REAL_VAD)
+    read = [it for it in items if not letters.is_unread(it)]
+    unread = [it for it in items if letters.is_unread(it)]
+    assert len(read) <= 6 and len(unread) >= 14 and cov["incomplete"] is True, (len(read), cov)
+    assert cov["vad_segments"] == 6 and cov["unread"] == len(unread)
+    assert all(it["ok"] is None and it["code"] is None and it["band"] is None and it["heard"] == "" for it in unread), unread[0]
+    assert all(it["band"] != "high" for it in read), "squeezed letters never get high confidence"
+    assert all(it["prior"]["ok"] is True for it in unread), "the earlier verdict is kept, not deleted"
+    sm = letters.summarize(items, cov["incomplete"])
+    assert sm["incomplete"] and sm["read"] == len(read) and sm["unread"] == len(unread) and sm["total"] == 20, sm
+    assert sm["correct"] == len(read) and sm["pending"] == 0, sm  # unread: not errors, never waiting for the teacher
+    assert not any(letters.final_error(it) for it in unread)
+    # teacher cannot judge a letter nobody read
+    res = {"items": items, "incomplete": True}
+    assert letters.apply_review(res, [{"index": unread[0]["index"], "error": True}]) == [] and res["summary"]["pending"] == 0
+
+    # no VAD info: the squeeze rule alone (letters < 0.25 s apart) -> nothing reliable, incomplete
+    items2, cov2 = letters.score_attempt([_ev(sp) for sp in spans], None)
+    assert cov2["incomplete"] and cov2["vad"] is False and sum(letters.is_unread(i) for i in items2) >= 15, cov2
+    # a span too short to be a reading
+    assert letters.assess_coverage([(0.0, 0.5), (1.0, 1.05)] + [(2.0 + k, 2.5 + k) for k in range(18)], None)["read"][1] is False
+
+    # a normal complete reading: 20 well-separated segments -> nothing unread, nothing capped
+    good = [(1.0 + k, 1.6 + k) for k in range(20)]
+    vad = [(a - 0.05, b + 0.05) for a, b in good]
+    items3, cov3 = letters.score_attempt([_ev(sp) for sp in good], vad)
+    assert cov3["unread"] == 0 and cov3["incomplete"] is False and all(i["band"] == "high" and i["status"] == "read" for i in items3), cov3
+    assert letters.summarize(items3)["correct"] == 20
+    # one long stretch of fluent speech (merged by the VAD) still carries all 20 letters
+    items4, cov4 = letters.score_attempt([_ev(sp) for sp in good], [(0.95, 20.7)])
+    assert cov4["unread"] == 0 and not cov4["incomplete"], cov4
+    # a skipped middle letter (silence under its span) is unread but the attempt stays complete (<= 4)
+    vad5 = [v for k, v in enumerate(vad) if k != 7]
+    items5, cov5 = letters.score_attempt([_ev(sp) for sp in good], vad5)
+    assert [i["index"] for i in items5 if letters.is_unread(i)] == [7] and not cov5["incomplete"], cov5
+
+    # recompute-on-read of an old stored result (no coverage, no VAD): same verdict, nothing deleted
+    old_items = letters.score_events([_ev(sp) for sp in spans], assess=False)
+    for it in old_items:
+        it.pop("span_start"), it.pop("span_end")
+    old = {"stage": "recorded", "items": old_items, "summary": letters.summarize(old_items), "audio_url": "/x"}
+    assert old["summary"]["correct"] == 20
+    up = letters.upgrade(old)
+    assert up["incomplete"] and up["recomputed"] and up["summary"]["unread"] >= 15 and up["summary"]["pending"] == 0, up["summary"]
+    assert old["summary"]["correct"] == 20 and "coverage" not in old, "the stored result itself is untouched"
+    assert letters.upgrade(up) is up, "already current"
+    up2 = letters.upgrade(old, lambda: REAL_VAD)
+    assert up2["summary"]["read"] <= 6 and up2["incomplete"], up2["summary"]
+    # a letter the teacher already judged stays judged
+    old_items[5]["teacher"] = {"error": True, "code": "unclear"}
+    assert letters.upgrade(old)["items"][5]["status"] == "read"
+
+    # model-free energy VAD on synthetic bursts
+    import numpy as np
+    sr = 16000
+    sig = np.zeros(int(sr * 3.0))
+    for a, b in [(0.5, 0.8), (1.2, 1.5), (2.0, 2.4)]:
+        t = np.arange(int(a * sr), int(b * sr))
+        sig[t] = 0.3 * np.sin(2 * np.pi * 300 * t / sr)
+    sig += 0.001 * np.random.default_rng(0).standard_normal(len(sig))
+    segs = letters.energy_vad(sig, sr)
+    assert len(segs) == 3 and abs(segs[0][0] - 0.5) < 0.06 and abs(segs[2][1] - 2.4) < 0.06, segs
+    assert letters.energy_vad(np.zeros(sr), sr) == []
+    print("[PASS] letters coverage: real incomplete recording -> <=6 read, unread are not errors, normal reading untouched, recompute-on-read")
+
+
 if __name__ == "__main__":
     test_g2p()
     test_scoring()
@@ -219,3 +302,4 @@ if __name__ == "__main__":
     test_ops_and_passage()
     test_letter_mode()
     test_letters_module()
+    test_letters_coverage()

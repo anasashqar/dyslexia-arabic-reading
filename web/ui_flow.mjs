@@ -21,6 +21,9 @@ const py = join(ROOT, ".venv", "Scripts", "python.exe");
 // Stand-in for the Modal aligner (no speech models locally): the server forwards the child's recording here.
 // Letter 4 (ص) is "heard" as س; every other letter is read correctly. Only the phoneme verdicts matter to the server.
 const fakeCalls = [];
+let fakePartial = false;  // the child read ~5 letters then pressed done: all 20 squeezed into 1.55-5.18 s, 6 speech segments
+const SQUEEZED = Array.from({ length: 20 }, (_, i) => { const s = 1.55 + (i * (5.18 - 1.55 - 0.18)) / 19; return [s, s + (i % 2 ? 0.2 : 0.15)]; });
+const REAL_VAD = [[1.68, 1.82], [1.84, 2.02], [2.64, 2.84], [3.52, 3.68], [4.1, 4.22], [4.96, 5.04]];
 const fake = createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -29,10 +32,11 @@ const fake = createServer((req, res) => {
     fakeCalls.push({ task: payload.task, ref: payload.reference_text });
     const events = Array.from({ length: 20 }, (_, i) => ({
       index: i, word: "", start: i, end: i + 0.6, ph_start: i, ph_end: i + 0.5, status: "ok", flags: [],
+      ...(fakePartial ? { start: SQUEEZED[i][0], end: SQUEEZED[i][1], ph_start: SQUEEZED[i][0], ph_end: SQUEEZED[i][1] } : {}),
       ph: i === 3 ? { kind: "consonant", observed: "s a", expected: "S a", band: "high" } : { kind: "ok", observed: "b a", expected: "b a", band: "high" },
     }));
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ events, wcpm: 0, phoneme_analysis: true, task: payload.task }));
+    res.end(JSON.stringify({ events, wcpm: 0, phoneme_analysis: true, task: payload.task, ...(fakePartial ? { speech_segments: REAL_VAD } : {}) }));
   });
 });
 await new Promise((r) => fake.listen(FAKE_PORT, "127.0.0.1", r));
@@ -180,12 +184,23 @@ try {
   const childText = await page.locator("body").innerText();
   check(!/\d+\s*[:\/]\s*\d+/.test(childText) && !/خطأ|صحيح/.test(childText), "child grid: no timer, no counters, no error words");
   await shot("10_child_letters");
+  // partial reading (~5 of 20 letters): no praise, the same grid again with a calm prompt
+  fakePartial = true;
+  await page.getByRole("button", { name: "سجّل" }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "انتهيت" }).click();
+  await page.locator("#lagain").waitFor({ timeout: 15000 });
+  check(await page.locator("#lagain").innerText() === "كل الحروف" && await page.getByRole("heading", { name: "أحسنت" }).count() === 0, "partial reading: no praise, prompt «كل الحروف»");
+  check(await page.locator(".lgrid.child .lcell").count() === 20 && await page.getByRole("button", { name: "سجّل" }).isVisible(), "partial reading: grid and record button again");
+  check(!/\d+\s*[:\/]\s*\d+/.test(await page.locator("body").innerText()), "retry screen: still no counters");
+  await shot("10b_child_letters_retry");
+  fakePartial = false;
   await page.getByRole("button", { name: "سجّل" }).click();
   await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "انتهيت" }).click();
   await page.getByRole("heading", { name: "أحسنت" }).waitFor({ timeout: 15000 });
   await shot("11_child_letters_done");
-  check(fakeCalls.length === 1 && fakeCalls[0].task === "letters" && fakeCalls[0].ref.split(" ").length === 20, "child recording is analysed in letter mode");
+  check(fakeCalls.length === 2 && fakeCalls.every((c) => c.task === "letters" && c.ref.split(" ").length === 20), "child recordings are analysed in letter mode");
 
   const lockBtn = page.getByRole("button", { name: /المعلم/ });
   await lockBtn.hover();
@@ -203,6 +218,33 @@ try {
   check(await page.locator('.lcell[data-s="err"]').count() === 0, "teacher marks the flagged letter fine: 20/20");
   await page.locator("a[data-next]").waitFor();
   check(await page.locator("a[data-next]").getAttribute("data-next") === "0", "the child's result left the inbox once decided");
+
+  // an incomplete attempt as the teacher sees it: «ناقصة», unread cells muted, one «إعادة» button
+  fakePartial = true;
+  const incSid = await page.evaluate(async () => {
+    const h = { Authorization: `Bearer ${JSON.parse(sessionStorage.getItem("nabrah.session")).token}` };
+    const a = await (await fetch("/api/probes/letters/assign", { method: "POST", headers: { ...h, "Content-Type": "application/json" }, body: JSON.stringify({ student_id: "c3" }) })).json();
+    const n = 24000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(6000 * Math.sin((2 * Math.PI * 440 * i) / 16000)), true);
+    const form = new FormData();
+    form.append("audio", new Blob([buf], { type: "audio/wav" }), "rec.wav");
+    await fetch(`/api/probes/letters/${a.session_id}/audio`, { method: "POST", headers: h, body: form });
+    return a.session_id;
+  });
+  fakePartial = false;
+  await go_to(page, `${BASE}/#/letters/${incSid}`);
+  await page.locator(".lcell").first().waitFor();
+  check(await page.locator('.lcell[data-s="unread"]').count() >= 14 && await page.locator('.lcell[data-s="unread"]').first().getAttribute("title") === "لم يُقرأ", "incomplete attempt: unread cells are muted with a tooltip");
+  check(await page.locator(".card.row .tag", { hasText: "ناقصة" }).count() === 1 && await page.getByRole("button", { name: "إعادة" }).count() === 1, "incomplete attempt: «ناقصة» tag and one «إعادة» button");
+  const sumText = await page.locator(".card.row b").first().innerText();
+  check(/^\d+\/\d+$/.test(sumText.trim()) && Number(sumText.split("/")[1]) <= 6, "summary shows correct/read, not /20");
+  await shot("12b_teacher_letters_incomplete");
+  await page.getByRole("button", { name: "إعادة" }).click();
+  await page.getByText("أُسندت الحروف").waitFor();
+  check(true, "«إعادة» assigns the same task again");
 
   // the seeded demo result (c2): open it, change one code, it persists after reload
   await go_to(page, `${BASE}/#/class`);

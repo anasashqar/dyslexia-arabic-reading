@@ -78,7 +78,8 @@ const TYPE_CODE = {
 export const codeOf = (d) => d.code || TYPE_CODE[d.error_type] || "substitution";
 
 // Letter-sound grid: the teacher's verdict wins, otherwise the system's (an unmeasured letter is not "correct").
-export const letterErr = (it) => (it.teacher && it.teacher.error != null ? it.teacher.error : it.ok !== true);
+export const letterUnread = (it) => it.status === "unread";
+export const letterErr = (it) => (it.teacher && it.teacher.error != null ? it.teacher.error : !letterUnread(it) && it.ok !== true);
 export const letterCode = (it) => (it.teacher && it.teacher.code) || it.code || "unclear";
 
 export const BAND = { high: "ثقة عالية", medium: "ثقة متوسطة", low: "ثقة منخفضة" };

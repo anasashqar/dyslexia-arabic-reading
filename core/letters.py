@@ -9,7 +9,7 @@ Results describe what the system heard; the teacher decides. No diagnostic meani
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from core.skills import ERROR_CODES, code_for_phoneme_kind
 
@@ -70,6 +70,202 @@ def new_probe(student_id: str, session_id: str) -> dict:
     }
 
 
+# ---------------------------------------------------------------- coverage («لم يُقرأ»)
+# All constants are UNCALIBRATED engineering guesses (no child recordings yet): tune on real data.
+PAD_BEFORE, PAD_AFTER = 0.05, 0.08  # play window = raw span padded (see score_one)
+MIN_SPAN = 0.12  # a letter aligned into less than this is not a measurable reading
+MAX_NEIGHBOUR_OVERLAP = 0.5  # share of its own span an item may overlap a neighbour before it counts as squeezed
+SPEECH_OVERLAP_MIN = 0.05  # seconds of real speech under the span (or half the span if shorter)
+SEC_PER_LETTER = 0.25  # one speech segment of D seconds can carry at most round(D / 0.25) letters (min 1)
+MIN_START_GAP = 0.25  # no-VAD fallback: letters starting closer than this to a neighbour are squeezed
+CONF_MIN_SPAN = 0.15  # a span shorter than this, or overlapping/crowded, cannot be "high" confidence
+CONF_OVERLAP = 0.03
+MAX_UNREAD = 4  # more unread letters than this = incomplete attempt
+MIN_CAPACITY_FRAC = 0.6  # speech capacity below this share of the letters = incomplete attempt
+MAX_RETRIES = 2  # the child gets this many extra tries when the attempt is incomplete
+COVERAGE_VERSION = 1
+LETTER_VAD = {"min_speech_duration_ms": 100, "min_silence_duration_ms": 80}  # Silero args for letters (default 250 ms drops single letters)
+
+Span = Optional[Tuple[float, float]]
+
+
+def _overlap(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+    return max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+
+
+def assess_coverage(spans: Sequence[Span], vad: Optional[Sequence[Tuple[float, float]]] = None) -> dict:
+    """Which letters were really read? Pure: item spans (seconds, None = not aligned) + speech segments from the VAD.
+
+    A letter counts as read only if its span is measurable (>= MIN_SPAN), not mostly on top of a neighbour, overlaps
+    real speech, and its speech segment still has room for it (a segment of D s carries ~D/0.25 letters; extra letters
+    squeezed onto the same sound keep only the earliest, since the child reads in order).
+    Without VAD (`vad is None`): letters starting < MIN_START_GAP from a neighbour are treated as squeezed.
+    Returns {read: [bool], squeezed: [bool], reason: [str], unread, incomplete, vad_segments, speech_sec, capacity}.
+    """
+    n = len(spans)
+    read = [True] * n
+    reason = [""] * n
+    squeezed = [False] * n
+    segs = [(float(a), float(b)) for a, b in vad] if vad is not None else None
+
+    for i, sp in enumerate(spans):
+        if sp is None:
+            continue  # not aligned at all: left to the legacy verdict (unmeasured), never called unread
+        d = sp[1] - sp[0]
+        if d < MIN_SPAN - 1e-9:
+            read[i], reason[i] = False, "short"
+            continue
+        near = [spans[j] for j in (i - 1, i + 1) if 0 <= j < n and spans[j] is not None]
+        ov = max((_overlap(sp, o) for o in near), default=0.0)
+        gap = min((abs(sp[0] - o[0]) for o in near), default=9.0)
+        if ov > MAX_NEIGHBOUR_OVERLAP * d:
+            read[i], reason[i] = False, "overlap"
+        elif segs is None and gap < MIN_START_GAP:
+            read[i], reason[i] = False, "crowded"
+        elif d < CONF_MIN_SPAN or ov > CONF_OVERLAP or gap < MIN_START_GAP:
+            squeezed[i] = True
+
+    capacity = 0
+    if segs is not None:
+        caps = [max(1, int(round((b - a) / SEC_PER_LETTER))) for a, b in segs]
+        capacity = sum(caps)
+        claim: Dict[int, List[int]] = {}
+        for i, sp in enumerate(spans):
+            if sp is None or not read[i]:
+                continue
+            best, best_ov = -1, 0.0
+            for k, seg in enumerate(segs):
+                o = _overlap(sp, seg)
+                if o > best_ov:
+                    best, best_ov = k, o
+            if best < 0 or best_ov < min(SPEECH_OVERLAP_MIN, 0.5 * (sp[1] - sp[0])):
+                read[i], reason[i] = False, "no_speech"
+            else:
+                claim.setdefault(best, []).append(i)
+        for k, idx in claim.items():
+            for i in sorted(idx)[caps[k]:]:
+                read[i], reason[i] = False, "squeezed"
+
+    unread = sum(1 for i in range(n) if not read[i])
+    incomplete = unread > MAX_UNREAD or (segs is not None and capacity < MIN_CAPACITY_FRAC * n)
+    return {"read": read, "squeezed": squeezed, "reason": reason, "unread": unread, "incomplete": incomplete,
+            "vad_segments": len(segs) if segs is not None else None,
+            "speech_sec": round(sum(b - a for a, b in segs), 3) if segs is not None else None,
+            "capacity": capacity if segs is not None else None}
+
+
+def raw_span(item: dict) -> Span:
+    """The aligned span of one letter: stored raw span, else the play window minus its padding."""
+    if item.get("span_start") is not None and item.get("span_end") is not None:
+        return float(item["span_start"]), float(item["span_end"])
+    ps, pe = item.get("play_start"), item.get("play_end")
+    if ps is None or pe is None or float(pe) <= 0.0:
+        return None
+    return max(0.0, float(ps) + PAD_BEFORE), max(0.0, float(pe) - PAD_AFTER)
+
+
+def is_unread(item: dict) -> bool:
+    return item.get("status") == "unread"
+
+
+def apply_coverage(items: List[dict], vad: Optional[Sequence[Tuple[float, float]]] = None) -> dict:
+    """Mark unread letters in place (not an error, no code, no confidence) and cap confidence of squeezed ones.
+
+    A letter the teacher already judged keeps its verdict (the teacher heard it). The system's earlier verdict of an
+    unread letter is kept under `prior` (nothing is deleted). Returns the coverage record stored on the result.
+    """
+    spans = [raw_span(it) for it in items]
+    cov = assess_coverage(spans, vad)
+    for i, it in enumerate(items):
+        decided = bool(it.get("teacher") and it["teacher"].get("error") is not None)
+        sp = spans[i]
+        if sp is not None:
+            it["span_start"], it["span_end"] = round(sp[0], 3), round(sp[1], 3)
+        if not cov["read"][i] and not decided:
+            if it.get("status") != "unread":
+                it["prior"] = {k: it.get(k) for k in ("ok", "code", "band", "heard", "kind")}
+            it.update(status="unread", ok=None, code=None, band=None, heard="", kind="", reason=cov["reason"][i])
+        else:
+            it["status"] = "read"
+            it.pop("reason", None)
+            if cov["squeezed"][i]:
+                it["squeezed"] = True
+                if it.get("band") == "high":
+                    it["band"] = "medium"
+    return {"v": COVERAGE_VERSION, "unread": cov["unread"], "incomplete": cov["incomplete"], "vad_segments": cov["vad_segments"],
+            "speech_sec": cov["speech_sec"], "capacity": cov["capacity"], "vad": vad is not None}
+
+
+def energy_vad(samples, sr: int = 16000) -> List[Tuple[float, float]]:
+    """Model-free speech segments (20 ms RMS above a noise-relative threshold): used only to re-judge old stored recordings."""
+    import numpy as np
+
+    x = np.asarray(samples, dtype="float64")
+    fr = int(0.02 * sr)
+    n = len(x) // fr
+    if n == 0:
+        return []
+    rms = np.sqrt((x[: n * fr].reshape(n, fr) ** 2).mean(axis=1))
+    peak = float(np.percentile(rms, 98))
+    if peak < 1e-4:
+        return []
+    thr = max(float(np.percentile(rms, 10)) * 3.0, peak * 0.12, 1e-4)
+    act = rms > thr
+    runs: List[List[int]] = []
+    i = 0
+    while i < n:
+        if act[i]:
+            j = i
+            while j + 1 < n and act[j + 1]:
+                j += 1
+            runs.append([i, j])
+            i = j + 1
+        else:
+            i += 1
+    merged: List[List[int]] = []
+    for r in runs:
+        if merged and r[0] - merged[-1][1] <= 4:  # gaps up to ~80 ms are one stretch of speech
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    return [(a * 0.02, (b + 1) * 0.02) for a, b in merged if b - a + 1 >= 3]
+
+
+def vad_from_wav(path) -> Optional[List[Tuple[float, float]]]:
+    try:
+        import soundfile as sf
+
+        data, sr = sf.read(str(path), dtype="float32")
+        if getattr(data, "ndim", 1) > 1:
+            data = data.mean(axis=1)
+        return energy_vad(data, sr)
+    except Exception:
+        return None
+
+
+def upgrade(res: dict, vad_loader: Optional[Callable[[], Optional[Sequence[Tuple[float, float]]]]] = None) -> dict:
+    """Recompute-on-read for a stored letters result made before coverage existed (never writes, never deletes).
+
+    Uses `vad_loader()` (e.g. an energy VAD over the stored audio) when given, else the squeeze rule alone.
+    """
+    if res.get("stage") != "recorded" or res.get("demo") or not res.get("items") or (res.get("coverage") or {}).get("v"):
+        return res
+    out = dict(res)
+    out["items"] = [dict(it) for it in res["items"]]
+    vad = None
+    if vad_loader is not None:
+        try:
+            vad = vad_loader()
+        except Exception:
+            vad = None
+    cov = apply_coverage(out["items"], vad)
+    out["coverage"] = cov
+    out["incomplete"] = cov["incomplete"]
+    out["recomputed"] = True
+    out["summary"] = summarize(out["items"], cov["incomplete"])
+    return out
+
+
 def score_one(index: int, ev: Optional[dict]) -> dict:
     """One letter's verdict from its aligner event (phoneme analysis `ph` in strict mode)."""
     from core.phonetics import tokens_to_arabic
@@ -82,8 +278,9 @@ def score_one(index: int, ev: Optional[dict]) -> dict:
         return item
     start = ev.get("ph_start") if ev.get("ph_start") is not None else ev.get("start", 0.0)
     end = ev.get("ph_end") if ev.get("ph_end") is not None else ev.get("end", 0.0)
-    item["play_start"] = round(max(0.0, float(start) - 0.05), 3)
-    item["play_end"] = round(float(end) + 0.08, 3)
+    item["span_start"], item["span_end"] = round(float(start), 3), round(float(end), 3)
+    item["play_start"] = round(max(0.0, float(start) - PAD_BEFORE), 3)
+    item["play_end"] = round(float(end) + PAD_AFTER, 3)
     ph = ev.get("ph")
     if not ph:
         return item  # phoneme analysis unavailable for this letter: not measured, never guessed
@@ -95,15 +292,27 @@ def score_one(index: int, ev: Optional[dict]) -> dict:
     return item
 
 
-def score_events(events: List[dict]) -> List[dict]:
-    return [score_one(i, events[i] if i < len(events) else None) for i in range(len(LETTERS))]
+def score_events(events: List[dict], vad: Optional[Sequence[Tuple[float, float]]] = None, assess: bool = True) -> List[dict]:
+    """Per-letter verdicts; with `assess` also marks unread letters from the spans (+ VAD segments when the engine gave them)."""
+    items = [score_one(i, events[i] if i < len(events) else None) for i in range(len(LETTERS))]
+    if assess:
+        apply_coverage(items, vad)
+    return items
+
+
+def score_attempt(events: List[dict], vad: Optional[Sequence[Tuple[float, float]]] = None) -> Tuple[List[dict], dict]:
+    """Items + the coverage record of one recording (what the server stores)."""
+    items = score_events(events, assess=False)
+    return items, apply_coverage(items, vad)
 
 
 def final_error(item: dict) -> bool:
-    """Teacher's decision wins; otherwise the system's (an unmeasured letter counts as not correct)."""
+    """Teacher's decision wins; an unread letter is not an error; otherwise the system's (an unmeasured letter counts as not correct)."""
     t = item.get("teacher")
     if t and t.get("error") is not None:
         return bool(t["error"])
+    if is_unread(item):
+        return False
     return item.get("ok") is not True
 
 
@@ -114,18 +323,22 @@ def final_code(item: dict) -> Optional[str]:
     return (t or {}).get("code") or item.get("code") or "unclear"
 
 
-def summarize(items: List[dict]) -> dict:
-    """correct/20, the confusable sets with errors, and how many system-flagged letters still wait for the teacher."""
+def summarize(items: List[dict], incomplete: bool = False) -> dict:
+    """correct/read of 20, the confusable sets with errors, and how many system-flagged letters still wait for the teacher.
+
+    Unread letters are neither correct nor wrong and never wait for the teacher."""
     if not items:
-        return {"total": len(LETTERS), "correct": None, "error_sets": [], "pending": 0, "reviewed": False}
-    errs = [it for it in items if final_error(it)]
-    pending = [it for it in items if it.get("ok") is not True and not (it.get("teacher") and it["teacher"].get("error") is not None)]
+        return {"total": len(LETTERS), "read": 0, "unread": 0, "correct": None, "error_sets": [], "pending": 0, "reviewed": False,
+                "incomplete": False}
+    seen = [it for it in items if not is_unread(it) or (it.get("teacher") and it["teacher"].get("error") is not None)]
+    errs = [it for it in seen if final_error(it)]
+    pending = [it for it in seen if it.get("ok") is not True and not (it.get("teacher") and it["teacher"].get("error") is not None)]
     sets = []
     for s in CONFUSABLE_SETS:
         if any(it["set_id"] == s["id"] for it in errs):
             sets.append({"id": s["id"], "label": s["label"]})
-    return {"total": len(items), "correct": len(items) - len(errs), "error_sets": sets,
-            "pending": len(pending), "reviewed": not pending}
+    return {"total": len(items), "read": len(seen), "unread": len(items) - len(seen), "correct": len(seen) - len(errs),
+            "error_sets": sets, "pending": len(pending), "reviewed": not pending, "incomplete": bool(incomplete)}
 
 
 def apply_review(result: dict, decisions: List[dict]) -> List[dict]:
@@ -137,6 +350,8 @@ def apply_review(result: dict, decisions: List[dict]) -> List[dict]:
         if not isinstance(i, int) or not 0 <= i < len(items):
             continue
         it = items[i]
+        if is_unread(it):
+            continue  # nothing was heard: nothing to judge
         t = dict(it.get("teacher") or {"error": None, "code": None})
         if d.get("error") is not None:
             t["error"] = bool(d["error"])
@@ -147,7 +362,7 @@ def apply_review(result: dict, decisions: List[dict]) -> List[dict]:
         it["teacher"] = t
         if t.get("error") is not None:
             labelled.append(it)
-    result["summary"] = summarize(items)
+    result["summary"] = summarize(items, bool(result.get("incomplete")))
     return labelled
 
 
@@ -180,6 +395,6 @@ def demo_events() -> List[dict]:
 
 def demo_result(student_id: str, session_id: str) -> dict:
     res = new_probe(student_id, session_id)
-    res.update(stage="recorded", demo=True, items=score_events(demo_events()))
+    res.update(stage="recorded", demo=True, items=score_events(demo_events(), assess=False))
     res["summary"] = summarize(res["items"])
     return res

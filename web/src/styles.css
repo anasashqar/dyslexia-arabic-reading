@@ -148,6 +148,7 @@ h2:focus { outline: none; }
 .lgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .lcell { font-size: 2.2rem; line-height: 1.5; min-height: 76px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); font-weight: 500; padding: 0; }
 .lcell[data-s="ok"] { color: var(--muted); }
+.lcell[data-s="unread"] { color: var(--muted); opacity: .45; background: transparent; }
 .lcell[data-s="err"] { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); font-weight: 700; }
 .lcell.low { outline: 2px dashed var(--muted); outline-offset: -6px; }
 .lcell.sel { box-shadow: 0 0 0 3px var(--purple); }

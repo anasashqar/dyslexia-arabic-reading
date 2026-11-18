@@ -292,7 +292,19 @@ class ReadingAligner:
         correct_words = sum(1 for e in events if e.status == "ok")
         wcpm = round((correct_words / total_time) * 60.0, 1)
 
+        speech_segments = None
+        if strict:  # letters: real speech segments (original timeline, seconds) so the server can tell which letters were read
+            from core.letters import LETTER_VAD
+
+            try:
+                segs = self._get_speech_timestamps(torch.from_numpy(raw_np), self._vad_model, sampling_rate=sr,
+                                                   return_seconds=True, **LETTER_VAD)
+                speech_segments = [[round(float(g["start"]), 3), round(float(g["end"]), 3)] for g in segs]
+            except Exception as exc:
+                print(f"[aligner] speech segments unavailable: {exc}")
+
         return {
+            **({"speech_segments": speech_segments} if speech_segments is not None else {}),
             "reference_text": clean_ref,
             "wcpm": wcpm,
             "correct_words": correct_words,

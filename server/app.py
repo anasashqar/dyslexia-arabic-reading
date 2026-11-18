@@ -898,7 +898,7 @@ def _decision_items(st: Store) -> tuple:
                 items.append({"type": "review", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
                               "target": f"#/review/{x['id']}", "data_origin": x["data_origin"]})
         for x in probes:
-            res = x["result"]
+            res = _up(st, x["id"], x["result"])
             pending = (res.get("summary") or {}).get("pending", 0)
             if res.get("stage") == "recorded" and pending > 0:
                 items.append({"type": "letters", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
@@ -1010,8 +1010,8 @@ def list_students(claims: dict = Depends(need("teacher"))) -> dict:
             sm = _summarize(mine[0])
             r["latest"] = {"id": sm["id"], "stage": sm["stage"], "pending": sm["pending"], "created_at": sm["created_at"]}
         if probes:
-            pr = probes[0]["result"]
-            r["letters"] = {"id": probes[0]["id"], "stage": pr.get("stage", "assigned"),
+            pr = _up(st, probes[0]["id"], probes[0]["result"])
+            r["letters"] = {"id": probes[0]["id"], "stage": pr.get("stage", "assigned"), "incomplete": bool(pr.get("incomplete")),
                             "pending": (pr.get("summary") or {}).get("pending", 0), "created_at": probes[0]["created_at"]}
     return {"students": rows}
 
@@ -1156,12 +1156,18 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
     """What the child screen shows next: read, practice (assigned by the teacher), or reread."""
     st = _store(claims)
     student = claims.get("student")
+    seen_probe = False
     for item in st.list_sessions(student):
         res = item["result"]
         stage = res.get("stage")
         if item["kind"] == letters.PROBE_KIND:
             if stage == "assigned":  # an assigned letter grid comes first; a finished one never blocks other work
                 return {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items()}
+            if (stage == "recorded" and res.get("incomplete") and int(res.get("attempt") or 1) <= letters.MAX_RETRIES
+                    and not seen_probe and not any((it.get("teacher") or {}).get("error") is not None for it in res.get("items") or [])):
+                # the newest grid was not read to the end: the child continues with a retry (nothing about results is sent)
+                return {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items(), "retry": True}
+            seen_probe = True
             continue
         if item["kind"] == "reread":
             continue
@@ -1527,11 +1533,28 @@ class LettersReviewRequest(BaseModel):
     decisions: List[LetterDecision]
 
 
+_VAD_CACHE: dict = {}
+
+
+def _stored_vad(st: Store, session_id: str):
+    """Energy-based speech segments of a stored recording (no model), cached: only used to re-judge pre-coverage results."""
+    key = (st.ws, session_id)
+    if key not in _VAD_CACHE:
+        path = st.audio_file(session_id)
+        _VAD_CACHE[key] = letters.vad_from_wav(path) if path else None
+    return _VAD_CACHE[key]
+
+
+def _up(st: Store, session_id: str, res: dict) -> dict:
+    """A stored letters result seen through the current coverage rules (recompute-on-read; nothing is written or deleted)."""
+    return letters.upgrade(res, lambda: _stored_vad(st, session_id))
+
+
 def _probe(st: Store, session_id: str) -> tuple:
     res, meta = st.get_session(session_id), st.session_meta(session_id)
     if res is None or meta is None or meta["kind"] != letters.PROBE_KIND:
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
-    return res, meta
+    return _up(st, session_id, res), meta
 
 
 @app.get("/api/probes/letters/items")
@@ -1561,9 +1584,13 @@ def assign_letters(body: LettersAssignRequest, claims: dict = Depends(need("teac
 def list_letters(student_id: str, claims: dict = Depends(need("teacher"))) -> dict:
     st = _store(claims)
     _require_student(st, student_id)
-    rows = [{"id": x["id"], "created_at": x["created_at"], "data_origin": x["data_origin"],
-             "stage": x["result"].get("stage", "assigned"), "summary": x["result"].get("summary") or letters.summarize([])}
-            for x in st.list_sessions(student_id) if x["kind"] == letters.PROBE_KIND]
+    rows = []
+    for x in st.list_sessions(student_id):
+        if x["kind"] != letters.PROBE_KIND:
+            continue
+        r = _up(st, x["id"], x["result"])
+        rows.append({"id": x["id"], "created_at": x["created_at"], "data_origin": x["data_origin"],
+                     "stage": r.get("stage", "assigned"), "summary": r.get("summary") or letters.summarize([])})
     return {"probes": rows}
 
 
@@ -1576,17 +1603,31 @@ async def submit_letters(session_id: str, audio: UploadFile = File(...), claims:
     student = _require_student(st, res["student_id"])
     if not student["consent"]:
         raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
-    if res.get("stage") != "assigned":
+    attempt = int(res.get("attempt") or 1)
+    again = (res.get("stage") == "recorded" and bool(res.get("incomplete")) and not res.get("recomputed") and attempt <= letters.MAX_RETRIES
+             and not any((it.get("teacher") or {}).get("error") is not None for it in res.get("items") or []))
+    if res.get("stage") != "assigned" and not again:
         raise HTTPException(status_code=409, detail="سُجّلت الحروف مسبقاً")
     wav_bytes = _normalize_to_16k_wav(await audio.read(), Path(audio.filename or "rec.webm").suffix or ".webm")
     result = _run_aligner_on_wav(wav_bytes, letters.plain_text(), letters.vocalized_text(), "teacher", task="letters")
-    items = letters.score_events(result.get("events", []))
-    res.update(stage="recorded", items=items, summary=letters.summarize(items), audio_url=f"/api/sessions/{session_id}/audio",
+    vad = result.get("speech_segments")
+    vad = [(float(a), float(b)) for a, b in vad] if isinstance(vad, list) else None
+    items, cov = letters.score_attempt(result.get("events", []), vad)
+    attempts = list(res.get("attempts") or [])
+    audio_name = None
+    if again:  # the incomplete attempt stays on record, superseded by this one
+        attempts.append({"attempt": attempt, "summary": res.get("summary"), "coverage": res.get("coverage"),
+                         "audio_path": meta.get("audio_path"), "ts": int(time.time())})
+        attempt += 1
+        audio_name = st.save_audio(f"{session_id}~{attempt}", wav_bytes)
+    res.update(stage="recorded", items=items, summary=letters.summarize(items, cov["incomplete"]), coverage=cov,
+               incomplete=cov["incomplete"], attempt=attempt, attempts=attempts, audio_url=f"/api/sessions/{session_id}/audio",
                phoneme_analysis=bool(result.get("phoneme_analysis")))
     st.put_session(session_id, res["student_id"], res, kind=letters.PROBE_KIND, speaker_group=meta["speaker_group"],
-                   data_origin=meta["data_origin"], audio_path=st.save_audio(session_id, wav_bytes))
-    st.append_history({"kind": "letters_recorded", "session_id": session_id, "student_id": res["student_id"]})
-    return {"session_id": session_id, "stage": "recorded"}
+                   data_origin=meta["data_origin"], audio_path=audio_name or st.save_audio(session_id, wav_bytes))
+    st.append_history({"kind": "letters_recorded", "session_id": session_id, "student_id": res["student_id"],
+                       "attempt": attempt, "incomplete": cov["incomplete"]})
+    return {"session_id": session_id, "stage": "recorded", "retry": bool(cov["incomplete"] and attempt <= letters.MAX_RETRIES)}
 
 
 def _letters_view(st: Store, session_id: str) -> dict:

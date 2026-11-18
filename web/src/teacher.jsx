@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, audioUrl, session } from "./api.js";
 import { NextBar, goNext } from "./decisions.jsx";
-import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, CODE, CODES, codeOf, letterErr, letterCode, BAND, opsText, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, CODE, CODES, codeOf, letterErr, letterUnread, letterCode, BAND, opsText, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
 
 const Err = ErrorBox;
 
@@ -49,7 +49,7 @@ export function Class() {
               <a href={`#/student/${r.code}`} style="font-weight:700;font-size:1.3rem;text-decoration:none;min-width:48px">{r.code}</a>
               {!r.consent && <span class="tag a">موافقة ناقصة</span>}
               <a class={`tag ${cls}`} style="text-decoration:none" href={r.latest && r.latest.stage === "analyzed" ? `#/review/${r.latest.id}` : `#/student/${r.code}`}>{label}{r.latest && r.latest.pending ? ` ${r.latest.pending}` : ""}</a>
-              {r.letters && <a class={`tag ${r.letters.stage === "recorded" && r.letters.pending ? "a" : "m"}`} style="text-decoration:none" href={`#/letters/${r.letters.id}`}><Icon n="grid" s={14} />{r.letters.stage === "assigned" ? "حروف مسندة" : r.letters.pending ? `حروف ${r.letters.pending}` : "حروف"}</a>}
+              {r.letters && <a class={`tag ${r.letters.stage === "recorded" && r.letters.pending ? "a" : "m"}`} style="text-decoration:none" href={`#/letters/${r.letters.id}`}><Icon n="grid" s={14} />{r.letters.stage === "assigned" ? "حروف مسندة" : r.letters.pending ? `حروف ${r.letters.pending}` : r.letters.incomplete ? "حروف ناقصة" : "حروف"}</a>}
               <button class="btn g sp" disabled={!r.consent} onClick={() => (hasTask(r) ? start(r.code) : setStarting(r.code))}>ابدأ</button>
             </div>
           );
@@ -145,7 +145,7 @@ export function Student({ code }) {
           {probes.probes.map((x) => (
             <div class="row" style="padding:4px 0" key={x.id}>
               <a href={`#/letters/${x.id}`}>{fmtDate(x.created_at)}</a>
-              {x.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span> : <><span class="tag">{x.summary.correct}/{x.summary.total}</span>{x.summary.pending > 0 && <span class="tag a">قرارك {x.summary.pending}</span>}</>}
+              {x.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span> : <><span class="tag">{x.summary.correct}/{x.summary.read != null ? x.summary.read : x.summary.total}</span>{x.summary.incomplete && <span class="tag a">ناقصة</span>}{x.summary.pending > 0 && <span class="tag a">قرارك {x.summary.pending}</span>}</>}
               {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
             </div>
           ))}
@@ -300,7 +300,7 @@ export function Letters({ sid }) {
     const n = items.length;
     for (let k = 1; k <= n; k++) {
       const i = (from + k) % n;
-      if (items[i].ok !== true && !(items[i].teacher && items[i].teacher.error != null)) return i;
+      if (!letterUnread(items[i]) && items[i].ok !== true && !(items[i].teacher && items[i].teacher.error != null)) return i;
     }
     return null;
   };
@@ -324,6 +324,10 @@ export function Letters({ sid }) {
       if (advance) { const n = pendingAfter(r.session.items, index); if (n != null && n !== index) setTimeout(() => setSel(n), 260); }
     } catch (e) { toast(e.message, true); }
   };
+  const redo = async () => {
+    try { await api("/api/probes/letters/assign", { method: "POST", body: { student_id: res.student_id } }); ok("أُسندت الحروف"); }
+    catch (e) { toast(e.message, true); }
+  };
   const play = () => {
     if (!it || !audio.current) return;
     const a = audio.current;
@@ -343,17 +347,23 @@ export function Letters({ sid }) {
       {res.stage === "recorded" && (
         <>
           <div class="card row" style="gap:12px">
-            <b style="font-size:1.6rem" aria-label="الصحيح من 20">{sm.correct}/{sm.total}</b>
+            <b style="font-size:1.6rem" aria-label="الصحيح من المقروء">{sm.correct}/{sm.read != null ? sm.read : sm.total}</b>
+            {sm.incomplete && <span class="tag a" title={`مقروء ${sm.read} من ${sm.total}`}>ناقصة</span>}
             <span class={`tag ${sm.pending ? "a" : ""}`} title={sm.pending ? "بانتظار قرارك على الحروف المعلَّمة" : "راجعت كل الحروف المعلَّمة"}>{sm.pending ? "تقدير آلي" : "راجعتها"}</span>
             {(sm.error_sets || []).length > 0 && <><span class="muted">مجموعات</span>{sm.error_sets.map((x) => <span class="tag a" key={x.id}>{x.label}</span>)}</>}
+            {sm.incomplete && <Btn class="sm sp" onClick={redo}><Icon n="next" s={16} /> إعادة</Btn>}
           </div>
           <div class="lgrid" role="group" aria-label="الحروف">
             {items.map((x) => (
-              <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
-                aria-label={`${x.vocalized} ${letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
+              <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterUnread(x) ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
+                title={letterUnread(x) ? "لم يُقرأ" : undefined}
+                aria-label={`${x.vocalized} ${letterUnread(x) ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
             ))}
           </div>
-          {it && (
+          {it && letterUnread(it) && (
+            <div class="card row"><b style="font-size:2.4rem;line-height:1.3">{it.vocalized}</b><span class="tag m">لم يُقرأ</span></div>
+          )}
+          {it && !letterUnread(it) && (
             <div class="card" style="display:flex;flex-direction:column;gap:12px">
               <div class="row"><b style="font-size:2.4rem;line-height:1.3">{it.vocalized}</b>
                 {letterErr(it) && <span class="tag a">{CODE[letterCode(it)]}</span>}
@@ -377,6 +387,7 @@ export function Letters({ sid }) {
             </div>
           )}
           {sm.pending === 0 && <NextBar sid={sid} />}
+          {!sm.incomplete && !it && <Fold label="المزيد"><div class="row"><Btn class="sm" onClick={redo}><Icon n="next" s={16} /> إعادة</Btn></div></Fold>}
         </>
       )}
     </div>

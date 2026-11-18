@@ -9,9 +9,13 @@ p.on("pageerror", (e) => bad.push(String(e)));
 p.on("response", (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
 await p.goto(url + "/", { timeout: 60000 });
 await p.getByRole("button", { name: "تجربة" }).click({ timeout: 60000 });
-await p.getByRole("heading", { name: "الصف" }).waitFor({ timeout: 90000 });
+await p.getByRole("heading", { name: "القرارات" }).waitFor({ timeout: 90000 });
+await p.locator("a.card.dec").first().waitFor({ timeout: 30000 });  // demo inbox is never empty
+const items = await p.locator("a.card.dec").count();
+await p.getByRole("link", { name: "الصف" }).first().click();
+await p.getByRole("heading", { name: "الصف" }).waitFor({ timeout: 30000 });
 await p.getByRole("link", { name: "c1", exact: true }).waitFor({ timeout: 30000 });
-console.log("LIVE OK: demo login and class list work at", url);
+console.log(`LIVE OK: demo login, decisions inbox (${items} items) and class list work at`, url);
 if (bad.length) console.log("notes:", bad.join(" | "));
 if (process.env.OUT) await p.screenshot({ path: process.env.OUT });
 await b.close();
