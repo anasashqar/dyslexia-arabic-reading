@@ -2,6 +2,12 @@ const LEVEL_LABELS = { high: "عالٍ", medium: "متوسط", low: "منخفض"
 const ERR_LABELS = {
   phonetic_substitution: "إبدال صوتي",
   visual_dot_substitution: "إبدال بصري",
+  letter_transposition: "قلب ترتيب حروف",
+  vowel_length_or_diacritic: "حركة أو مد",
+  vowel_migration: "موضع حرف مد",
+  morphological_substitution: "بنية صرفية",
+  intra_word_omission: "حذف جزء من الكلمة",
+  lexical_or_guessing_substitution: "تخمين كلمة",
   decoding_substitution: "تعثر نطق",
   omission: "حذف",
   hesitation_or_self_correction: "تردد وتصحيح",
@@ -39,6 +45,8 @@ let activeRecorder = null;
 let currentAdaptedRaw = "";
 let currentFocusLetters = [];
 let showScaffoldedReread = true;
+let externalGameAvailable = null;
+let isSubmittingDrill = false;
 
 function getApiBase() {
   return isEdgeStatic ? modalEndpointUrl : "";
@@ -305,11 +313,15 @@ function renderDiagnosticsList(diagnostics) {
     const item = document.createElement("div");
     item.className = `diag-item ${isConfirmed ? "confirmed" : "rejected"}`;
     const approx = d.observed_approx ? ` ← ${d.observed_approx}` : "";
+    const dialectTag = d.dialect_alert
+      ? `<span class="badge warn-badge" title="${d.dialect_note_ar || ""}">نطق لهجي محتمل</span>`
+      : "";
 
     item.innerHTML = `
       <div class="diag-info">
         <span class="diag-word">${d.word}${approx}</span>
         <span class="badge">${ERR_LABELS[d.error_type] || d.error_type}</span>
+        ${dialectTag}
       </div>
       <div class="btn-row">
         <button type="button" class="listen-chip">
@@ -451,18 +463,55 @@ function renderContextSentence(sentence, wordIdx, targetWord, hideTarget = false
     .join(" ");
 }
 
-function startPracticeView(practicePayload) {
+async function hasExternalGame() {
+  if (externalGameAvailable !== null) return externalGameAvailable;
+  try {
+    const res = await fetch("/static/game/index.html", { cache: "no-store" });
+    if (!res.ok) {
+      externalGameAvailable = false;
+      return false;
+    }
+    const html = await res.text();
+    externalGameAvailable = html.toLowerCase().includes("<html") && !html.includes('id="drillStage"');
+  } catch (_) {
+    externalGameAvailable = false;
+  }
+  return externalGameAvailable;
+}
+
+async function startPracticeView(practicePayload) {
   currentPractice = practicePayload;
   window.NABRAH_PRACTICE_DATA = practicePayload;
   drillIndex = 0;
   drillTrials = [];
   highlightFocusOnRetry = false;
+  isSubmittingDrill = false;
 
   el("drillSkillBadge").textContent = practicePayload.title_ar || "-";
   el("drillDoneBox").classList.add("hidden");
   el("transferResultBox").classList.add("hidden");
   el("restartSessionBtn").classList.add("hidden");
   el("simulateRereadBtn").classList.remove("hidden");
+
+  const extWrap = el("externalGameWrap");
+  const extFrame = el("externalGameFrame");
+  if (extWrap && extFrame && (await hasExternalGame())) {
+    el("drillEmptyBox").classList.add("hidden");
+    el("drillStage").classList.add("hidden");
+    extWrap.classList.remove("hidden");
+    extFrame.onload = () => {
+      try {
+        extFrame.contentWindow.postMessage(
+          { type: "NABRAH_PRACTICE_INIT", payload: practicePayload },
+          "*"
+        );
+      } catch (_) {}
+    };
+    extFrame.src = `/static/game/index.html?session_id=${encodeURIComponent(practicePayload.session_id || "")}&t=${Date.now()}`;
+    return;
+  }
+
+  if (extWrap) extWrap.classList.add("hidden");
 
   const items = practicePayload.items || [];
   if (!items.length) {
@@ -489,53 +538,93 @@ function showPracticeItem() {
   el("drillProgressBadge").textContent = `${drillIndex + 1} / ${items.length}`;
   updateProgressBar(items.length, drillIndex);
 
-  const isCloze = item.practice_mode !== "context_word_pick" && Array.isArray(item.letter_options) && item.letter_options.length >= 2;
-  renderContextSentence(item.sentence, item.sentence_word_index, item.target, true);
+  const isVowel =
+    item.practice_mode === "vowel_contrast" &&
+    item.vowel_contrast &&
+    Array.isArray(item.vowel_contrast.options) &&
+    item.vowel_contrast.options.length >= 2;
+  const hasLetterOpts = Array.isArray(item.letter_options) && item.letter_options.length >= 2;
+  const isContextPick = !isVowel && (item.practice_mode === "context_word_pick" || !hasLetterOpts);
+  const isSyllable =
+    (item.practice_mode === "syllable_chunk" || item.practice_mode === "morph_pick") &&
+    Array.isArray(item.morph_segments) &&
+    item.morph_segments.length > 1;
+  renderContextSentence(item.sentence, item.sentence_word_index, item.target, isContextPick);
 
   const promptEl = el("drillPrompt");
-  if (isCloze) {
-    promptEl.innerHTML = `${item.prefix || ""}<span class="cloze-slot" id="clozeSlot">؟</span>${item.suffix || ""}`;
+  if (isVowel) {
+    const pre = item.vowel_contrast.prefix_display ?? "";
+    const suf = item.vowel_contrast.suffix_display ?? "";
+    promptEl.innerHTML = `${pre}<span class="cloze-slot" id="clozeSlot">؟</span>${suf}`;
+  } else if (!isContextPick) {
+    const pre = item.prefix_display ?? item.prefix ?? "";
+    const suf = item.suffix_display ?? item.suffix ?? "";
+    promptEl.innerHTML = `${pre}<span class="cloze-slot" id="clozeSlot">؟</span>${suf}`;
   } else {
     promptEl.innerHTML = `<span class="cloze-slot" id="clozeSlot">؟</span>`;
   }
 
-  // Spoken auditory-first cue (Orton-Gillingham ear-to-orthography mapping)
+  // Spoken auditory-first cue (Structured Literacy ear-to-orthography mapping)
   speakArabic(item.target_display || item.target);
 
-  const choices = isCloze ? item.letter_options : (item.real_context_options || [item.target]);
-  const correctAnswer = isCloze ? item.target_letter : item.target;
+  const choices = isVowel
+    ? item.vowel_contrast.options
+    : !isContextPick
+      ? item.letter_options
+      : item.real_context_options || [item.target];
+  const correctAnswer = isVowel
+    ? item.vowel_contrast.target_option
+    : !isContextPick
+      ? item.target_letter
+      : item.target;
 
   const optsWrap = el("drillOptions");
   optsWrap.innerHTML = "";
   const shuffled = [...choices].sort(() => Math.random() - 0.5);
   trialStartMs = performance.now();
+  let itemLocked = false;
 
   shuffled.forEach((opt) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = isCloze ? "drill-opt letter-tile" : "drill-opt";
+    btn.className = !isContextPick ? "drill-opt letter-tile" : "drill-opt";
     btn.textContent = opt;
     btn.onclick = () => {
-      const rt = Math.round(performance.now() - trialStartMs);
+      if (itemLocked) return;
+      const rt = Math.max(1, Math.round(performance.now() - trialStartMs));
       const isCorrect = opt === correctAnswer;
       drillTrials.push({
         target: item.target,
         chosen: opt,
         correct: isCorrect,
         rt_ms: rt,
+        item_id: item.item_id,
+        skill_id: item.confusion,
       });
 
       if (isCorrect) {
+        itemLocked = true;
+        optsWrap.querySelectorAll("button").forEach((b) => {
+          b.disabled = true;
+        });
         btn.classList.add("correct-hit");
         // Snap into the complete, properly spelled, fully diacritized word (positive orthographic mapping)
-        promptEl.innerHTML = `<span style="color:var(--ok)">${item.target_display || item.target}</span>`;
+        if (isSyllable) {
+          promptEl.innerHTML = item.morph_segments
+            .map((seg, i) => `<span class="morph-seg-${i % 3}">${seg.text}</span>`)
+            .join("");
+        } else {
+          promptEl.innerHTML = `<span style="color:var(--ok)">${item.target_display || item.target}</span>`;
+        }
         highlightFocusOnRetry = false;
         setTimeout(() => {
           drillIndex += 1;
           showPracticeItem();
-        }, 550);
+        }, 1100);
       } else {
+        btn.disabled = true;
         btn.classList.add("retry-hit");
+        trialStartMs = performance.now();
         speakArabic(item.target_display || item.target);
       }
     };
@@ -544,6 +633,8 @@ function showPracticeItem() {
 }
 
 async function finishPractice() {
+  if (isSubmittingDrill) return;
+  isSubmittingDrill = true;
   el("drillStage").classList.add("hidden");
   el("drillDoneBox").classList.remove("hidden");
   const items = (currentPractice && currentPractice.items) || [];
@@ -551,20 +642,33 @@ async function finishPractice() {
   el("drillTrainedWords").textContent = items.map((i) => i.target).join("، ") || "-";
 
   if (drillTrials.length) {
-    const res = await api("/api/drill/submit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        student_id: currentStudent,
-        session_id: currentSessionId,
-        skill_id: currentPractice.skill_id,
-        trials: drillTrials,
-        next_passage: currentAdaptedRaw || el("passageSelect").value,
-        focus_letters: currentFocusLetters,
-      }),
-    });
-    el("drillAcc").textContent = `${Math.round(res.accuracy * 100)}%`;
-    renderSkills(res.skills);
+    const normalizedTrials = drillTrials.map((t) => ({
+      target: String(t.target || ""),
+      chosen: String(t.chosen || ""),
+      correct: Boolean(t.correct),
+      rt_ms: Math.max(1, Math.round(Number(t.rt_ms) || 1)),
+      ...(t.item_id ? { item_id: String(t.item_id) } : {}),
+      ...(t.skill_id ? { skill_id: String(t.skill_id) } : {}),
+    }));
+    try {
+      const res = await api("/api/drill/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: currentStudent,
+          session_id: currentSessionId,
+          skill_id: currentPractice.skill_id,
+          trials: normalizedTrials,
+          next_passage: currentAdaptedRaw || el("passageSelect").value,
+          focus_letters: currentFocusLetters,
+        }),
+      });
+      el("drillAcc").textContent = `${Math.round(res.accuracy * 100)}%`;
+      renderSkills(res.skills);
+    } catch (_) {
+      const accLocal = normalizedTrials.filter((t) => t.correct).length / normalizedTrials.length;
+      el("drillAcc").textContent = `${Math.round(accLocal * 100)}%`;
+    }
   }
 }
 
@@ -922,8 +1026,16 @@ async function init() {
   window.addEventListener("message", async (ev) => {
     const msg = ev.data;
     if (!msg || typeof msg !== "object") return;
+    if (msg.type === "NABRAH_PRACTICE_RESIZE" && Number.isFinite(Number(msg.height))) {
+      const frame = el("externalGameFrame");
+      if (frame) {
+        const clamped = Math.max(420, Math.min(920, Math.round(Number(msg.height))));
+        frame.style.height = `${clamped}px`;
+      }
+      return;
+    }
     if (msg.type === "NABRAH_PRACTICE_DONE") {
-      if (Array.isArray(msg.trials) && msg.trials.length && currentPractice) {
+      if (Array.isArray(msg.trials) && msg.trials.length && currentPractice && !isSubmittingDrill) {
         drillTrials = msg.trials;
         await finishPractice();
       }

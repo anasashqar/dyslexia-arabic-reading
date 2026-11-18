@@ -14,11 +14,15 @@ import random
 import re
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
+from core.adapter import DAMMA, FATHA, KASRA, SHADDA, SUKUN, TANWEEN_FATH, split_base_and_marks
 from core.skills import PHONETIC_GROUPS, VISUAL_GROUPS
 
 _ALL_GROUPS: Tuple[Set[str], ...] = VISUAL_GROUPS + PHONETIC_GROUPS
 _DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
+_EDGE_PUNCT = re.compile(r"^[\s،.؟!؛:\"'()\[\]\-–—«»]+|[\s،.؟!؛:\"'()\[\]\-–—«»]+$")
 _NON_LEFT_JOINERS = set("اأإآدذرزوؤةىء")
+_DEFINITE_PREFIXES = ("وال", "فال", "بال", "كال", "لل", "ال")
+_ATTACHED_SUFFIXES = ("ات", "ون", "ين", "ان", "ها", "هم", "ة")
 
 # Arabic dot (I'jam) metadata for multisensory Dot-Constructor game mechanics
 LETTER_DOT_INFO: Dict[str, dict] = {
@@ -53,12 +57,17 @@ def _strip_tashkeel(text: str) -> str:
     return _DIACRITICS.sub("", text)
 
 
+def _normalize_passage_token(word: str) -> str:
+    """Strip diacritics and surrounding punctuation from a passage token."""
+    return _EDGE_PUNCT.sub("", _strip_tashkeel(word.strip()))
+
+
 def clean_target_word(word: str) -> str:
     """Normalize a diagnostic word label (e.g. 'بعد كتاب' -> 'كتاب')."""
     w = word.strip()
     if w.startswith("بعد "):
         w = w[4:].strip()
-    return _strip_tashkeel(w)
+    return _normalize_passage_token(w)
 
 
 def _groups_for_letter(letter: str, prefer: str = "any") -> List[Set[str]]:
@@ -117,6 +126,186 @@ def build_connected_cloze(bare_word: str, focus_idx: int) -> Tuple[str, str, str
     pre = f"{raw_pre}\u0640" if (raw_pre and raw_pre[-1] not in _NON_LEFT_JOINERS) else raw_pre
     suf = f"\u0640{raw_suf}" if (raw_suf and bare_word[focus_idx] not in _NON_LEFT_JOINERS) else raw_suf
     return pre, suf, f"{pre}[؟]{suf}"
+
+
+def build_diacritized_cloze(
+    target_display: str,
+    bare_word: str,
+    focus_idx: int,
+) -> Tuple[str, str, str]:
+    """Split diacritized *target_display* at *focus_idx* while preserving harakat and joining."""
+    pairs = split_base_and_marks(target_display)
+    if len(pairs) != len(bare_word) or focus_idx < 0 or focus_idx >= len(bare_word):
+        return build_connected_cloze(bare_word, focus_idx)
+    raw_pre = "".join(b + m for b, m in pairs[:focus_idx])
+    raw_suf = "".join(b + m for b, m in pairs[focus_idx + 1 :])
+    pre = f"{raw_pre}\u0640" if (focus_idx > 0 and pairs[focus_idx - 1][0] not in _NON_LEFT_JOINERS) else raw_pre
+    suf = f"\u0640{raw_suf}" if (focus_idx + 1 < len(pairs) and pairs[focus_idx][0] not in _NON_LEFT_JOINERS) else raw_suf
+    return pre, suf, f"{pre}[؟]{suf}"
+
+
+def build_positional_dot_info(bare_word: str, focus_idx: int) -> Optional[dict]:
+    """Return `LETTER_DOT_INFO` enriched with positional Arabic form and tooth-safe rasm."""
+    if not bare_word or focus_idx < 0 or focus_idx >= len(bare_word):
+        return None
+    ch = bare_word[focus_idx]
+    base_info = LETTER_DOT_INFO.get(ch)
+    if base_info is None:
+        return None
+    joins_right = focus_idx > 0 and bare_word[focus_idx - 1] not in _NON_LEFT_JOINERS
+    joins_left = focus_idx + 1 < len(bare_word) and ch not in _NON_LEFT_JOINERS
+    if joins_right and joins_left:
+        form = "medial"
+    elif joins_left:
+        form = "initial"
+    elif joins_right:
+        form = "final"
+    else:
+        form = "isolated"
+    rasm_pos = "ٮ" if (ch in ("ن", "ي") and form in ("initial", "medial")) else base_info["rasm"]
+    return {**base_info, "form": form, "rasm_positional": rasm_pos}
+
+
+def _with_tatweel_joins(bare_word: str, text_slice: str, start: int, end: int) -> str:
+    """Wrap *text_slice* with joining tatweels matching its word boundaries."""
+    joins_right = start > 0 and bare_word[start - 1] not in _NON_LEFT_JOINERS
+    joins_left = end < len(bare_word) and bare_word[end - 1] not in _NON_LEFT_JOINERS
+    pre = "\u0640" if joins_right else ""
+    suf = "\u0640" if joins_left else ""
+    return f"{pre}{text_slice}{suf}"
+
+
+def build_word_segments(target_display: str, bare_word: str) -> Tuple[List[dict], List[str]]:
+    """Segment an Arabic word into connected prefix/syllable/suffix spans preserving full cursive text."""
+    pairs = split_base_and_marks(target_display)
+    n = len(bare_word)
+    if not bare_word or len(pairs) != n:
+        chip = target_display or bare_word
+        return [{"text": chip, "display_chip": chip, "bare": bare_word, "role": "stem", "start": 0, "end": n}], [chip]
+
+    spans: List[Tuple[int, int, str]] = []
+    idx = 0
+    for pref in _DEFINITE_PREFIXES:
+        if bare_word.startswith(pref) and n - len(pref) >= 3:
+            spans.append((0, len(pref), "prefix"))
+            idx = len(pref)
+            break
+
+    stem_end = n
+    suffix_span: Optional[Tuple[int, int, str]] = None
+    for suf in _ATTACHED_SUFFIXES:
+        if bare_word.endswith(suf) and (n - idx - len(suf)) >= 3:
+            stem_end = n - len(suf)
+            suffix_span = (stem_end, n, "suffix")
+            break
+
+    marked_count = sum(1 for _, m in pairs[idx:stem_end] if m)
+    if marked_count == 0:
+        while idx < stem_end:
+            end = min(stem_end, idx + 2 if (stem_end - idx) > 3 else stem_end)
+            spans.append((idx, end, "syllable"))
+            idx = end
+    else:
+        while idx < stem_end:
+            start = idx
+            idx += 1
+            while idx < stem_end:
+                nb, nm = pairs[idx]
+                is_closed_coda = SUKUN in nm
+                is_long_vowel = (not nm) and (nb in ("ا", "ى", "و", "ي"))
+                is_final_bare = (idx == stem_end - 1) and ((not nm) or (TANWEEN_FATH in nm and nb == "ا"))
+                if is_closed_coda or is_long_vowel or is_final_bare:
+                    idx += 1
+                    if is_closed_coda or (is_long_vowel and idx < stem_end - 1):
+                        break
+                else:
+                    break
+            spans.append((start, idx, "syllable"))
+
+    if suffix_span is not None:
+        spans.append(suffix_span)
+
+    segments: List[dict] = []
+    chips: List[str] = []
+    for s, e, role in spans:
+        seg_text = "".join(b + m for b, m in pairs[s:e])
+        chip = _with_tatweel_joins(bare_word, seg_text, s, e)
+        segments.append({
+            "text": seg_text,
+            "display_chip": chip,
+            "bare": bare_word[s:e],
+            "role": role,
+            "start": s,
+            "end": e,
+        })
+        chips.append(chip)
+    return segments, chips
+
+
+def build_phrase_context(passage_words: List[str], word_idx: int) -> str:
+    """Return a 2-3 word connected phrase window centered around *word_idx*."""
+    if not passage_words or word_idx < 0 or word_idx >= len(passage_words):
+        return ""
+    lo = max(0, word_idx - 1)
+    hi = min(len(passage_words), word_idx + 2)
+    return " ".join(passage_words[lo:hi])
+
+
+def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
+    """Build same-consonant short-vs-long-vowel or shadda contrast choices for `vowel_diacritics`."""
+    pairs = split_base_and_marks(target_display)
+    n = len(pairs)
+    if not bare_word or n != len(bare_word):
+        return None
+
+    # 1. Prefer consonant + bare long vowel (ا/و/ي) inside the word
+    for idx in range(n - 1):
+        c_base, c_marks = pairs[idx]
+        v_base, v_marks = pairs[idx + 1]
+        if not v_marks and v_base in ("ا", "و", "ي") and c_base not in ("ا", "و", "ي"):
+            long_form = f"{c_base}{c_marks}{v_base}"
+            short_vowel = FATHA if v_base == "ا" else DAMMA if v_base == "و" else KASRA
+            short_form = f"{c_base}{short_vowel}"
+            pre_raw = "".join(b + m for b, m in pairs[:idx])
+            suf_raw = "".join(b + m for b, m in pairs[idx + 2 :])
+            pre = f"{pre_raw}\u0640" if (idx > 0 and pairs[idx - 1][0] not in _NON_LEFT_JOINERS) else pre_raw
+            suf = f"\u0640{suf_raw}" if (idx + 2 < n and pairs[idx + 1][0] not in _NON_LEFT_JOINERS) else suf_raw
+            return {
+                "target_option": long_form,
+                "options": [long_form, short_form],
+                "prefix_display": pre,
+                "suffix_display": suf,
+            }
+
+    # 2. Check consonant carrying Shadda
+    for idx, (c_base, c_marks) in enumerate(pairs):
+        if SHADDA in c_marks:
+            plain_marks = c_marks.replace(SHADDA, "") or FATHA
+            gem_form = f"{c_base}{c_marks}"
+            plain_form = f"{c_base}{plain_marks}"
+            pre, suf, _ = build_diacritized_cloze(target_display, bare_word, idx)
+            return {
+                "target_option": gem_form,
+                "options": [gem_form, plain_form],
+                "prefix_display": pre,
+                "suffix_display": suf,
+            }
+
+    # 3. Fallback: short-vowel contrast on first vowelized internal consonant
+    for idx, (c_base, c_marks) in enumerate(pairs):
+        if c_base not in ("ا", "و", "ي") and any(v in c_marks for v in (FATHA, DAMMA, KASRA)):
+            cur_v = FATHA if FATHA in c_marks else DAMMA if DAMMA in c_marks else KASRA
+            long_pair = f"{c_base}{cur_v}{'ا' if cur_v == FATHA else 'و' if cur_v == DAMMA else 'ي'}"
+            alt_v = KASRA if cur_v == FATHA else FATHA
+            target_opt = f"{c_base}{cur_v}"
+            pre, suf, _ = build_diacritized_cloze(target_display, bare_word, idx)
+            return {
+                "target_option": target_opt,
+                "options": [target_opt, long_pair, f"{c_base}{alt_v}"],
+                "prefix_display": pre,
+                "suffix_display": suf,
+            }
+    return None
 
 
 def generate_letter_options(
@@ -212,7 +401,7 @@ def build_practice_items(
     """Build practice items matching the upgraded `docs/game_contract.md` schema."""
     if passage_words is None:
         passage_words = passage_text.split()
-    bare_passage_words = [_strip_tashkeel(w) for w in passage_words]
+    bare_passage_words = [_normalize_passage_token(w) for w in passage_words]
 
     rng = random.Random(rng_seed) if rng_seed is not None else random
     items: List[dict] = []
@@ -228,6 +417,7 @@ def build_practice_items(
         confused_pairs = [tuple(p) for p in err.get("confused_pairs", []) if len(p) == 2]
         focus_letters = list(err.get("focus_letters", []))
         skill_id = err.get("skill_id", "fluency_hesitation")
+        error_type = err.get("error_type", "")
 
         prefer = (
             "visual"
@@ -243,7 +433,8 @@ def build_practice_items(
             prefer_mode=prefer,
             max_distractors=2,
         )
-        if not distractors:
+        no_letter_cloze_skills = ("omission_tracking", "fluency_hesitation", "morphological_structure", "vowel_diacritics")
+        if not distractors and skill_id not in no_letter_cloze_skills and error_type != "letter_transposition":
             continue
 
         options = [bare_word] + [d["text"] for d in distractors]
@@ -256,19 +447,43 @@ def build_practice_items(
             if exp_c == target_letter:
                 confused_with = obs_c
                 break
-        if not confused_with and distractors and 0 <= focus_idx < len(distractors[0]["text"]):
+        if (
+            not confused_with
+            and skill_id not in no_letter_cloze_skills
+            and error_type != "letter_transposition"
+            and distractors
+            and 0 <= focus_idx < len(distractors[0]["text"])
+        ):
             confused_with = distractors[0]["text"][focus_idx]
 
         prefix, suffix, masked_word = build_connected_cloze(bare_word, focus_idx)
-        letter_opts = generate_letter_options(target_letter, confused_pairs, prefer_mode=prefer, max_options=3)
-        rng.shuffle(letter_opts)
+        if skill_id in ("omission_tracking", "fluency_hesitation", "morphological_structure", "vowel_diacritics") and not confused_pairs:
+            letter_opts: List[str] = []
+        elif error_type == "letter_transposition":
+            letter_opts = list(dict.fromkeys([c for c in focus_letters if c])) or ([target_letter] if target_letter else [])
+        else:
+            letter_opts = generate_letter_options(target_letter, confused_pairs, prefer_mode=prefer, max_options=3)
+            rng.shuffle(letter_opts)
 
         # Real-word context alternatives from the same passage (never misspelled non-words)
-        other_real = [w for w in dict.fromkeys(bare_passage_words) if w != bare_word and len(w) >= 3]
+        other_real = [w for w in dict.fromkeys(bare_passage_words) if w and w != bare_word and len(w) >= 3]
+        if len(other_real) < 2:
+            other_real = [w for w in dict.fromkeys(bare_passage_words) if w and w != bare_word and len(w) >= 2]
         real_choices = [bare_word] + other_real[:2]
         rng.shuffle(real_choices)
 
-        practice_mode = "context_word_pick" if skill_id == "omission_tracking" else "letter_cloze"
+        if skill_id == "omission_tracking":
+            practice_mode = "context_word_pick"
+        elif skill_id == "vowel_diacritics":
+            practice_mode = "vowel_contrast"
+        elif skill_id == "morphological_structure":
+            practice_mode = "morph_pick"
+        elif skill_id == "fluency_hesitation":
+            practice_mode = "context_word_pick" if error_type == "lexical_or_guessing_substitution" else "syllable_chunk"
+        elif error_type == "letter_transposition":
+            practice_mode = "position_match"
+        else:
+            practice_mode = "letter_cloze"
 
         try:
             word_idx = bare_passage_words.index(bare_word)
@@ -276,6 +491,17 @@ def build_practice_items(
             word_idx = -1
 
         target_display = diacritize_word_fn(bare_word) if diacritize_word_fn else bare_word
+        prefix_disp, suffix_disp, masked_disp = build_diacritized_cloze(target_display, bare_word, focus_idx)
+        morph_segments, syllable_chunks = build_word_segments(target_display, bare_word)
+        vowel_contrast = build_vowel_contrast(target_display, bare_word) if skill_id == "vowel_diacritics" else None
+        if vowel_contrast and len(vowel_contrast["options"]) >= 2:
+            rng.shuffle(vowel_contrast["options"])
+        elif practice_mode == "vowel_contrast":
+            practice_mode = "context_word_pick"
+
+        phrase_context = build_phrase_context(passage_words, word_idx)
+        left_end_focus = error_type == "intra_word_omission"
+
         play_start = float(err.get("play_start", 0.0))
         play_end = float(err.get("play_end", 0.0))
         child_audio_url = (
@@ -293,16 +519,24 @@ def build_practice_items(
             "focus_index": focus_idx,
             "target_letter": target_letter,
             "confused_with": confused_with,
-            "dot_info": LETTER_DOT_INFO.get(target_letter),
+            "dot_info": build_positional_dot_info(bare_word, focus_idx) if error_type != "letter_transposition" else None,
             "prefix": prefix,
             "suffix": suffix,
             "masked_word": masked_word,
+            "prefix_display": prefix_disp,
+            "suffix_display": suffix_disp,
+            "masked_display": masked_disp,
+            "morph_segments": morph_segments,
+            "syllable_chunks": syllable_chunks,
+            "phrase_context": phrase_context,
+            "left_end_focus": left_end_focus,
+            "vowel_contrast": vowel_contrast,
             "letter_options": letter_opts,
             "real_context_options": real_choices,
             "options": options,
             "distractors": [d["text"] for d in distractors],
             "confusion": skill_id,
-            "error_type": err.get("error_type", ""),
+            "error_type": error_type,
             "sentence": passage_text,
             "sentence_word_index": word_idx,
             "play_start": play_start,

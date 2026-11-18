@@ -107,7 +107,7 @@ def main() -> None:
             assert eval3["hesitations_count"] == 2 and eval3["errors_count"] == 2, eval3
             assert any(d["word"] == "بعد كتاب" and d["observed_approx"] == "كباب" for d in eval3["diagnostics"]), eval3["diagnostics"]
 
-            # 5. Submit drill trials
+            # 5. Submit drill trials (verify per-trial skill_id routing)
             s, drill_raw = req(
                 "/api/drill/submit",
                 {
@@ -115,13 +115,15 @@ def main() -> None:
                     "session_id": "s1",
                     "skill_id": "visual_dots",
                     "trials": [
-                        {"target": "كتاب", "chosen": "كتاب", "correct": True, "rt_ms": 820},
-                        {"target": "المدرسة", "chosen": "المدرسة", "correct": True, "rt_ms": 910},
+                        {"target": "كتاب", "chosen": "ت", "correct": True, "rt_ms": 820, "item_id": "i2", "skill_id": "visual_dots"},
+                        {"target": "المدرسة", "chosen": "د", "correct": True, "rt_ms": 910, "item_id": "i1", "skill_id": "phonetic_emphatics"},
                     ],
                 },
             )
             drill = json.loads(drill_raw.decode("utf-8"))
             assert drill["accuracy"] == 1.0 and drill["median_rt_ms"] == 865, drill
+            drill_skills = {sk["skill_id"]: sk for sk in drill["skills"]}
+            assert drill_skills["visual_dots"]["attempts"] == 2 and drill_skills["phonetic_emphatics"]["attempts"] == 2, drill_skills
 
             # 6. Mandatory rereading comparison (transfer check)
             s, reread_raw = req("/api/reread/compare", {"session_id": "s1", "student_id": "c1"})

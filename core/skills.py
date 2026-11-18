@@ -1,12 +1,22 @@
-"""Arabic dyslexia error taxonomy (DECA-informed), skill map, and fixed curriculum interventions.
+"""Arabic dyslexia error taxonomy (evidence-informed), skill map, and targeted interventions.
 
-Maps detected reading/spelling discrepancies to structured Arabic confusion groups
-(phonetic/emphatic vs visual dot-differentiated), skill IDs for BKT tracking,
-focus letters for selective text adaptation, and targeted behavioral drill prompts.
+Maps detected reading discrepancies to error patterns reported in the Arabic dyslexia literature,
+skill IDs for BKT tracking, and targeted practice guidance without diagnostic claims.
+
+Verified sources (read in the 18 Nov 2026 literature check):
+- Abu-Rabia & Taha (2004), Reading and Writing: error profiles of Arabic dyslexic readers
+  resemble younger reading-level controls (morphological / semi-phonetic errors prominent).
+- Friedmann & Haddad-Hanna (2012, 2014): letter-position and other dyslexia types in Arabic.
+- Alamri & Teahan (2017), WANLP: DECA error annotation scheme (omission/addition/substitution/transposition).
+- Schiff & Saiegh-Haddad (2017): diglossia and voweled/unvoweled reading in dyslexic children.
+
+STATUS: the rule tables below are literature-inspired heuristics. They were NOT validated on
+children and NOT reviewed by a dyslexia specialist. Error type alone cannot identify dyslexia.
 """
 
 from __future__ import annotations
 
+import difflib
 from dataclasses import dataclass
 from typing import Dict, List, Set, Tuple
 
@@ -37,10 +47,25 @@ PHONETIC_GROUPS: Tuple[Set[str], ...] = (
     {"ذ", "ز"},
 )
 
+# Kuwaiti dialect variants documented in sociophonetic work (qaf realized [g], jim realized [y]).
+# The aligner has no [g] symbol for qaf, so [g] may surface as غ/ك/ج: those renderings are kept
+# as an UNVALIDATED engineering assumption (check on Kuwaiti child recordings).
+# Pairs without a source (ض/ظ, ذ/د, ث/ت) were removed. Teacher confirmation decides; no BKT update on alert.
+DIALECT_NEUTRAL_PAIRS: Set[Tuple[str, str]] = {
+    ("ق", "غ"),
+    ("غ", "ق"),
+    ("ق", "ك"),
+    ("ق", "ج"),
+    ("ج", "ي"),
+}
+
+_LONG_VOWEL_CHARS = {"ا", "و", "ي", "ى"}
+_COMMON_AFFIX_CHARS = set("الوفبكلتنةيهم")
+
 
 @dataclass(frozen=True)
 class SkillIntervention:
-    """Fixed evidence-aligned curriculum recommendation (no free-form generation)."""
+    """Fixed evidence-informed curriculum recommendation (no clinical/diagnostic claims)."""
 
     skill_id: str
     title_ar: str
@@ -51,27 +76,39 @@ class SkillIntervention:
 SKILL_CURRICULUM: Dict[str, SkillIntervention] = {
     "phonetic_emphatics": SkillIntervention(
         skill_id="phonetic_emphatics",
-        title_ar="تمييز الحروف المفخّمة والمرقّقة",
-        strategy_ar="مقارنة سمعية-نطقية مباشرة بين المخرج المرقّق والمفخّم (س/ص، ت/ط، د/ض) داخل كلمات مألوفة.",
+        title_ar="التمييز الصوتي ومخارج الحروف الفصحى",
+        strategy_ar="تدريب سمعي-بصري على المخارج المتقاربة والتفخيم والترقيق (س/ص، ت/ط، د/ض، ح/ه) مع مراعاة الفروق اللهجية.",
         drill_pairs=(("سار", "صار"), ("تاب", "طاب"), ("درب", "ضرب"), ("سيف", "صيف")),
+    ),
+    "vowel_diacritics": SkillIntervention(
+        skill_id="vowel_diacritics",
+        title_ar="ضبط الحركات القصيرة والمدود والتنوين",
+        strategy_ar="تمييز طول الصائت بين الحركة القصيرة والمد الطويل والشدّة داخل كلمات مشكولة لمنع التقصير والتطويل (بحر/بحار).",
+        drill_pairs=(("بَحْر", "بِحَار"), ("كَتَبَ", "كِتَاب"), ("عَمَ", "عَمَّ"), ("فَتَحَ", "فَتْحَة")),
     ),
     "visual_dots": SkillIntervention(
         skill_id="visual_dots",
-        title_ar="التمييز البصري للحروف المتشابهة بالنقاط",
-        strategy_ar="تمييز موضع النقاط وعدّها بصرياً قبل نطق الكلمة (ب/ت/ث، ج/ح/خ، ف/ق).",
-        drill_pairs=(("كتاب", "كباب"), ("بيت", "بنت"), ("نمر", "تمر"), ("فيل", "قيل")),
+        title_ar="التمييز الإملائي وموضع الحرف والنقاط",
+        strategy_ar="تثبيت ترتيب الحروف الوسطى (يعملون/يعلمون) وتمييز النقاط والرسم داخل الكلمة المتصلة دون تشويه الصورة الصحيحة.",
+        drill_pairs=(("كتاب", "كباب"), ("يعملون", "يعلمون"), ("بيت", "بنت"), ("فيل", "قيل")),
+    ),
+    "morphological_structure": SkillIntervention(
+        skill_id="morphological_structure",
+        title_ar="البنية الصرفية: الجذر والوزن والزوائد",
+        strategy_ar="تمييز السوابق واللواحق والجذر المشترك (الـ، وـ، ـة، كتاب/مكتبة) لرفع دقة القراءة المتصلة.",
+        drill_pairs=(("تفاحة", "تفاح"), ("المكتبة", "مكتبة"), ("فاصطحب", "اصطحب"), ("كاتب", "كتاب")),
     ),
     "omission_tracking": SkillIntervention(
         skill_id="omission_tracking",
-        title_ar="التتبّع البصري ومنع إسقاط الكلمات",
-        strategy_ar="القراءة المتدرّجة مع تباعد الكلمات ومؤشر تتبّع سطري لإيقاف القفز البصري.",
-        drill_pairs=(("صباحا", "صباح"), ("إلى", "على"), ("معه", "منه")),
+        title_ar="التتبّع البصري ومنع الحذف والإضافة",
+        strategy_ar="مؤشر تتبّع سطري من اليمين لليسار مع الانتباه لنهاية الكلمة (الجانب الأيسر) وسياق الجملة لمنع إسقاط الكلمات أو أواخرها.",
+        drill_pairs=(("صباحا", "صباح"), ("بابا", "باب"), ("إلى", "على"), ("أكلت", "أت")),
     ),
     "fluency_hesitation": SkillIntervention(
         skill_id="fluency_hesitation",
-        title_ar="تخفيف التردّد وفك البنية الصرفية",
-        strategy_ar="تجزئة الكلمة الطويلة إلى سابقة + جذر مع تشكيل انتقائي لموضع الشدّة واللبس فقط.",
-        drill_pairs=(("المختبر", "المخبر"), ("فاصطحب", "اصطحب"), ("مسرعة", "مسرعا")),
+        title_ar="الطلاقة والإيقاع القرائي وتخفيف التردد",
+        strategy_ar="قراءة مقاطع الكلمة المتصلة بإيقاع هادئ ثم تثبيتها داخل عبارة الجملة نفسها لتسريع الاستدعاء دون ضغط زمني.",
+        drill_pairs=(("معه", "حمل معه"), ("العلوم", "كتاب العلوم"), ("سالم", "ذهب سالم")),
     ),
 }
 
@@ -81,44 +118,151 @@ def letters_share_group(a: str, b: str, groups: Tuple[Set[str], ...]) -> bool:
     return a != b and any(a in g and b in g for g in groups)
 
 
-def classify_substitution(expected_word: str, observed_word: str) -> dict:
-    """Classify a word-level substitution into phonetic, visual, or general decoding error."""
-    exp_chars = list(expected_word)
-    obs_chars = list(observed_word)
+def _is_dialect_pair(pairs: List[Tuple[str, str]]) -> bool:
+    """Return True when every substituted pair is a documented Gulf/Kuwaiti dialectal alternation."""
+    return bool(pairs) and all((a, b) in DIALECT_NEUTRAL_PAIRS for a, b in pairs)
 
-    import difflib
+
+def _normalize_arabic_for_match(word: str) -> str:
+    return word.replace("إ", "أ").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
+
+
+def _detect_phoneme_vowel_mismatch(word: str, phoneme_str: str) -> bool:
+    """Detect pure short-vowel / shadda acoustic discrepancy when consonant skeletons match."""
+    toks = phoneme_str.split()
+    if not toks:
+        return False
+    has_geminate = any(len(t) == 2 and t[0] == t[1] and t[0] in PHONEME_TO_ARABIC for t in toks)
+    short_count = sum(1 for t in toks if t in SHORT_VOWELS)
+    return has_geminate or short_count > 0
+
+
+def classify_substitution(expected_word: str, observed_word: str) -> dict:
+    """Classify a word-level reading discrepancy into evidence-based Arabic dyslexia skills."""
+    exp_norm = _normalize_arabic_for_match(expected_word.strip())
+    obs_norm = _normalize_arabic_for_match(observed_word.strip())
+    exp_chars = list(exp_norm)
+    obs_chars = list(obs_norm)
+
+    # 1. Letter-position transposition / vowel migration (same letter multiset, different order)
+    if len(exp_chars) >= 3 and len(exp_chars) == len(obs_chars) and exp_chars != obs_chars and sorted(exp_chars) == sorted(obs_chars):
+        diff_indices = [i for i, (ea, ob) in enumerate(zip(exp_chars, obs_chars)) if ea != ob]
+        swapped_chars = sorted({exp_chars[i] for i in diff_indices})
+        if any(ch in _LONG_VOWEL_CHARS for ch in swapped_chars):
+            skill = "vowel_diacritics"
+            err_type = "vowel_migration"
+        else:
+            skill = "visual_dots"
+            err_type = "letter_transposition"
+        return {
+            "error_type": err_type,
+            "skill_id": skill,
+            "confused_pairs": [(exp_chars[i], obs_chars[i]) for i in diff_indices[:2]],
+            "focus_letters": swapped_chars,
+            "dialect_alert": False,
+            "dialect_note_ar": "",
+            "intervention": SKILL_CURRICULUM[skill],
+        }
 
     matcher = difflib.SequenceMatcher(None, exp_chars, obs_chars)
     phonetic_hits: List[Tuple[str, str]] = []
     visual_hits: List[Tuple[str, str]] = []
+    vowel_focus: List[str] = []
+    morph_focus: List[str] = []
+    omission_focus: List[str] = []
+    unmapped_replaces: List[Tuple[str, str]] = []
+
+    raw_exp_chars = list(expected_word.strip())
+    n_exp = len(exp_chars)
 
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "replace":
             for ea, ob in zip(exp_chars[i1:i2], obs_chars[j1:j2]):
                 if letters_share_group(ea, ob, PHONETIC_GROUPS):
                     phonetic_hits.append((ea, ob))
-                if letters_share_group(ea, ob, VISUAL_GROUPS):
+                elif letters_share_group(ea, ob, VISUAL_GROUPS):
                     visual_hits.append((ea, ob))
+                else:
+                    unmapped_replaces.append((ea, ob))
+        elif tag in ("delete", "insert"):
+            seg = exp_chars[i1:i2] if tag == "delete" else obs_chars[j1:j2]
+            raw_seg = raw_exp_chars[i1:i2] if tag == "delete" else seg
+            at_prefix = i1 == 0 and i2 <= 3
+            at_suffix = i2 == n_exp and i1 >= max(1, n_exp - 2)
+            is_medial = i1 > 0 and i2 < n_exp
+            seg_str = "".join(seg)
+            raw_str = "".join(raw_seg)
+
+            if is_medial and all(ch in _LONG_VOWEL_CHARS for ch in seg):
+                vowel_focus.extend(seg)
+            elif at_prefix and seg_str in ("ا", "ال", "و", "ف", "ب", "ك", "ل") and (n_exp - len(seg)) >= 3:
+                morph_focus.extend(seg)
+            elif at_suffix and raw_str in ("ة", "ات", "ون", "ين", "ان", "ها", "هم", "ه") and (n_exp - len(seg)) >= 3:
+                morph_focus.extend(raw_seg)
+            elif tag == "delete":
+                omission_focus.extend(seg)
+            else:
+                if all(ch in _LONG_VOWEL_CHARS for ch in seg):
+                    vowel_focus.extend(seg)
+                else:
+                    morph_focus.extend(seg)
+
+    dialect_alert = False
+    dialect_note = ""
 
     if phonetic_hits:
         skill = "phonetic_emphatics"
         err_type = "phonetic_substitution"
         pairs = phonetic_hits
+        focus_letters = sorted({c for pair in pairs for c in pair})
+        if _is_dialect_pair(pairs):
+            dialect_alert = True
+            dialect_note = "قد يكون نطقاً لهجياً كويتياً (مثل ق تُنطق g، أو ج تُنطق ي) — تأكد بالسماع قبل التثبيت."
     elif visual_hits:
         skill = "visual_dots"
         err_type = "visual_dot_substitution"
         pairs = visual_hits
+        focus_letters = sorted({c for pair in pairs for c in pair})
+    elif unmapped_replaces and _is_dialect_pair(unmapped_replaces):
+        skill = "phonetic_emphatics"
+        err_type = "phonetic_substitution"
+        pairs = unmapped_replaces
+        focus_letters = sorted({c for pair in pairs for c in pair})
+        dialect_alert = True
+        dialect_note = "قد يكون نطقاً لهجياً كويتياً (مثل ق تُنطق g، أو ج تُنطق ي) — تأكد بالسماع قبل التثبيت."
+    elif matcher.ratio() < 0.40:
+        skill = "fluency_hesitation"
+        err_type = "lexical_or_guessing_substitution"
+        pairs = []
+        focus_letters = []
+    elif vowel_focus:
+        skill = "vowel_diacritics"
+        err_type = "vowel_length_or_diacritic"
+        pairs = []
+        focus_letters = sorted(set(vowel_focus))
+    elif morph_focus:
+        skill = "morphological_structure"
+        err_type = "morphological_substitution"
+        pairs = []
+        focus_letters = sorted(set(morph_focus))
+    elif omission_focus:
+        skill = "omission_tracking"
+        err_type = "intra_word_omission"
+        pairs = []
+        focus_letters = sorted(set(omission_focus))
     else:
         skill = "fluency_hesitation"
-        err_type = "decoding_substitution"
+        err_type = "lexical_or_guessing_substitution" if matcher.ratio() < 0.35 else "decoding_substitution"
         pairs = []
+        focus_letters = []
 
-    focus_letters = sorted({c for pair in pairs for c in pair})
     return {
         "error_type": err_type,
         "skill_id": skill,
         "confused_pairs": pairs,
         "focus_letters": focus_letters,
+        "dialect_alert": dialect_alert,
+        "dialect_note_ar": dialect_note,
         "intervention": SKILL_CURRICULUM[skill],
     }
 
@@ -222,12 +366,24 @@ def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
             "intervention": SKILL_CURRICULUM["fluency_hesitation"],
         }
 
-    # mismatch_or_disfluent: compare expected Arabic word against observed phoneme consonants
+    # mismatch_or_disfluent: compare expected Arabic word against observed phoneme string
     ph = event.get("phonemes", "")
     approx = phonemes_to_approx_arabic(ph) if ph else ""
     if approx:
-        norm_exp = word.replace("إ", "أ").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
-        res = classify_substitution(norm_exp, approx)
+        norm_exp = _normalize_arabic_for_match(word)
+        if approx == norm_exp and _detect_phoneme_vowel_mismatch(word, ph):
+            return {
+                "word": word,
+                "error_type": "vowel_length_or_diacritic",
+                "skill_id": "vowel_diacritics",
+                "confused_pairs": [],
+                "focus_letters": [],
+                "dialect_alert": False,
+                "dialect_note_ar": "",
+                "observed_approx": approx,
+                "intervention": SKILL_CURRICULUM["vowel_diacritics"],
+            }
+        res = classify_substitution(word, approx)
         res["word"] = word
         res["observed_approx"] = approx
         return res
@@ -238,5 +394,7 @@ def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
         "skill_id": "fluency_hesitation",
         "confused_pairs": [],
         "focus_letters": [],
+        "dialect_alert": False,
+        "dialect_note_ar": "",
         "intervention": SKILL_CURRICULUM["fluency_hesitation"],
     }

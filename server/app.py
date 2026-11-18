@@ -182,6 +182,8 @@ def _evaluate_pipeline(
                 "observed_approx": err.get("observed_approx", ""),
                 "confused_pairs": [list(p) for p in err.get("confused_pairs", [])],
                 "focus_letters": err.get("focus_letters", []),
+                "dialect_alert": bool(err.get("dialect_alert", False)),
+                "dialect_note_ar": err.get("dialect_note_ar", ""),
                 "play_start": play_start,
                 "play_end": play_end,
                 "confirmed": None,
@@ -192,11 +194,11 @@ def _evaluate_pipeline(
             ev_copy["diagnosis"] = None
         annotated_events.append(ev_copy)
 
-    candidate_skills = list(touched_skills) or list(SKILL_CURRICULUM.keys())
+    candidate_skills = [s for s in SKILL_CURRICULUM if s in touched_skills] or list(SKILL_CURRICULUM.keys())
     primary_skill = min(candidate_skills, key=lambda s: tracker.get_state(s).p_known)
     primary_state = tracker.get_state(primary_skill)
 
-    # Full vowelization on trouble words in the original passage (Abu-Rabia scaffolding)
+    # Full vowelization on trouble words: a hypothesis under test (evidence is mixed), not an established benefit
     scaffolded_current = ADAPTER.adapt(
         reference_text,
         level="low",
@@ -280,6 +282,8 @@ class DrillTrial(BaseModel):
     chosen: str
     correct: bool
     rt_ms: int
+    item_id: Optional[str] = None
+    skill_id: Optional[str] = None
 
 
 class DrillSubmitRequest(BaseModel):
@@ -432,7 +436,7 @@ def confirm_diagnostics(body: ConfirmRequest) -> dict:
         TEACHER_LABELS = upsert_teacher_labels(TEACHER_LABELS, new_labels)
     save_student_store(TRACKERS, SEEN_SESSIONS)
 
-    candidate_skills = list(touched_skills) or [session["primary_skill"]]
+    candidate_skills = [s for s in SKILL_CURRICULUM if s in touched_skills] or [session["primary_skill"]]
     primary_skill = min(candidate_skills, key=lambda s: tracker.get_state(s).p_known)
 
     scaffolded = ADAPTER.adapt(
@@ -517,7 +521,8 @@ def adapt_passage(body: AdaptRequest) -> dict:
 def submit_drill(body: DrillSubmitRequest) -> dict:
     tracker = _get_tracker(body.student_id)
     for t in body.trials:
-        tracker.update(body.skill_id, correct=t.correct, session_id=body.session_id)
+        trial_skill = t.skill_id if (t.skill_id and t.skill_id in SKILL_CURRICULUM) else body.skill_id
+        tracker.update(trial_skill, correct=t.correct, session_id=body.session_id)
     save_student_store(TRACKERS, SEEN_SESSIONS)
 
     state = tracker.get_state(body.skill_id)

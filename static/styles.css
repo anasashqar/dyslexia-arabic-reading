@@ -297,7 +297,7 @@ body {
   font-weight: 600;
   line-height: 2.2;
   word-spacing: 0.22em;
-  letter-spacing: 0.015em;
+  letter-spacing: normal;
   color: var(--ink);
 }
 
@@ -779,6 +779,38 @@ button:disabled {
 .drill-opt .focus-char {
   color: var(--warn);
   font-weight: 800;
+}
+
+.morph-seg-0 {
+  color: var(--primary);
+}
+
+.morph-seg-1 {
+  color: var(--warn);
+}
+
+.morph-seg-2 {
+  color: var(--ok);
+}
+
+.warn-badge {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.external-game-wrap {
+  width: 100%;
+  border-radius: var(--radius-inner);
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.external-game-frame {
+  display: block;
+  width: 100%;
+  min-height: 460px;
+  border: 0;
+  background: var(--paper);
 }
 
 .empty-state,

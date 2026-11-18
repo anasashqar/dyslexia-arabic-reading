@@ -85,6 +85,9 @@ def _split_base_and_marks(word: str) -> List[tuple[str, str]]:
     return [(b, _sanitize_marks(m)) for b, m in pairs]
 
 
+split_base_and_marks = _split_base_and_marks
+
+
 def _apply_word_override(diac_word: str) -> str:
     """Apply curated lexical override if the bare word matches `WORD_DIACRITIC_OVERRIDES`."""
     raw = strip_diacritics(diac_word)

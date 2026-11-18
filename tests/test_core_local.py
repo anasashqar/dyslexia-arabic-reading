@@ -8,7 +8,15 @@ sys.path.insert(0, str(ROOT))
 
 from core.adapter import TextAdapter, strip_diacritics
 from core.classifier import FusionClassifier, extract_features
-from core.practice import build_practice_items, clean_target_word, find_focus_index, generate_distractors
+from core.practice import (
+    build_diacritized_cloze,
+    build_positional_dot_info,
+    build_practice_items,
+    build_word_segments,
+    clean_target_word,
+    find_focus_index,
+    generate_distractors,
+)
 from core.skills import classify_event, classify_substitution
 from core.tracker import SkillTracker
 
@@ -93,6 +101,54 @@ def test_practice_generator() -> None:
     assert items[1]["target"] == "كتاب" and "كباب" in items[1]["options"], items[1]
     assert items[1]["target_display"] != "كتاب", "Expected full tashkeel on target_display"
     assert items[1]["child_audio_url"].endswith("#t=5.30,5.66"), items[1]
+    assert items[1]["prefix_display"] == "كِـ" and items[1]["suffix_display"] == "ـابَ", items[1]
+    assert items[1]["dot_info"]["form"] == "medial" and items[1]["dot_info"]["rasm_positional"] == "ٮ", items[1]["dot_info"]
+
+    dot_nun = build_positional_dot_info("بنت", 1)
+    assert dot_nun is not None and dot_nun["form"] == "medial" and dot_nun["rasm_positional"] == "ٮ", dot_nun
+    segs, chips = build_word_segments("الْمَدْرَسَةِ", "المدرسة")
+    assert "".join(s["text"] for s in segs) == "الْمَدْرَسَةِ" and segs[0]["role"] == "prefix" and len(chips) >= 3, (segs, chips)
+
+    edge_items = build_practice_items(
+        [
+            {"word": "لم", "error_type": "omission", "skill_id": "omission_tracking", "confused_pairs": [], "focus_letters": []},
+            {"word": "البارد،", "error_type": "hesitation_or_self_correction", "skill_id": "fluency_hesitation", "confused_pairs": [], "focus_letters": []},
+        ],
+        passage_text="لم يذهب بالماء البارد، ثم عاد",
+        diacritize_word_fn=lambda w: ad.diacritize_word(w),
+    )
+    assert len(edge_items) == 2, edge_items
+    assert edge_items[0]["practice_mode"] == "context_word_pick" and edge_items[0]["confused_with"] == "", edge_items[0]
+    assert edge_items[1]["practice_mode"] == "syllable_chunk" and edge_items[1]["sentence_word_index"] == 3, edge_items[1]
+    pre_d, suf_d, mask_d = build_diacritized_cloze("كِتَابَ", "كتاب", 1)
+    assert mask_d == "كِـ[؟]ـابَ" and pre_d == "كِـ" and suf_d == "ـابَ", mask_d
+
+    # Scientific Arabic error practice generation: vowel contrast, LPD position, morph, left omission, hesitation
+    sci_errs = [
+        classify_event({"word": "كتاب", "status": "mismatch_or_disfluent", "phonemes": "k i t a b"}),
+        classify_substitution("يعلمون", "يعملون") | {"word": "يعلمون"},
+        classify_event({"word": "المدرسة", "status": "mismatch_or_disfluent", "phonemes": "m a d r a s a"}),
+        classify_substitution("بابا", "باب") | {"word": "بابا"},
+        classify_event({"word": "معه", "status": "hesitation_or_repeat", "gap_phonemes": "m"}),
+    ]
+    sci_passage = "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم و يعلمون بابا"
+    sci_items = build_practice_items(
+        sci_errs,
+        passage_text=sci_passage,
+        diacritize_word_fn=lambda w: ad.diacritize_word(w, sentence_context=sci_passage),
+    )
+    by_mode = {it["confusion"] + ":" + it["error_type"]: it for it in sci_items}
+    v_it = by_mode["vowel_diacritics:vowel_length_or_diacritic"]
+    assert v_it["practice_mode"] == "vowel_contrast" and v_it["letter_options"] == [] and v_it["vowel_contrast"]["target_option"] == "تَا", v_it
+    lpd_it = by_mode["visual_dots:letter_transposition"]
+    assert lpd_it["practice_mode"] == "position_match" and lpd_it["dot_info"] is None, lpd_it
+    m_it = by_mode["morphological_structure:morphological_substitution"]
+    assert m_it["practice_mode"] == "morph_pick" and m_it["letter_options"] == [] and m_it["morph_segments"][0]["role"] == "prefix", m_it
+    o_it = by_mode["omission_tracking:intra_word_omission"]
+    assert o_it["practice_mode"] == "context_word_pick" and o_it["left_end_focus"] is True, o_it
+    f_it = by_mode["fluency_hesitation:hesitation_or_self_correction"]
+    assert f_it["practice_mode"] == "syllable_chunk" and f_it["letter_options"] == [] and f_it["phrase_context"] == "وحمل معه كتاب", f_it
+
     print("[PASS] practice.py | generated items:", [(i["target"], i["target_display"], i["options"]) for i in items])
 
 
@@ -112,7 +168,16 @@ def test_closed_loop() -> None:
         prev_word="كتاب",
     )
     assert ev_gap["word"] == "بعد كتاب" and ev_gap["observed_approx"] == "كباب" and ev_gap["skill_id"] == "visual_dots", ev_gap
-    print("[PASS] closed-loop taxonomy & gap detection")
+
+    # Scientific Arabic dyslexia patterns + Kuwaiti dialect warning
+    assert classify_substitution("بحار", "بحر")["skill_id"] == "vowel_diacritics"
+    assert classify_substitution("جهاز", "جاهز")["error_type"] == "vowel_migration"
+    assert classify_substitution("يعلمون", "يعملون")["error_type"] == "letter_transposition"
+    assert classify_substitution("تفاحة", "تفاح")["skill_id"] == "morphological_structure"
+    assert classify_substitution("أكلت", "أت")["error_type"] == "intra_word_omission"
+    r_kw = classify_substitution("قطار", "غطار")
+    assert r_kw["skill_id"] == "phonetic_emphatics" and r_kw["dialect_alert"] is True, r_kw
+    print("[PASS] closed-loop taxonomy & gap detection (6 Arabic dyslexia skills + dialect guard)")
 
 
 def test_classifier_smoke() -> None:
