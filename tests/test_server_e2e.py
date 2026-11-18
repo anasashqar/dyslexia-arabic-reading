@@ -15,28 +15,43 @@ PORT = 8769
 BASE = f"http://127.0.0.1:{PORT}"
 
 
-def req(path: str, data: dict | None = None) -> tuple[int, bytes]:
+TOKENS = {"teacher": "", "admin": ""}
+
+
+def req(path: str, data: dict | None = None, token: str | None = None) -> tuple[int, bytes]:
+    """`token=None` uses the teacher token; pass `token=""` to send no credentials."""
     url = f"{BASE}{path}"
+    headers = {}
+    bearer = TOKENS["teacher"] if token is None else token
+    if bearer:
+        headers["Authorization"] = f"Bearer {bearer}"
     if data is not None:
-        body = json.dumps(data).encode("utf-8")
-        r = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        headers["Content-Type"] = "application/json"
+        r = urllib.request.Request(url, data=json.dumps(data).encode("utf-8"), headers=headers)
     else:
-        r = urllib.request.Request(url)
+        r = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(r, timeout=15) as resp:
         return resp.status, resp.read()
 
 
-def req_status(path: str, data: dict | None = None) -> int:
+def req_status(path: str, data: dict | None = None, token: str | None = None) -> int:
     """Return the HTTP status even for error responses."""
     try:
-        return req(path, data)[0]
+        return req(path, data, token)[0]
     except urllib.error.HTTPError as exc:
         return exc.code
 
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_data_dir:
-        env = {**os.environ, "DYSLEXIA_DATA_DIR": tmp_data_dir}
+        env = {
+            **os.environ,
+            "DYSLEXIA_DATA_DIR": tmp_data_dir,
+            "NABRAH_TEACHER_CODE": "t-code",
+            "NABRAH_ADMIN_CODE": "a-code",
+            "NABRAH_DEMO_CODE": "d-code",
+            "NABRAH_SECRET": "test-secret",
+        }
         proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "server.app:app", "--host", "127.0.0.1", "--port", str(PORT)],
             cwd=str(ROOT),
@@ -56,14 +71,27 @@ def main() -> None:
                 out = proc.stdout.read().decode("utf-8", errors="replace") if proc.stdout else ""
                 raise RuntimeError(f"Server did not start:\n{out}")
 
-            s, html = req("/")
+            # Auth: login, no anonymous access, least privilege
+            assert req_status("/api/login", {"code": "bad"}, token="") == 401
+            TOKENS["teacher"] = json.loads(req("/api/login", {"code": "t-code"}, token="")[1])["token"]
+            TOKENS["admin"] = json.loads(req("/api/login", {"code": "a-code"}, token="")[1])["token"]
+            demo_login = json.loads(req("/api/login", {"code": "d-code"}, token="")[1])
+            assert demo_login["role"] == "teacher" and demo_login["ws"] == "demo", demo_login
+            assert req_status("/api/students", token="") == 401, "anonymous access must be refused"
+            assert req_status("/api/labels") == 403, "teacher must not read the admin labels dump"
+            assert req_status("/api/labels", token=TOKENS["admin"]) == 200
+            assert req_status("/api/student/c1/reset", {}, token=TOKENS["teacher"]) == 403
+            assert req_status("/api/config/modal", {"modal_url": "https://evil.example"}) in (404, 405), "audio redirect endpoint must be gone"
+            assert req_status("/api/students", token=TOKENS["teacher"][:-3] + "abc") == 401, "tampered token"
+
+            s, html = req("/", token="")
             assert s == 200 and "مقياس القراءة التكيفي" in html.decode("utf-8")
 
-            s, cases_raw = req("/api/cases")
+            s, cases_raw = req("/api/cases", token="")
             cases_data = json.loads(cases_raw.decode("utf-8"))
             assert len(cases_data["cases"]) == 3
 
-            s, wav_bytes = req("/api/cases/reading_01_errors/audio")
+            s, wav_bytes = req("/api/cases/reading_01_errors/audio", token="")
             assert s == 200 and len(wav_bytes) == 256718
 
             # 1. Evaluate reading_01: BKT must NOT update before teacher confirmation
@@ -100,7 +128,7 @@ def main() -> None:
             # Verify disk persistence of student states and teacher labels
             assert (Path(tmp_data_dir) / "student_states.json").exists()
             assert (Path(tmp_data_dir) / "teacher_labels.json").exists()
-            s, lbl_raw = req("/api/labels")
+            s, lbl_raw = req("/api/labels", token=TOKENS["admin"])
             lbl_data = json.loads(lbl_raw.decode("utf-8"))
             assert lbl_data["count"] == 3, lbl_data
 
@@ -128,7 +156,7 @@ def main() -> None:
             assert conf_p["confirmed_count"] == 0 and conf_p["pending_count"] == 3, conf_p
             assert conf_p["practice"]["items"] == [], conf_p["practice"]
             assert all(sk["attempts"] == 0 for sk in conf_p["skills"]), "BKT updated without any teacher decision!"
-            s, lbl_p_raw = req("/api/labels")
+            s, lbl_p_raw = req("/api/labels", token=TOKENS["admin"])
             assert json.loads(lbl_p_raw.decode("utf-8"))["count"] == 3, "pending decisions must not create labels"
 
             # 4. Evaluate reading_03 (hesitation & gap phoneme self-correction)
@@ -136,6 +164,15 @@ def main() -> None:
             eval3 = json.loads(eval3_raw.decode("utf-8"))
             assert eval3["hesitations_count"] == 2 and eval3["errors_count"] == 2, eval3
             assert any(d["word"] == "بعد كتاب" and d["observed_approx"] == "كباب" for d in eval3["diagnostics"]), eval3["diagnostics"]
+
+            # Child token: scoped to one student, cannot reach teacher or other students' data
+            child = json.loads(req("/api/child-token", {"student_id": "c1"})[1])["token"]
+            assert req_status("/api/practice/s1", token=child) == 200
+            assert req_status("/api/students", token=child) == 403
+            child2 = json.loads(req("/api/child-token", {"student_id": "c2"})[1])["token"]
+            assert req_status("/api/practice/s1", token=child2) == 403, "child must not read another student's practice"
+            one_trial = [{"target": "كتاب", "chosen": "ت", "correct": True, "rt_ms": 800, "skill_id": "visual_dots"}]
+            assert req_status("/api/drill/submit", {"student_id": "c2", "session_id": "s1", "skill_id": "visual_dots", "trials": one_trial}, token=child) == 403
 
             # 5. Submit drill trials (verify per-trial skill_id routing)
             s, drill_raw = req(

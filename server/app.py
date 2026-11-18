@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import json
 import os
 import statistics
@@ -16,7 +17,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 DEFAULT_MODAL_URL = "https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run"
 os.environ.setdefault("MODAL_ANALYZE_URL", DEFAULT_MODAL_URL)
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -31,6 +32,7 @@ import sys
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from core import auth
 from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
 from core.skills import SKILL_CURRICULUM, classify_event
@@ -49,12 +51,59 @@ from core.storage import (
 from core.tracker import SkillTracker
 
 app = FastAPI(title="Dyslexia Reading & Practice Loop API", version="0.2.0")
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "NABRAH_ALLOWED_ORIGINS",
+        "https://nabrah.pages.dev,https://dyslexia-ar.pages.dev,http://127.0.0.1:8000,http://localhost:8000",
+    ).split(",")
+    if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+def _claims(request: Request) -> dict:
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    claims = auth.verify(token) if token else None
+    if claims is None:
+        raise HTTPException(status_code=401, detail="سجّل الدخول")
+    return claims
+
+
+def need(*roles: str):
+    """Dependency: the caller must hold one of `roles` (an admin may do anything a teacher can)."""
+
+    def dep(claims: dict = Depends(_claims)) -> dict:
+        role = claims["role"]
+        if role == "admin" or role in roles:
+            return claims
+        raise HTTPException(status_code=403, detail="غير مسموح")
+
+    return dep
+
+
+def _teacher_or_service(request: Request) -> dict:
+    """`/analyze` accepts a teacher token, or the server-to-server key when a local server forwards audio to Modal."""
+    key = os.environ.get("NABRAH_SERVICE_KEY", "").strip()
+    given = request.headers.get("x-service-key", "")
+    if key and hmac.compare_digest(given.encode("utf-8"), key.encode("utf-8")):
+        return {"role": "service", "ws": "real"}
+    claims = _claims(request)
+    if claims["role"] not in ("teacher", "admin"):
+        raise HTTPException(status_code=403, detail="غير مسموح")
+    return claims
+
+
+def _own_student(claims: dict, student_id: str) -> None:
+    """A child token can only touch its own student code."""
+    if claims["role"] == "child" and claims.get("student") != student_id:
+        raise HTTPException(status_code=403, detail="غير مسموح")
 
 ADAPTER = TextAdapter()
 TRACKERS, SEEN_SESSIONS = load_student_store()
@@ -297,14 +346,45 @@ class RereadCompareRequest(BaseModel):
     reread_wcpm: Optional[float] = None
 
 
-class ModalConfigRequest(BaseModel):
-    modal_url: str = ""
+class LoginRequest(BaseModel):
+    code: str
+
+
+class ChildTokenRequest(BaseModel):
+    student_id: str
 
 
 class StudentRegisterRequest(BaseModel):
     age: Optional[int] = None
     grade: str = ""
     consent: bool = False
+
+
+@app.post("/api/login")
+def login(body: LoginRequest, request: Request) -> dict:
+    client = request.client.host if request.client else "?"
+    if not auth.login_enabled():
+        raise HTTPException(status_code=503, detail="رموز الدخول غير مضبوطة على الخادم")
+    if auth.too_many_failures(client):
+        raise HTTPException(status_code=429, detail="محاولات كثيرة، انتظر قليلاً")
+    session = auth.login(body.code, client)
+    if session is None:
+        raise HTTPException(status_code=401, detail="الرمز غير صحيح")
+    return session
+
+
+@app.get("/api/me")
+def me(claims: dict = Depends(_claims)) -> dict:
+    return {k: claims.get(k) for k in ("role", "ws", "student", "exp")}
+
+
+@app.post("/api/child-token")
+def child_token(body: ChildTokenRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """Teacher starts a child session: a short-lived token scoped to one consented student."""
+    student = next((r for r in load_students() if r["code"] == body.student_id), None)
+    if student is None:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    return auth.issue("child", ws=claims.get("ws", "real"), student=body.student_id)
 
 
 @app.get("/")
@@ -359,7 +439,7 @@ def get_case_audio(case_id: str) -> FileResponse:
 
 
 @app.post("/api/cases/{case_id}/evaluate")
-def evaluate_case(case_id: str, body: EvaluateCaseRequest) -> dict:
+def evaluate_case(case_id: str, body: EvaluateCaseRequest, claims: dict = Depends(need("teacher"))) -> dict:
     case = next((c for c in DEMO_DATA["cases"] if c["id"] == case_id), None)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -377,7 +457,7 @@ def evaluate_case(case_id: str, body: EvaluateCaseRequest) -> dict:
 
 
 @app.post("/api/confirm")
-def confirm_diagnostics(body: ConfirmRequest) -> dict:
+def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teacher"))) -> dict:
     """Apply teacher confirm/reject decisions, update BKT ONLY on confirmed errors, and build practice."""
     session = PENDING_SESSIONS.get(body.session_id)
     if session is None:
@@ -511,7 +591,13 @@ def _demo_practice(session_id: str, student_id: str) -> dict:
 
 
 @app.get("/api/practice/{session_id}")
-def get_practice(session_id: str, student_id: str = "c1") -> dict:
+def get_practice(session_id: str, student_id: str = "c1", claims: dict = Depends(need("teacher", "child"))) -> dict:
+    payload = _practice_for(session_id, student_id)
+    _own_student(claims, payload.get("student_id", student_id))
+    return payload
+
+
+def _practice_for(session_id: str, student_id: str) -> dict:
     """Practice for the game (`docs/game_contract.md`): teacher-confirmed items only.
 
     Unknown sessions return 404. Only ids starting with `demo`/`test` return a labelled adult demo.
@@ -527,7 +613,7 @@ def get_practice(session_id: str, student_id: str = "c1") -> dict:
 
 
 @app.post("/api/adapt")
-def adapt_passage(body: AdaptRequest) -> dict:
+def adapt_passage(body: AdaptRequest, claims: dict = Depends(need("teacher"))) -> dict:
     adapted = ADAPTER.adapt(
         body.text,
         level=body.level,
@@ -542,7 +628,8 @@ def adapt_passage(body: AdaptRequest) -> dict:
 
 
 @app.post("/api/drill/submit")
-def submit_drill(body: DrillSubmitRequest) -> dict:
+def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher", "child"))) -> dict:
+    _own_student(claims, body.student_id)
     tracker = _get_tracker(body.student_id)
     for t in body.trials:
         trial_skill = t.skill_id if (t.skill_id and t.skill_id in SKILL_CURRICULUM) else body.skill_id
@@ -572,6 +659,11 @@ def submit_drill(body: DrillSubmitRequest) -> dict:
 
 
 @app.post("/api/reread/compare")
+def compare_reread_endpoint(body: RereadCompareRequest, claims: dict = Depends(need("teacher", "child"))) -> dict:
+    _own_student(claims, body.student_id)
+    return compare_reread(body)
+
+
 def compare_reread(body: RereadCompareRequest) -> dict:
     """Measure transfer from practice back to connected text on the same sentence.
 
@@ -644,12 +736,12 @@ def compare_reread(body: RereadCompareRequest) -> dict:
 
 
 @app.get("/api/students")
-def list_students() -> dict:
+def list_students(claims: dict = Depends(need("teacher"))) -> dict:
     return {"students": load_students()}
 
 
 @app.post("/api/students")
-def create_student(body: StudentRegisterRequest) -> dict:
+def create_student(body: StudentRegisterRequest, claims: dict = Depends(need("teacher"))) -> dict:
     try:
         row = register_student(age=body.age, grade=body.grade, consent=body.consent)
     except ValueError as exc:
@@ -660,7 +752,7 @@ def create_student(body: StudentRegisterRequest) -> dict:
 
 
 @app.get("/api/history")
-def get_history(student_id: str = "", limit: int = 40) -> dict:
+def get_history(student_id: str = "", limit: int = 40, claims: dict = Depends(need("teacher"))) -> dict:
     rows = load_history()
     if student_id:
         rows = [r for r in rows if r.get("student_id") == student_id]
@@ -670,13 +762,13 @@ def get_history(student_id: str = "", limit: int = 40) -> dict:
 
 
 @app.get("/api/student/{student_id}")
-def get_student(student_id: str) -> dict:
+def get_student(student_id: str, claims: dict = Depends(need("teacher"))) -> dict:
     tracker = _get_tracker(student_id)
     return {"student_id": student_id, "skills": _tracker_snapshot(tracker)}
 
 
 @app.post("/api/student/{student_id}/reset")
-def reset_student(student_id: str) -> dict:
+def reset_student(student_id: str, claims: dict = Depends(need("admin"))) -> dict:
     TRACKERS[student_id] = SkillTracker()
     SEEN_SESSIONS[student_id] = set()
     save_student_store(TRACKERS, SEEN_SESSIONS)
@@ -684,16 +776,8 @@ def reset_student(student_id: str) -> dict:
 
 
 @app.get("/api/labels")
-def get_teacher_labels() -> dict:
+def get_teacher_labels(claims: dict = Depends(need("admin"))) -> dict:
     return {"count": len(TEACHER_LABELS), "labels": TEACHER_LABELS}
-
-
-@app.post("/api/config/modal")
-def set_modal_url(body: ModalConfigRequest) -> dict:
-    url = body.modal_url.strip()
-    os.environ["MODAL_ANALYZE_URL"] = url
-    live_ready = bool(url) or os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
-    return {"modal_url": url, "live_aligner_ready": live_ready}
 
 
 def _normalize_to_16k_wav(raw_bytes: bytes, ext: str = ".webm") -> bytes:
@@ -745,7 +829,11 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
             "reference_text": reference_text,
             "ext": ".wav",
         }).encode("utf-8")
-        req = urllib.request.Request(target_url, data=payload, headers={"Content-Type": "application/json"})
+        headers = {"Content-Type": "application/json"}
+        service_key = os.environ.get("NABRAH_SERVICE_KEY", "").strip()
+        if service_key:
+            headers["X-Service-Key"] = service_key
+        req = urllib.request.Request(target_url, data=payload, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode("utf-8"))
@@ -766,7 +854,7 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str) -> dict:
 
 
 @app.post("/analyze")
-def analyze_raw(body: dict) -> dict:
+def analyze_raw(body: dict, claims: dict = Depends(_teacher_or_service)) -> dict:
     """Direct alignment endpoint accepting `{audio_b64, reference_text, ext}`."""
     raw_bytes = base64.b64decode(body["audio_b64"])
     wav_bytes = _normalize_to_16k_wav(raw_bytes, body.get("ext", ".webm"))
@@ -782,7 +870,9 @@ async def analyze_live(
     next_passage: str = Form(DEMO_DATA["passages"][1]["text"]),
     is_reread: str = Form("0"),
     base_session_id: str = Form(""),
+    claims: dict = Depends(need("teacher", "child")),
 ) -> dict:
+    _own_student(claims, student_id)
     """Convert browser audio via ffmpeg to 16kHz mono WAV and run aligner."""
     suffix = Path(audio.filename or "rec.webm").suffix or ".webm"
     raw_bytes = await audio.read()

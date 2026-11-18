@@ -881,13 +881,6 @@ async function beginMicRecording({ recBtn, stopBtn, statusFn, onRecorded }) {
 }
 
 async function loadInitialState() {
-  if (!isEdgeStatic && modalEndpointUrl) {
-    await fetch("/api/config/modal", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ modal_url: modalEndpointUrl }),
-    }).catch(() => {});
-  }
 
   setStatusText("جاري الاتصال بقاعدة البيانات...", false);
   const [{ cases, passages, live_aligner_ready }, studentsRes] = await Promise.all([
@@ -966,14 +959,6 @@ async function init() {
     await refreshStudentHistory();
     if (activeCaseId) await selectCase(activeCaseId, false);
   };
-
-  if (el("saveModalUrlBtn")) {
-    el("saveModalUrlBtn").onclick = async () => {
-      modalEndpointUrl = (el("modalUrlInput").value || "").trim().replace(/\/$/, "");
-      localStorage.setItem("DYSLEXIA_MODAL_URL", modalEndpointUrl);
-      await loadInitialState();
-    };
-  }
 
   el("confirmAllBtn").onclick = () => {
     if (!currentEvaluation) return;
