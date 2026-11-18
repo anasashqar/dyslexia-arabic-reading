@@ -478,6 +478,12 @@ def serve_index():
     return {"status": "ok", "service": "dyslexia-api"}
 
 
+@app.get("/healthz")
+def healthz() -> dict:
+    """Liveness only (no auth, no model access): used to wake a sleeping Space."""
+    return {"ok": True}
+
+
 @app.get("/health")
 def health_check() -> dict:
     live_ready = (
