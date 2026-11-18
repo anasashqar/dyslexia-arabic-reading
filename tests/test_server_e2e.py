@@ -144,7 +144,7 @@ def main() -> None:
             # 3. Verify GET /api/practice/{session_id} matches docs/game_contract.md
             s, prac_raw = req("/api/practice/s1")
             prac = json.loads(prac_raw.decode("utf-8"))
-            assert len(prac["items"]) == 2 and prac["status"] == "ready", prac
+            assert len(prac["items"]) == 2 and prac["status"] == "draft", prac
             targets = [it["target"] for it in prac["items"]]
             assert targets == ["المدرسة", "كتاب"], targets
             assert "trials" not in prac, "legacy trials (misspelled words) must be gone"
@@ -183,6 +183,36 @@ def main() -> None:
             one_trial = [{"target": "كتاب", "chosen": "ت", "correct": True, "rt_ms": 800, "skill_id": "visual_dots"}]
             assert req_status("/api/drill/submit", {"student_id": "c2", "session_id": "s1", "skill_id": "visual_dots", "trials": one_trial}, token=child) == 403
 
+            # The child sees nothing until the teacher assigns; then exactly the assigned items
+            s, cp = req("/api/practice/s1", token=child)
+            assert json.loads(cp.decode("utf-8"))["items"] == [], "child must not see an unassigned draft"
+            s, cs = req("/api/child/state", token=child)
+            assert json.loads(cs.decode("utf-8"))["mode"] == "read"
+            s, asg = req("/api/sessions/s1/assign", {"item_ids": [prac["items"][0]["item_id"]]})
+            assert json.loads(asg.decode("utf-8"))["practice"]["status"] == "ready"
+            s, cp2 = req("/api/practice/s1", token=child)
+            assert len(json.loads(cp2.decode("utf-8"))["items"]) == 1, "only the assigned item"
+            # The newest session decides what the child does next: a fresh student shows the full flow
+            req("/api/cases/reading_01_errors/evaluate", {"student_id": "c3", "session_id": "s3"})
+            req("/api/confirm", {"session_id": "s3", "student_id": "c3", "decisions": [{"diag_index": i, "confirmed": True} for i in range(3)]})
+            req("/api/sessions/s3/assign", {"item_ids": None})
+            child3 = json.loads(req("/api/child-token", {"student_id": "c3"})[1])["token"]
+            s, cs3 = req("/api/child/state", token=child3)
+            assert json.loads(cs3.decode("utf-8"))["mode"] == "practice" and json.loads(cs3.decode("utf-8"))["session_id"] == "s3"
+            assert req_status("/api/sessions/s1/assign", {"item_ids": None}, token=child) == 403, "a child cannot assign"
+
+            # Texts library: seeded samples, add, tashkeel suggestion, delete
+            s, tx = req("/api/texts")
+            texts = json.loads(tx.decode("utf-8"))["texts"]
+            assert len(texts) >= 3
+            s, newtx = req("/api/texts", {"title": "نص اختبار", "body": "استيقظ طارق مبكرا", "level": "custom"})
+            new_id = json.loads(newtx.decode("utf-8"))["text"]["id"]
+            s, tk = req("/api/texts/tashkeel", {"text": "استيقظ طارق مبكرا"})
+            assert len(json.loads(tk.decode("utf-8"))["words"]) == 3
+            req_dt = urllib.request.Request(f"{BASE}/api/texts/{new_id}", method="DELETE", headers={"Authorization": f"Bearer {TOKENS['teacher']}"})
+            assert urllib.request.urlopen(req_dt, timeout=15).status == 200
+            assert req_status("/api/texts", token=child) == 403
+
             # 5. Submit drill trials (verify per-trial skill_id routing)
             s, drill_raw = req(
                 "/api/drill/submit",
@@ -200,6 +230,12 @@ def main() -> None:
             assert drill["accuracy"] == 1.0 and drill["median_rt_ms"] == 865, drill
             drill_skills = {sk["skill_id"]: sk for sk in drill["skills"]}
             assert drill_skills["visual_dots"]["attempts"] == 2 and drill_skills["phonetic_emphatics"]["attempts"] == 2, drill_skills
+
+            s, sl = req("/api/sessions?student_id=c1")
+            rows = {r["id"]: r for r in json.loads(sl.decode("utf-8"))["sessions"]}
+            assert rows["s1"]["stage"] == "practiced" and rows["s1"]["pending"] == 0 and rows["s1"]["accuracy"] is not None, rows["s1"]
+            assert rows["s2"]["accuracy"] is None, "accuracy stays empty until every suggestion has a decision"
+            assert rows["s1"]["speed_wpm"] and rows["s1"]["data_origin"] == "demo"
 
             # 6. Mandatory rereading comparison (transfer check)
             # No recording, no measurement (nothing is simulated); unknown session is 404
@@ -254,7 +290,7 @@ def main() -> None:
             import sqlite3
 
             con = sqlite3.connect(str(db_path))
-            assert con.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 3
+            assert con.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == 6
             assert con.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] >= 2
             assert con.execute("SELECT speaker_group, data_origin FROM sessions WHERE id='s1'").fetchone() == ("adult", "demo")
             assert con.execute("SELECT scopes, by_role FROM consents WHERE student='c5'").fetchone()[0] == '["record", "store"]'

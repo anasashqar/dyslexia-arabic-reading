@@ -301,6 +301,7 @@ def _evaluate_pipeline(
         },
         "drill": practice_payload,
         "skills": _tracker_snapshot(tracker),
+        "stage": "analyzed",
     }
 
     if persist:
@@ -376,6 +377,7 @@ class UserRequest(BaseModel):
 
 class ChildTokenRequest(BaseModel):
     student_id: str
+    text_id: Optional[int] = None
 
 
 class StudentRegisterRequest(BaseModel):
@@ -441,7 +443,7 @@ def remove_user(email: str, claims: dict = Depends(need("admin"))) -> dict:
 
 @app.get("/api/me")
 def me(claims: dict = Depends(_claims)) -> dict:
-    return {k: claims.get(k) for k in ("role", "ws", "student", "exp")}
+    return {k: claims.get(k) for k in ("role", "ws", "student", "text_id", "exp")}
 
 
 @app.post("/api/child-token")
@@ -450,7 +452,7 @@ def child_token(body: ChildTokenRequest, claims: dict = Depends(need("teacher"))
     student = _require_student(_store(claims), body.student_id)
     if not student["consent"]:
         raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
-    return auth.issue("child", ws=claims.get("ws", "real"), student=body.student_id)
+    return auth.issue("child", ws=claims.get("ws", "real"), student=body.student_id, text_id=body.text_id)
 
 
 @app.get("/")
@@ -607,7 +609,9 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
         reference_text=session["reference_text"],
         audio_url=session.get("audio_url", ""),
     )
+    practice_payload["status"] = "draft"  # the child sees nothing until the teacher assigns it
     st.put_practice(body.session_id, practice_payload)
+    session["stage"] = "reviewed"
     session["drill"] = practice_payload
     session["skills"] = _tracker_snapshot(tracker)
     _resave(st, body.session_id, session)
@@ -668,6 +672,8 @@ def _demo_practice(st: Store, session_id: str, student_id: str) -> dict:
 def get_practice(session_id: str, student_id: str = "c1", claims: dict = Depends(need("teacher", "child"))) -> dict:
     payload = _practice_for(_store(claims), session_id, student_id)
     _own_student(claims, payload.get("student_id", student_id))
+    if claims["role"] == "child" and payload.get("status") not in ("ready",):
+        return {**payload, "items": [], "status": "awaiting_teacher"}
     return payload
 
 
@@ -712,6 +718,10 @@ def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher"
         trial_skill = t.skill_id if (t.skill_id and t.skill_id in SKILL_CURRICULUM) else body.skill_id
         tracker.update(trial_skill, correct=t.correct, session_id=body.session_id)
     st.save_tracker(body.student_id)
+    done = st.get_session(body.session_id)
+    if done is not None and done.get("student_id") == body.student_id and done.get("stage") == "assigned":
+        done["stage"] = "practiced"
+        _resave(st, body.session_id, done)
 
     state = tracker.get_state(body.skill_id)
     rts = [t.rt_ms for t in body.trials if t.rt_ms > 0]
@@ -796,6 +806,8 @@ def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
         })
 
     st.save_tracker(body.student_id)
+    session["stage"] = "done"
+    _resave(st, body.session_id, session)
     st.append_history({
         "kind": "reread",
         "session_id": body.session_id,
@@ -824,7 +836,15 @@ def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
 
 @app.get("/api/students")
 def list_students(claims: dict = Depends(need("teacher"))) -> dict:
-    return {"students": _store(claims).students()}
+    st = _store(claims)
+    rows = st.students()
+    for r in rows:
+        mine = [x for x in st.list_sessions(r["code"]) if x["kind"] != "reread"]
+        r["latest"] = None
+        if mine:
+            sm = _summarize(mine[0])
+            r["latest"] = {"id": sm["id"], "stage": sm["stage"], "pending": sm["pending"], "created_at": sm["created_at"]}
+    return {"students": rows}
 
 
 @app.post("/api/students")
@@ -884,6 +904,141 @@ def reset_student(student_id: str, claims: dict = Depends(need("admin"))) -> dic
 def get_teacher_labels(claims: dict = Depends(need("admin"))) -> dict:
     rows = _store(claims).labels()
     return {"count": len(rows), "labels": rows}
+
+
+def _summarize(item: dict) -> dict:
+    """One row for the student profile: accuracy only once every suggestion has a teacher decision."""
+    res = item["result"]
+    events = res.get("events") or []
+    diags = res.get("diagnostics") or []
+    total = len(events)
+    confirmed = sum(1 for d in diags if d.get("confirmed") is True)
+    pending = sum(1 for d in diags if d.get("confirmed") is None)
+    starts = [e["start"] for e in events if "start" in e]
+    ends = [e["end"] for e in events if "end" in e]
+    span = (max(ends) - min(starts)) if starts and ends else 0
+    return {
+        "id": item["id"],
+        "kind": item["kind"],
+        "speaker_group": item["speaker_group"],
+        "data_origin": item["data_origin"],
+        "created_at": item["created_at"],
+        "stage": res.get("stage", "analyzed"),
+        "total_words": total,
+        "confirmed_errors": confirmed,
+        "pending": pending,
+        "accuracy": round(100 * (total - confirmed) / total) if total and pending == 0 and res.get("stage") != "analyzed" else None,
+        "speed_wpm": round(total / span * 60, 1) if span > 0 else None,
+        "reference_text": res.get("reference_text", ""),
+    }
+
+
+@app.get("/api/sessions")
+def list_sessions(student_id: str = "", claims: dict = Depends(need("teacher"))) -> dict:
+    """Sessions of one student, or of everyone (newest first, up to 100) when no student is given."""
+    st = _store(claims)
+    codes = [student_id] if student_id else [r["code"] for r in st.students()]
+    if student_id:
+        _require_student(st, student_id)
+    rows = []
+    for code in codes:
+        rows += [{**_summarize(x), "student_id": code} for x in st.list_sessions(code) if x["kind"] != "reread"]
+    rows.sort(key=lambda r: r["created_at"], reverse=True)
+    return {"sessions": rows[:100]}
+
+
+@app.get("/api/sessions/{session_id}")
+def get_session(session_id: str, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    res = st.get_session(session_id)
+    if res is None:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    meta = st.session_meta(session_id) or {}
+    rereads = [r for r in st.list_sessions(res["student_id"]) if r["id"].startswith(f"{session_id}_rr")]
+    return {"session": res, "meta": {k: meta.get(k) for k in ("kind", "speaker_group", "data_origin", "created_at")}, "rereads": [r["result"] for r in rereads]}
+
+
+class AssignRequest(BaseModel):
+    item_ids: Optional[List[str]] = None
+
+
+@app.post("/api/sessions/{session_id}/assign")
+def assign_practice(session_id: str, body: AssignRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """The teacher releases the practice to the child (all items, or only the chosen ones)."""
+    st = _store(claims)
+    session = st.get_session(session_id)
+    draft = st.get_practice(session_id)
+    if session is None or draft is None:
+        raise HTTPException(status_code=404, detail="لا يوجد تدريب لهذه الجلسة؛ أكّد الأخطاء أولاً")
+    items = [it for it in draft["items"] if body.item_ids is None or it["item_id"] in body.item_ids]
+    ready = {**draft, "items": items, "status": "ready"}
+    st.put_practice(session_id, ready)
+    session["stage"] = "assigned" if items else "reviewed"
+    session["drill"] = ready
+    _resave(st, session_id, session)
+    st.append_history({"kind": "assign", "session_id": session_id, "student_id": session["student_id"], "items": len(items)})
+    return {"practice": ready}
+
+
+@app.get("/api/child/state")
+def child_state(claims: dict = Depends(need("child"))) -> dict:
+    """What the child screen shows next: read, practice (assigned by the teacher), or reread."""
+    st = _store(claims)
+    student = claims.get("student")
+    for item in st.list_sessions(student):
+        res = item["result"]
+        stage = res.get("stage")
+        if item["kind"] == "reread":
+            continue
+        if stage == "assigned":
+            return {"mode": "practice", "session_id": item["id"], "reference_text": res.get("reference_text", "")}
+        if stage == "practiced":
+            return {"mode": "reread", "session_id": item["id"], "reference_text": res.get("reference_text", "")}
+        break  # the newest session decides; an older finished one never blocks a new reading
+    text = st.get_text(claims["text_id"]) if claims.get("text_id") else None
+    return {"mode": "read", "text": text}
+
+
+class TextRequest(BaseModel):
+    title: str
+    body: str
+    tashkeel: Optional[str] = None
+    level: str = "custom"
+
+
+class TashkeelRequest(BaseModel):
+    text: str
+
+
+@app.get("/api/texts")
+def list_texts(claims: dict = Depends(need("teacher"))) -> dict:
+    return {"texts": _store(claims).texts()}
+
+
+@app.post("/api/texts")
+def add_text(body: TextRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    if not body.body.strip() or not body.title.strip():
+        raise HTTPException(status_code=400, detail="العنوان والنص مطلوبان")
+    return {"text": _store(claims).add_text(body.title, body.body, body.tashkeel, body.level)}
+
+
+@app.delete("/api/texts/{text_id}")
+def delete_text(text_id: int, claims: dict = Depends(need("teacher"))) -> dict:
+    _store(claims).delete_text(text_id)
+    return {"deleted": text_id}
+
+
+@app.post("/api/texts/tashkeel")
+def suggest_tashkeel(body: TashkeelRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """Automatic diacritics per word, for the teacher to review and correct before saving."""
+    words = [w for w in body.text.split() if w.strip()]
+    out = []
+    for w in words[:200]:
+        try:
+            out.append({"raw": w, "tashkeel": ADAPTER.diacritize_word(w, sentence_context=body.text, strip_final_case=False)})
+        except Exception:
+            out.append({"raw": w, "tashkeel": w})
+    return {"words": out}
 
 
 @app.get("/api/sessions/{session_id}/audio")

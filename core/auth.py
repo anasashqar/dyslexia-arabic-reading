@@ -82,10 +82,10 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def issue(role: str, ws: str = "real", student: Optional[str] = None, ttl: Optional[int] = None) -> dict:
+def issue(role: str, ws: str = "real", student: Optional[str] = None, ttl: Optional[int] = None, text_id: Optional[int] = None) -> dict:
     """Create a signed token. Returns {token, role, ws, student, exp}."""
     ttl = ttl or (CHILD_TTL if role == "child" else TEACHER_TTL)
-    claims = {"role": role, "ws": ws, "student": student, "exp": int(time.time()) + ttl}
+    claims = {"role": role, "ws": ws, "student": student, "text_id": text_id, "exp": int(time.time()) + ttl}
     body = _b64(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
     sig = _b64(hmac.new(_secret(), body.encode("ascii"), hashlib.sha256).digest())
     return {"token": f"{body}.{sig}", **claims}

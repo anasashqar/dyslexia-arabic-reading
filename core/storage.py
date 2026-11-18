@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS labels(session_id TEXT NOT NULL, student TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, student TEXT,
   kind TEXT, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, role TEXT NOT NULL, added_by TEXT, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS texts(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL, tashkeel TEXT, level TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, role TEXT,
   action TEXT NOT NULL, target TEXT);
 """
@@ -81,6 +82,7 @@ class Store:
         self._trackers: Dict[str, SkillTracker] = {}
         self._seen: Dict[str, set] = {}
         self._load_trackers()
+        self._seed_texts()
         if ws == "demo" and not self.students():
             for code in DEMO_STUDENTS:
                 self._insert_student(code, None, "", ["demo"], "system")
@@ -105,6 +107,59 @@ class Store:
                 )
             self._trackers[row["student"]] = tr
             self._seen[row["student"]] = set(raw.get("seen", []))
+
+    # ---- reading texts ----
+    def _seed_texts(self) -> None:
+        """Start every workspace with the three sample passages (real texts the owner already approved)."""
+        with self.lock:
+            if self.db.execute("SELECT 1 FROM texts LIMIT 1").fetchone():
+                return
+            try:
+                data = json.loads((ROOT / "tests" / "demo_cases.json").read_text(encoding="utf-8"))
+            except Exception:
+                return
+            for p in data.get("passages", []):
+                self.db.execute(
+                    "INSERT INTO texts(title, body, tashkeel, level, created_at) VALUES(?, ?, NULL, 'sample', ?)",
+                    (p["title"], p["text"], int(time.time())),
+                )
+            self.db.commit()
+
+    def texts(self) -> List[dict]:
+        with self.lock:
+            return [dict(r) for r in self.db.execute("SELECT id, title, body, tashkeel, level, created_at FROM texts ORDER BY id")]
+
+    def get_text(self, text_id: int) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute("SELECT id, title, body, tashkeel, level, created_at FROM texts WHERE id=?", (text_id,)).fetchone()
+            return dict(row) if row else None
+
+    def add_text(self, title: str, body: str, tashkeel: Optional[str], level: str) -> dict:
+        with self.lock:
+            cur = self.db.execute(
+                "INSERT INTO texts(title, body, tashkeel, level, created_at) VALUES(?, ?, ?, ?, ?)",
+                (title.strip()[:80], body.strip(), tashkeel, level, int(time.time())),
+            )
+            self._commit()
+            return self.get_text(cur.lastrowid)  # type: ignore[return-value]
+
+    def delete_text(self, text_id: int) -> None:
+        with self.lock:
+            self.db.execute("DELETE FROM texts WHERE id=?", (text_id,))
+            self._commit()
+
+    def list_sessions(self, student: str) -> List[dict]:
+        """Sessions of one student, newest first, with their parsed result."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT id, kind, speaker_group, data_origin, created_at, result FROM sessions WHERE student=? ORDER BY created_at DESC, rowid DESC",
+                (student,),
+            ).fetchall()
+            return [
+                {"id": r["id"], "kind": r["kind"], "speaker_group": r["speaker_group"], "data_origin": r["data_origin"],
+                 "created_at": r["created_at"], "result": json.loads(r["result"])}
+                for r in rows
+            ]
 
     # ---- trackers (BKT) ----
     def tracker(self, student: str) -> SkillTracker:
