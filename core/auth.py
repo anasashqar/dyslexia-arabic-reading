@@ -1,9 +1,9 @@
-"""Passcode login and signed, expiring role tokens (no external dependencies).
+"""Google sign-in (allow-listed emails) and signed, expiring role tokens (no external dependencies).
 
 Roles: `teacher`, `admin` (admin may do everything a teacher can), `child` (scoped to one student).
-Secrets come from the environment (Modal Secret in production):
-  NABRAH_TEACHER_CODE, NABRAH_ADMIN_CODE, NABRAH_DEMO_CODE (optional, opens the separate demo workspace),
-  NABRAH_SECRET (token signing key). With NABRAH_DEV_AUTH=1 and no codes set, dev codes are used.
+Settings come from the environment (Modal Secret in production):
+  NABRAH_GOOGLE_CLIENT_ID, NABRAH_ADMIN_EMAILS (comma separated), NABRAH_SECRET (token signing key).
+Teacher emails are added by the admin inside the app. NABRAH_DEV_AUTH=1 is for tests only.
 """
 
 from __future__ import annotations
@@ -30,19 +30,48 @@ def _secret() -> bytes:
     return env.encode("utf-8") if env else _RANDOM_SECRET
 
 
-def _codes() -> Dict[str, str]:
-    codes = {
-        "admin": os.environ.get("NABRAH_ADMIN_CODE", "").strip(),
-        "teacher": os.environ.get("NABRAH_TEACHER_CODE", "").strip(),
-        "demo": os.environ.get("NABRAH_DEMO_CODE", "").strip(),
-    }
-    if not any(codes.values()) and os.environ.get("NABRAH_DEV_AUTH", "") == "1":
-        codes = {"admin": "admin", "teacher": "teacher", "demo": "demo"}
-    return {k: v for k, v in codes.items() if v}
+def client_id() -> str:
+    return os.environ.get("NABRAH_GOOGLE_CLIENT_ID", "").strip()
+
+
+def _emails(name: str) -> set:
+    return {e.strip().lower() for e in os.environ.get(name, "").split(",") if e.strip()}
+
+
+def admin_emails() -> set:
+    return _emails("NABRAH_ADMIN_EMAILS")
 
 
 def login_enabled() -> bool:
-    return bool(_codes())
+    return bool(client_id()) or os.environ.get("NABRAH_DEV_AUTH", "") == "1"
+
+
+def verify_google(credential: str) -> Optional[str]:
+    """Return the verified email of a Google ID token, else None.
+
+    NABRAH_DEV_AUTH=1 (tests only) accepts `dev:<email>` instead of a real Google token.
+    """
+    credential = (credential or "").strip()
+    if os.environ.get("NABRAH_DEV_AUTH", "") == "1" and credential.startswith("dev:"):
+        return credential[4:].strip().lower() or None
+    if not client_id() or not credential:
+        return None
+    try:
+        import urllib.parse
+        import urllib.request
+
+        url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(credential, safe="")
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+        ok = (
+            info.get("aud") == client_id()
+            and info.get("iss") in ("accounts.google.com", "https://accounts.google.com")
+            and str(info.get("email_verified")).lower() == "true"
+            and int(info.get("exp", 0)) > time.time()
+        )
+        return str(info["email"]).lower() if ok else None
+    except Exception:
+        return None
 
 
 def _b64(raw: bytes) -> str:
@@ -84,16 +113,6 @@ def too_many_failures(client: str) -> bool:
     return len(recent) >= MAX_FAILS
 
 
-def login(code: str, client: str = "?") -> Optional[dict]:
-    """Exchange a passcode for a token. The demo code opens the separate `demo` workspace."""
-    code = (code or "").strip()
-    codes = _codes()
-    for name in ("admin", "teacher", "demo"):
-        expected = codes.get(name)
-        if expected and hmac.compare_digest(code.encode("utf-8"), expected.encode("utf-8")):
-            _FAILS.pop(client, None)
-            if name == "demo":
-                return issue("teacher", ws="demo")
-            return issue(name, ws="real")
-    _FAILS.setdefault(client, []).append(time.time())
-    return None
+def demo_session() -> dict:
+    """Open the demo workspace (sample data only) with no account."""
+    return issue("teacher", ws="demo")

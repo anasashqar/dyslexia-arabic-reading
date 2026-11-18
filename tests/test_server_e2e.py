@@ -47,9 +47,8 @@ def main() -> None:
         env = {
             **os.environ,
             "DYSLEXIA_DATA_DIR": tmp_data_dir,
-            "NABRAH_TEACHER_CODE": "t-code",
-            "NABRAH_ADMIN_CODE": "a-code",
-            "NABRAH_DEMO_CODE": "d-code",
+            "NABRAH_DEV_AUTH": "1",
+            "NABRAH_ADMIN_EMAILS": "admin@test.example",
             "NABRAH_SECRET": "test-secret",
         }
         # Server logs go to a file: an unread PIPE fills (4KB on Windows) and freezes the server mid-test.
@@ -75,10 +74,13 @@ def main() -> None:
                 raise RuntimeError(f"Server did not start:\n{log_path.read_text(encoding='utf-8', errors='replace')}")
 
             # Auth: login, no anonymous access, least privilege
-            assert req_status("/api/login", {"code": "bad"}, token="") == 401
-            TOKENS["teacher"] = json.loads(req("/api/login", {"code": "t-code"}, token="")[1])["token"]
-            TOKENS["admin"] = json.loads(req("/api/login", {"code": "a-code"}, token="")[1])["token"]
-            demo_login = json.loads(req("/api/login", {"code": "d-code"}, token="")[1])
+            assert req_status("/api/login/google", {"credential": "garbage"}, token="") == 401
+            assert req_status("/api/login/google", {"credential": "dev:stranger@test.example"}, token="") == 403, "unlisted account"
+            TOKENS["admin"] = json.loads(req("/api/login/google", {"credential": "dev:admin@test.example"}, token="")[1])["token"]
+            assert req_status("/api/users", {"email": "teacher@test.example"}, token=TOKENS["admin"]) == 200
+            TOKENS["teacher"] = json.loads(req("/api/login/google", {"credential": "dev:teacher@test.example"}, token="")[1])["token"]
+            assert req_status("/api/users", {"email": "x@y.example"}, token=TOKENS["teacher"]) == 403, "only admin manages accounts"
+            demo_login = json.loads(req("/api/login/demo", {}, token="")[1])
             assert demo_login["role"] == "teacher" and demo_login["ws"] == "demo", demo_login
             assert req_status("/api/students", token="") == 401, "anonymous access must be refused"
             assert req_status("/api/labels") == 403, "teacher must not read the admin labels dump"

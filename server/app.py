@@ -366,8 +366,12 @@ class RereadCompareRequest(BaseModel):
     reread_wcpm: Optional[float] = None
 
 
-class LoginRequest(BaseModel):
-    code: str
+class GoogleLoginRequest(BaseModel):
+    credential: str
+
+
+class UserRequest(BaseModel):
+    email: str
 
 
 class ChildTokenRequest(BaseModel):
@@ -385,17 +389,54 @@ class ConsentRequest(BaseModel):
     scopes: List[str] = ["record", "store"]
 
 
-@app.post("/api/login")
-def login(body: LoginRequest, request: Request) -> dict:
+@app.get("/api/config")
+def public_config() -> dict:
+    """What the sign-in page needs (the Google client id is public by design)."""
+    return {"google_client_id": auth.client_id(), "login_enabled": auth.login_enabled()}
+
+
+@app.post("/api/login/google")
+def login_google(body: GoogleLoginRequest, request: Request) -> dict:
     client = request.client.host if request.client else "?"
     if not auth.login_enabled():
-        raise HTTPException(status_code=503, detail="رموز الدخول غير مضبوطة على الخادم")
+        raise HTTPException(status_code=503, detail="الدخول بحساب Google غير مفعّل بعد")
     if auth.too_many_failures(client):
         raise HTTPException(status_code=429, detail="محاولات كثيرة، انتظر قليلاً")
-    session = auth.login(body.code, client)
-    if session is None:
-        raise HTTPException(status_code=401, detail="الرمز غير صحيح")
-    return session
+    email = auth.verify_google(body.credential)
+    if email is None:
+        auth._FAILS.setdefault(client, []).append(time.time())
+        raise HTTPException(status_code=401, detail="تعذّر التحقق من الحساب")
+    if email in auth.admin_emails():
+        return {**auth.issue("admin", ws="real"), "email": email}
+    if get_store("real").has_user(email):
+        return {**auth.issue("teacher", ws="real"), "email": email}
+    raise HTTPException(status_code=403, detail="هذا الحساب غير مسموح له بالدخول")
+
+
+@app.post("/api/login/demo")
+def login_demo() -> dict:
+    """Public demo: sample data only, a separate workspace with no real child data."""
+    return auth.demo_session()
+
+
+@app.get("/api/users")
+def list_users(claims: dict = Depends(need("admin"))) -> dict:
+    return {"admins": sorted(auth.admin_emails()), "teachers": get_store("real").users()}
+
+
+@app.post("/api/users")
+def add_user(body: UserRequest, claims: dict = Depends(need("admin"))) -> dict:
+    email = body.email.strip().lower()
+    if "@" not in email:
+        raise HTTPException(status_code=400, detail="إيميل غير صحيح")
+    get_store("real").add_user(email, claims.get("email") or "admin")
+    return {"teachers": get_store("real").users()}
+
+
+@app.delete("/api/users")
+def remove_user(email: str, claims: dict = Depends(need("admin"))) -> dict:
+    get_store("real").remove_user(email)
+    return {"teachers": get_store("real").users()}
 
 
 @app.get("/api/me")

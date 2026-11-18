@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS labels(session_id TEXT NOT NULL, student TEXT NOT NUL
   word TEXT, event TEXT NOT NULL, confirmed INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(session_id, event_index));
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, student TEXT,
   kind TEXT, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, role TEXT NOT NULL, added_by TEXT, ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, role TEXT,
   action TEXT NOT NULL, target TEXT);
 """
@@ -334,6 +335,28 @@ class Store:
             else:
                 rows = self.db.execute("SELECT ts, data FROM history ORDER BY id DESC LIMIT ?", (limit,))
             return [{**json.loads(r["data"]), "ts": r["ts"]} for r in rows.fetchall()]
+
+    # ---- allowed teacher accounts ----
+    def users(self) -> List[dict]:
+        with self.lock:
+            return [dict(r) for r in self.db.execute("SELECT email, role, added_by, ts FROM users ORDER BY ts")]
+
+    def has_user(self, email: str) -> bool:
+        with self.lock:
+            return self.db.execute("SELECT 1 FROM users WHERE email=?", (email.lower(),)).fetchone() is not None
+
+    def add_user(self, email: str, by: str) -> None:
+        with self.lock:
+            self.db.execute(
+                "INSERT INTO users(email, role, added_by, ts) VALUES(?, 'teacher', ?, ?) ON CONFLICT(email) DO NOTHING",
+                (email.strip().lower(), by, int(time.time())),
+            )
+            self._commit()
+
+    def remove_user(self, email: str) -> None:
+        with self.lock:
+            self.db.execute("DELETE FROM users WHERE email=?", (email.strip().lower(),))
+            self._commit()
 
     def backup_to(self, dest: Path) -> None:
         with self.lock:
