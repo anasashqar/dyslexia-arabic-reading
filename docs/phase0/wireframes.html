@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مخطط شاشات نبرة</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Baloo+Bhaijaan+2:wght@600;800&display=swap">
+<style>
+/* Layout: rail of screens (right in RTL) + one device frame stage; decisions open first.
+   Palette from the Asafeer refs (green + purple family), re-toned for contrast and BDA paper. */
+:root{
+  --bg:#EEF2E6; --surface:#F8F9F3; --paper:#FBF8F1; --ink:#18202C; --muted:#5A6475; --line:#DCD8CA;
+  --green:#4D7C0F; --green-ink:#3F6B0C; --mint:#EAF3DC; --purple:#7A3DC8; --purple-ink:#6D32B8; --purple-soft:#F0E8FA;
+  --amber:#B45309; --amber-soft:#FFF4DC; --dev:#E4E0D2;
+  --font:"IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,sans-serif;
+  --display:"Baloo Bhaijaan 2","IBM Plex Sans Arabic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F141B; --surface:#161D27; --paper:#1B2330; --ink:#ECE9E0; --muted:#A3ACBA; --line:#2B3544;
+  --green-ink:#9BCB4A; --mint:#1F2D18; --purple-ink:#C3A4F5; --purple-soft:#2A2040; --amber:#F2B04F; --amber-soft:#3A2C12; --dev:#0B0F15; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F141B; --surface:#161D27; --paper:#1B2330; --ink:#ECE9E0; --muted:#A3ACBA; --line:#2B3544;
+  --green-ink:#9BCB4A; --mint:#1F2D18; --purple-ink:#C3A4F5; --purple-soft:#2A2040; --amber:#F2B04F; --amber-soft:#3A2C12; --dev:#0B0F15; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.7;direction:rtl}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+svg{display:block;flex:none}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--green-ink)}
+.ribbon{margin-inline-start:auto;font-size:.82rem;background:var(--amber-soft);color:var(--amber);border:1px dashed var(--amber);border-radius:999px;padding:2px 12px}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;align-items:start}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;position:sticky;top:env(safe-area-inset-top,0px);max-height:100vh;overflow:auto}
+.rail h3{margin:10px 8px 4px;font-size:.78rem;color:var(--muted);letter-spacing:.02em}
+.rail a{display:block;padding:7px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:.92rem}
+.rail a:hover{background:var(--mint)}
+.rail a[aria-current="page"]{background:var(--green);color:#fff;font-weight:600}
+.stage{min-width:0}
+.cap{font-size:.85rem;color:var(--muted);margin:0 4px 8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dev{background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:0 14px 40px rgba(24,32,44,.12);overflow:hidden;margin-inline:auto;position:relative;display:flex;flex-direction:column}
+.dev.tablet{max-width:470px;min-height:640px}
+.dev.wide{max-width:900px;min-height:560px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--green);color:#fff}
+.bar .brand{color:#fff;font-size:1.25rem}
+.bar nav{display:flex;gap:4px;flex-wrap:wrap;margin-inline-start:auto}
+.bar nav a{color:#fff;text-decoration:none;font-size:.85rem;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.14);cursor:pointer}
+.bar nav a.on{background:#fff;color:var(--green-ink);font-weight:600}
+.body{padding:18px;display:flex;flex-direction:column;gap:14px;flex:1;min-width:0}
+h2{font-family:var(--display);font-weight:800;font-size:1.45rem;margin:0;line-height:1.4}
+h4{margin:0;font-size:1rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-inline-start:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g21{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.paper .tag.m,.paper .muted{color:#5A6475}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.btn{border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 16px;min-height:44px;display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.btn.p{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn.g{background:var(--green);border-color:var(--green);color:#fff}
+.btn.lg{min-height:64px;font-size:1.25rem;padding:10px 28px;border-radius:20px}
+.btn.ico{padding:8px;min-width:44px;justify-content:center}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sel{outline:3px solid var(--purple);outline-offset:1px}
+.tag{font-size:.78rem;border-radius:999px;padding:1px 10px;background:var(--mint);color:var(--green-ink);border:1px solid transparent;white-space:nowrap}
+.tag.a{background:var(--amber-soft);color:var(--amber)}
+.tag.p{background:var(--purple-soft);color:var(--purple-ink)}
+.tag.m{background:transparent;color:var(--muted);border-color:var(--line)}
+.muted{color:var(--muted)}
+.big{font-size:2rem;line-height:2.3;text-align:right;font-weight:500}
+.word{padding:0 6px;border-radius:10px}
+.word.cur{background:var(--mint);outline:2px solid var(--green)}
+.line-focus{background:color-mix(in srgb,var(--mint) 70%,transparent);border-radius:12px;padding:0 8px}
+.center{text-align:center;align-items:center}
+.opt{min-height:72px;font-size:1.8rem;border-radius:18px;border:2px solid var(--line);background:var(--surface);min-width:92px}
+.opt.soft{border-color:var(--amber);background:var(--amber-soft);animation:sway .5s}
+.opt.right{border-color:var(--green);background:var(--mint)}
+@keyframes sway{25%{transform:translateX(5px)}75%{transform:translateX(-5px)}}
+@media (prefers-reduced-motion:reduce){.opt.soft{animation:none}}
+.dots{display:flex;gap:8px;justify-content:center}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--green)}
+.dock{position:sticky;bottom:0;padding:12px 16px;background:var(--paper);border-top:1px solid var(--line);display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:.8rem}
+.scroll{overflow-x:auto}
+input[type=text],input[type=password],input[type=number],select,textarea{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px;width:100%}
+label.chk{display:flex;gap:10px;align-items:flex-start}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--green);flex:none;margin-top:3px}
+input[type=range]{width:100%;accent-color:var(--purple)}
+.wchip{border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:2px 10px;font-size:1.15rem;min-height:40px}
+.wchip.flag{border-color:var(--amber);background:var(--amber-soft)}
+.wchip.sel{outline:3px solid var(--purple);outline-offset:1px}
+.wchip.missed{border-style:dashed;border-color:var(--purple)}
+.wchip.done{opacity:.6}
+.phones{display:flex;gap:6px;direction:rtl}
+.ph{width:44px;text-align:center;border-radius:10px;border:1.5px solid var(--line);font-size:1.3rem;background:var(--surface)}
+.ph.bad{border-color:var(--amber);background:var(--amber-soft)}
+.cband{display:inline-flex;gap:3px;vertical-align:middle}
+.cband i{width:16px;height:7px;border-radius:3px;background:var(--line)}
+.cband i.on{background:var(--green)}
+.cband.low i.on{background:var(--amber)}
+.curve{height:46px;background:var(--green);border-radius:0 0 50% 50%/0 0 100% 100%;margin-top:-1px}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--muted)}
+.spark{width:100%;height:70px}
+.toast{position:absolute;inset-inline:16px;bottom:78px;background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:12px;font-size:.9rem;text-align:center}
+.note{border:1.5px dashed var(--purple);border-radius:14px;padding:8px 12px;font-size:.85rem;background:var(--purple-soft);color:var(--purple-ink)}
+.dec{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.dec .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.dec .o{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--paper)}
+.dec .o.rec{border-color:var(--green);background:var(--mint)}
+.dec .o b{display:block}
+.paper{background:#fff;color:#18202C;border:1px solid var(--line);border-radius:6px;padding:22px}
+.acc details{border-bottom:1px solid var(--line);padding:8px 0}
+.acc summary{cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:2px}
+  .rail h3{width:100%}
+  .grid2,.grid3,.g21{grid-template-columns:minmax(0,1fr)}
+  .bar nav{width:100%;margin:0}
+}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="13" width="4" height="8" rx="2" fill="currentColor"/><rect x="10" y="8" width="4" height="18" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="28" rx="2" fill="currentColor"/><rect x="24" y="9" width="4" height="16" rx="2" fill="currentColor"/></svg>نبرة</div>
+    <span class="tag m">مخطط قابل للنقر</span>
+    <span class="ribbon">الأرقام في المخطط خانات فارغة (٠٠)، ليست نتائج</span>
+  </div>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="الشاشات"></nav>
+    <main class="stage" id="stage"></main>
+  </div>
+</div>
+
+<script>
+document.documentElement.lang='ar';document.documentElement.dir='rtl';
+const I={
+ mic:'<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>',
+ spk:'<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+ lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ chk:'<path d="m5 12 5 5 9-10"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',play:'<path d="M8 5v14l11-7L8 5Z"/>',
+ lines:'<path d="M4 7h16M4 12h16M4 17h10"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',next:'<path d="m15 6-6 6 6 6"/>',
+ leaf:'<path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14Z"/><path d="M5 19 13 11"/>'};
+const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const S={wrong:'',help:0,sel:'w1',dec:{},missedMode:false,missed:{},attempt:0,drillOk:false,consent:false,filter:'child',thr:{s:-0.45,o:-1.5,g:0.3},delStep:0,delCode:'',report:'t',libStep:0,toast:'',play:false,upl:false,lock:false,lineFocus:true,fb:false,lbl:'',ack:false,reviewed:false};
+const SCREENS=[
+ {g:'قرارات',items:[['decisions','قراراتك']]},
+ {g:'وضع الطفل',items:[['c-welcome','البداية'],['c-read','القراءة'],['c-thanks','الانتظار'],['c-drill','التدريب'],['c-reread','إعادة القراءة'],['c-done','الختام']]},
+ {g:'لوحة المعلم',items:[['t-login','الدخول'],['t-class','الصف'],['t-new','طالب جديد'],['t-student','ملف الطفل'],['t-review','مراجعة الجلسة'],['t-assign','إسناد التدريب'],['t-library','مكتبة النصوص'],['t-report','التقرير']]},
+ {g:'الإدارة والبحث',items:[['a-consent','الموافقات'],['a-upload','رفع تسجيلات'],['a-queue','طابور الوسم'],['a-eval','التقييم'],['a-settings','الإعدادات'],['a-data','التصدير والحذف'],['a-disclosure','الإفصاح']]}];
+const NAME={};SCREENS.forEach(g=>g.items.forEach(i=>NAME[i[0]]=i[1]));
+const go=id=>`data-go="${id}"`;
+const act=(a,v='')=>`data-act="${a}" data-v="${v}"`;
+const sky=(pts)=>`<svg class="spark" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60H200M0 35H200M0 10H200" stroke="var(--line)" stroke-width="1" fill="none"/><path d="${pts}" stroke="var(--green)" stroke-width="3" fill="none" stroke-linejoin="round"/></svg>`;
+const bar=(on)=>`<div class="bar"><div class="brand">${'<svg width="22" height="22" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="13" width="4" height="8" rx="2" fill="currentColor"/><rect x="10" y="8" width="4" height="18" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="28" rx="2" fill="currentColor"/><rect x="24" y="9" width="4" height="16" rx="2" fill="currentColor"/></svg>'}نبرة</div><nav>${[['t-class','الصف'],['t-library','النصوص'],['t-report','التقارير']].map(n=>`<a href="#${n[0]}" ${go(n[0])} class="${on===n[0]?'on':''}">${n[1]}</a>`).join('')}<a href="#a-consent" ${go('a-consent')} style="background:var(--purple)">الإدارة</a></nav></div>`;
+const abar=(on)=>`<div class="bar" style="background:var(--purple)"><div class="brand">نبرة · إدارة</div><nav>${[['a-consent','الموافقات'],['a-upload','رفع'],['a-queue','الوسم'],['a-eval','التقييم'],['a-settings','الإعدادات'],['a-data','البيانات'],['a-disclosure','الإفصاح']].map(n=>`<a href="#${n[0]}" ${go(n[0])} class="${on===n[0]?'on':''}" style="${on===n[0]?'color:var(--purple-ink)':''}">${n[1]}</a>`).join('')}<a href="#t-class" ${go('t-class')}>المعلم</a></nav></div>`;
+const toast=()=>S.toast?`<div class="toast" role="status">${S.toast}</div>`:'';
+const dev=(cls,inner)=>`<div class="dev ${cls}">${inner}${toast()}</div>`;
+
+const SENT=['ذهب','سالم','إلى','المدرسة','صباحا','وحمل','معه','كتاب','العلوم'];
+const W=[
+ {id:'w1',w:'المدرسة',read:'المدرصة',type:'إبدال صوتي',conf:1,dial:false,exp:['م','د','ر','س','ة'],got:['م','د','ر','ص','ة'],bad:3,why:'س ← ص'},
+ {id:'w2',w:'صباحا',read:'—',type:'حذف كلمة',conf:3,dial:false,exp:['ص','ب','ا','ح','ا'],got:['','','','',''],bad:-1,why:'لم تُنطق'},
+ {id:'w3',w:'كتاب',read:'كباب',type:'نقاط متشابهة',conf:2,dial:false,exp:['ك','ت','ا','ب'],got:['ك','ب','ا','ب'],bad:1,why:'ت ← ب'}];
+const bandHtml=n=>`<span class="cband ${n===1?'low':''}" title="${['','منخفضة','متوسطة','عالية'][n]}"><i class="${n>=1?'on':''}"></i><i class="${n>=2?'on':''}"></i><i class="${n>=3?'on':''}"></i></span> ${['','منخفضة','متوسطة','عالية'][n]}`;
+
+const V={};
+/* ---------- decisions ---------- */
+V.decisions=()=>`<div class="body" style="padding:0;gap:14px">
+ <h2>قراراتك قبل بدء التنفيذ</h2>
+ <div class="dec"><h4>1. المكوّنات غير التجارية</h4><div class="muted">نموذج المحاذاة MMS وبيانات تدريب نموذج الفونيمات برخصة CC-BY-NC. الشروط تنقل حقوق التسويق والترخيص للجهة عند الفوز.</div>
+  <div class="opts"><div class="o rec"><span class="tag">موصى</span><b>أبني بديلاً وأُفصح وتسأل الجهة</b>G2P خاص بنا، أستبدل المحاذاة إن نجح الاختبار، أُفصح عن الباقي. تسأل الجهة المنظمة.</div><div class="o"><b>أُبقي كل شيء وأُفصح فقط</b>أسرع، لكن الخطر القانوني عليك.</div></div></div>
+ <div class="dec"><h4>2. الاستضافة أيام التحكيم</h4><div class="muted">الحالي CPU: 11–14 ث دافئ و28.6 ث بارد. الحسبة من أسعار Modal المنشورة.</div>
+  <div class="opts"><div class="o rec"><span class="tag">موصى</span><b>CPU + تسخين تلقائي مجاني</b>الآن، ثم T4 بساعات التحكيم فقط إن لم يبلغ التتبع اللحظي 1.5 ث.</div><div class="o"><b>T4 ≈ 0.84$/ساعة</b>أسرع بكثير. تكلفة فعلية تُعلن بعد القياس.</div><div class="o"><b>CPU دائم ≈ 6$/يوم</b>يلغي البدء البارد فقط.</div></div></div>
+ <div class="dec"><h4>3. نموذج لغوي مساعد (claude-sonnet-5-5)</h4><div class="muted">لتوليد نصوص قصيرة وصياغة ملخص الأهل. بموافقة المعلم، بلا صوت ولا هوية.</div>
+  <div class="opts"><div class="o rec"><span class="tag">موصى</span><b>نعم، اختياري</b>يلزم مفتاح API منك. بدونه تعمل القوالب.</div><div class="o"><b>لا، قوالب فقط</b>أبسط، وأقل تنوعاً في النصوص.</div></div></div>
+ <div class="dec"><h4>4. الاتجاه البصري</h4><div class="muted">من مرجع «عصافير»: أخضر + بنفسجي، بطاقات مدوّرة، شريط إجراء سفلي. عدّلته لأن أبيض على أخضرهم تباينه 3.02:1، ولقواعد الدسلكسيا (ورق دافئ بلا نقوش خلف النص).</div>
+  <div class="opts"><div class="o rec"><span class="tag">موصى</span><b>كما في هذا المخطط</b>رمز موجة صوتية أصلي. لا ننسخ شخصيتهم ولا شعارهم.</div><div class="o"><b>تعديل</b>قل ما تريد تغييره.</div></div></div>
+ <div class="dec"><h4>5. حجم المرحلة 1</h4><div class="muted">خمسة أيام لثلاث واجهات + التحليل الصوتي + حلقة المعلم + التشغيل من الواجهة. كبير.</div>
+  <div class="opts"><div class="o rec"><span class="tag">موصى</span><b>خط قطع مسبق</b>عند الضيق: التتبع اللحظي أبسط أو يتأجل، التدريب يبقى المولّد الحالي، ملف الطفل جداول بلا رسوم.</div><div class="o"><b>بلا خط قطع</b>أخاطر بتأخر الاختبار الشامل.</div></div></div>
+ <div class="card"><h4>أحتاج منك (لا يوقف البدء)</h4><div class="muted">متى تصلك أول تسجيلات الأطفال؟ هل يوجد مختص يراجع جدول الأخطاء؟ مفتاح API إن اخترت 3.</div></div>
+ <div class="note">ردّك: «موافق» على الكل، أو رقم القرار وبديله. بعدها أبدأ المرحلة 1 على الفرع redesign/v2 ولا أدمج في main دون موافقتك.</div></div>`;
+
+/* ---------- child ---------- */
+V['c-welcome']=()=>dev('tablet',`<div class="body center" style="justify-content:center;gap:22px">
+ <div class="row" style="width:100%"><button class="btn ico" ${act('lock')} aria-label="خروج المعلم">${ic('lock')}</button>${S.lock?'<span class="tag a">يطلب رمز المعلم</span>':''}</div>
+ <div style="color:var(--green-ink)"><svg width="120" height="120" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="13" width="4" height="8" rx="2" fill="currentColor"/><rect x="10" y="8" width="4" height="18" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="28" rx="2" fill="currentColor"/><rect x="24" y="9" width="4" height="16" rx="2" fill="currentColor"/></svg></div>
+ <h2 style="font-size:2.4rem">مرحباً</h2>
+ <button class="btn ico" style="min-height:56px;min-width:56px" ${act('say')} aria-label="اسمع التعليمات">${ic('spk',28)}</button>
+ <button class="btn p lg" ${go('c-read')}>ابدأ</button></div>`);
+V['c-read']=()=>{const h=S.help;const cur=3;
+ const words=SENT.map((w,i)=>{let t=w;if(i===cur&&h>=2)t='الْمَدْرَسَةِ';return `<span class="word ${i===cur?'cur':''}">${t}</span>`}).join(' ');
+ const ladder=h>0?`<div class="card center" style="display:flex;flex-direction:column;gap:10px;gap:10px">
+   <div class="row" style="justify-content:center"><button class="btn" ${act('say')}>${ic('spk')} اسمع المقاطع</button>
+   <span class="big" style="font-size:1.6rem;line-height:1.8">الْـ · مَدْ · رَ · سَـ · ةِ</span></div>
+   ${h>=2?'<div class="muted">التشكيل ظهر على الكلمة</div>':''}
+   ${h>=3?`<button class="btn p" ${act('say')}>${ic('spk')} اسمع الكلمة</button>`:''}</div>`:'';
+ return dev('tablet',`<div class="body" style="gap:16px">
+ <div class="row"><button class="btn ico" ${act('lock')} aria-label="خروج المعلم">${ic('lock')}</button><button class="btn ico ${S.lineFocus?'sel':''}" ${act('lf')} title="تركيز السطر" aria-label="تركيز السطر">${ic('lines')}</button></div>
+ <div class="card" style="padding:18px"><div class="big ${S.lineFocus?'line-focus':''}">${words}</div></div>
+ ${ladder}
+ <div class="note">تجربة العرض: <button class="btn" style="min-height:34px;padding:2px 12px" ${act('help')}>${h===0?'الطفل يتتبّع بسلاسة':h===1?'توقّف قصير ← مقاطع':h===2?'توقّف أطول ← تشكيل':'توقّف ← سماع الكلمة'} (انقر للتقدّم)</button></div>
+ <div class="center" style="display:flex;flex-direction:column;gap:6px;align-items:center"><button class="btn p lg" style="border-radius:999px;min-width:150px;min-height:84px" ${act('mic')}>${ic('mic',34)}</button><span class="muted">اقرأ بصوتك</span></div></div>
+ <div class="dock"><button class="btn g lg" ${go('c-thanks')}>انتهيت</button></div>`)};
+V['c-thanks']=()=>dev('tablet',`<div class="body center" style="justify-content:center;gap:18px"><div style="color:var(--green-ink)">${ic('leaf',90)}</div><h2 style="font-size:2rem">شكراً</h2><div class="muted">سلّم الجهاز للمعلم</div>
+ <div class="note" style="margin-top:20px">مخطط: بعد أن يراجع المعلم ويعتمد <button class="btn" style="min-height:34px;padding:2px 12px" ${go('c-drill')}>يظهر التدريب</button></div></div>`);
+V['c-drill']=()=>{const a=S.attempt,ok=S.drillOk;const o=[['ب','b'],['ث','x'],['ت','r']];
+ return dev('tablet',`<div class="body center" style="gap:16px"><div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+ <button class="btn ico" style="min-height:56px;min-width:56px" ${act('say')} aria-label="اسمع الكلمة">${ic('spk',28)}</button>
+ <div class="big" style="text-align:center;font-size:3rem">كِـ <span style="border-bottom:4px solid var(--purple);padding:0 18px;${ok?'border-color:var(--green)':''}">${ok?'ت':'؟'}</span> ـابَ</div>
+ <div class="row" style="justify-content:center;gap:14px">${o.map(x=>`<button class="opt ${ok&&x[1]==='r'?'right':''} ${(!ok&&a>0&&S.wrong===x[1])?'soft':''}" ${ok?'disabled':act('pick',x[1])}>${x[0]}</button>`).join('')}</div>
+ <div class="muted" style="min-height:28px">${ok?'أحسنت':a>0?'جرّب مرة ثانية. سمعنا الكلمة لك من جديد.':''}</div>
+ ${ok?`<div class="card">ذهب سالم إلى المدرسة صباحا وحمل معه <b style="background:var(--mint);padding:0 6px;border-radius:8px">كِتَابَ</b> العلوم</div>`:''}
+ <div class="note">لا مؤقت. الخطأ يهتز بلون كهرماني لطيف ولا يظهر أحمر. بعد 3 محاولات تُبرز الإجابة بلطف.</div></div>
+ <div class="dock">${ok?`<button class="btn g lg" ${go('c-reread')}>التالي</button>`:''}</div>`)};
+V['c-reread']=()=>dev('tablet',`<div class="body center" style="gap:18px"><h2>اقرأ الجملة مرة ثانية</h2><div class="card" style="padding:18px"><div class="big" style="font-size:1.8rem">${SENT.join(' ')}</div></div>
+ <button class="btn p lg" style="border-radius:999px;min-width:150px;min-height:84px" ${act('mic')}>${ic('mic',34)}</button></div><div class="dock"><button class="btn g lg" ${go('c-done')}>انتهيت</button></div>`);
+V['c-done']=()=>dev('tablet',`<div class="body center" style="justify-content:center;gap:18px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true">${[10,22,38,60,80,60,40,24,12].map((h,i)=>`<rect x="${12+i*20}" y="${55-h/2}" width="10" height="${h}" rx="5" fill="var(--green)"/>`).join('')}</svg><h2 style="font-size:2rem">أحسنت</h2><div class="muted">انتهينا اليوم</div><div class="note">لا درجة ولا نقاط. مكافأة هادئة فقط.</div></div><div class="dock"><button class="btn lg" ${go('t-class')}>تسليم للمعلم</button></div>`);
+
+/* ---------- teacher ---------- */
+V['t-login']=()=>dev('wide',`<div style="background:var(--green);height:50px"></div><div class="curve"></div><div class="body center" style="justify-content:center;gap:16px;max-width:380px;margin-inline:auto;width:100%">
+ <div style="color:var(--green-ink)"><svg width="80" height="80" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="13" width="4" height="8" rx="2" fill="currentColor"/><rect x="10" y="8" width="4" height="18" rx="2" fill="currentColor"/><rect x="17" y="3" width="4" height="28" rx="2" fill="currentColor"/><rect x="24" y="9" width="4" height="16" rx="2" fill="currentColor"/></svg></div>
+ <h2>نبرة</h2><label class="sr" style="width:100%"><input id="pw" type="password" placeholder="رمز المرور" aria-label="رمز المرور" autocomplete="off"></label>
+ <button class="btn p lg" style="width:100%;justify-content:center" ${go('t-class')}>دخول</button>
+ <span class="tag m" title="يفتح مساحة تجريبية بعينات بالغ موسومة، منفصلة عن البيانات الحقيقية">رمز العرض التجريبي</span></div>`);
+V['t-class']=()=>{const R=[['c1','٩','الثالث',1,'يحتاج قرارك ٣','a'],['c2','١٠','الرابع',1,'بانتظار قراءة','m'],['c3','٨','الثاني',1,'تدريب مسند','p'],['c4','٩','الثالث',0,'لا جلسات','m']];
+ return dev('wide',`${bar('t-class')}<div class="body"><div class="row"><h2>الصف</h2><button class="btn g sp" ${go('t-new')}>${ic('plus',18)} طالب جديد</button></div>
+ <div class="card scroll"><table><thead><tr><th>الرمز</th><th>العمر</th><th>الصف</th><th>الموافقة</th><th>الحالة</th><th></th></tr></thead><tbody>${R.map(r=>`<tr><td><a href="#t-student" ${go('t-student')} style="color:var(--purple-ink);font-weight:700">${r[0]}</a></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]?`<span class="tag">${ic('chk',14)} موثّقة</span>`:'<span class="tag a">ناقصة</span>'}</td><td><span class="tag ${r[5]}" ${r[5]==='a'?go('t-review'):''}>${r[4]}</span></td><td><button class="btn" style="min-height:38px" ${r[3]?go('c-welcome'):'disabled'} title="يفتح وضع الطفل على هذا الجهاز">ابدأ مع الطفل</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="muted">طالب بلا موافقة لا يُسجَّل له صوت.</div></div>`)};
+V['t-new']=()=>dev('wide',`${bar('t-class')}<div class="body" style="max-width:560px"><h2>طالب جديد</h2>
+ <div class="grid2"><label>العمر<input type="number" id="age" min="4" max="16" placeholder="٩"></label><label>الصف<input type="text" id="gr" placeholder="الثالث"></label></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:10px"><h4>موافقة ولي الأمر</h4>
+ <label class="chk"><input type="checkbox" ${S.consent?'checked':''} data-bind="consent"><span>موافقة موثّقة على تسجيل صوت الطفل وحفظه</span></label>
+ <label class="chk"><input type="checkbox" id="sc2"><span>استخدام مجهول لتحسين النظام <span class="muted">(اختياري)</span></span></label></div>
+ <div class="row"><button class="btn g" ${S.consent?act('save'):'disabled'}>حفظ الرمز</button><span class="muted">الرمز يظهر بعد الحفظ: لا أسماء.</span></div></div>`);
+V['t-student']=()=>dev('wide',`${bar('t-class')}<div class="body"><div class="row"><h2>c1</h2><span class="tag m">٩ سنوات · الثالث</span><button class="btn g sp" ${go('c-welcome')}>جلسة قراءة جديدة</button></div>
+ <div class="grid2"><div class="card"><div class="row"><h4>الدقة</h4><span class="tag m">رسم توضيحي</span><b class="sp" style="font-size:1.4rem">٠٠٪</b></div>${sky('M0 50 L40 42 L80 46 L120 30 L160 24 L200 18')}</div>
+ <div class="card"><div class="row"><h4>السرعة</h4><span class="tag m">رسم توضيحي</span><b class="sp" style="font-size:1.4rem">٠٠ كلمة/د</b></div>${sky('M0 40 L40 44 L80 36 L120 38 L160 30 L200 32')}</div></div>
+ <div class="card"><h4 style="margin-bottom:8px">المهارات <span class="tag m" title="تقدير إحصائي من الأخطاء المؤكدة فقط، وليس تشخيصاً">تقدير</span></h4>
+ ${['التمييز الصوتي','الحركات والمدود','النقاط والموضع','البنية الصرفية','الحذف والتتبع','الطلاقة'].map((s,i)=>`<div class="row" style="margin:5px 0"><span style="width:130px">${s}</span><div style="flex:1;height:10px;border-radius:6px;background:var(--line);min-width:80px"><div style="height:100%;border-radius:6px;background:var(--green);width:${[35,50,28,60,45,40][i]}%"></div></div></div>`).join('')}</div>
+ <div class="card"><h4>الجلسات</h4><div class="row" style="margin-top:6px"><a href="#t-review" ${go('t-review')} style="color:var(--purple-ink);font-weight:600;cursor:pointer">جلسة اليوم</a><span class="tag a">يحتاج قرارك ٣</span></div></div>
+ <div class="muted">يرصد صعوبات القراءة ويدرّب عليها. لا يشخّص.</div></div>`);
+V['t-review']=()=>{const cur=W.find(x=>x.id===S.sel);const left=W.filter(w=>!S.dec[w.id]).length;
+ const chips=SENT.map(w=>{const f=W.find(x=>x.w===w);const k=f?'flag':'';const sel=f&&f.id===S.sel?'sel':'';const ms=S.missed[w]?'missed':'';const d=f&&S.dec[f.id]?'done':'';return `<button class="wchip ${k} ${sel} ${ms} ${d}" ${f?act('sel',f.id):(S.missedMode?act('miss',w):'')}>${w}</button>`}).join('');
+ const dec=S.dec[cur.id];
+ return dev('wide',`${bar('t-class')}<div class="body"><div class="row"><h2>مراجعة الجلسة</h2><span class="tag p">عينة بالغ تجريبية</span><span class="tag m">الدقة ٠٠٪</span><span class="tag m">السرعة ٠٠ كلمة/د</span></div>
+ <div class="card"><div class="row" style="gap:8px">${chips}</div><div class="row" style="margin-top:10px"><button class="btn ${S.missedMode?'sel':''}" style="min-height:38px" ${act('mm')} title="انقر الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ هنا؟</button><span class="muted">برتقالي: مقترح. بنفسجي متقطع: أضفتَه أنت.</span></div></div>
+ <div class="g21">
+  <div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h4 style="font-size:1.4rem">${cur.w}</h4><span class="tag a">${cur.type}</span><span class="sp">${bandHtml(cur.conf)} <span class="muted" title="غير معايَرة حتى تتوفر وسوم كافية">· غير معايَرة</span></span></div>
+  <div class="row"><button class="btn p" ${act('play')}>${ic('play',18)} ${S.play?'يشغّل…':'اسمع الطفل'}</button><span class="muted">قرأ: <b>${cur.read}</b> · ${cur.why}</span></div>
+  <div><div class="muted" style="font-size:.8rem">المتوقع</div><div class="phones">${cur.exp.map((p,i)=>`<span class="ph ${i===cur.bad?'bad':''}">${p}</span>`).join('')}</div>
+  <div class="muted" style="font-size:.8rem;margin-top:6px">المنطوق</div><div class="phones">${cur.got.map((p,i)=>`<span class="ph ${i===cur.bad?'bad':''}">${p||'·'}</span>`).join('')}</div></div>
+  <div class="row"><button class="btn ${dec==='err'?'sel':''}" ${act('dec','err')}>${ic('x',18)} خطأ</button><button class="btn ${dec==='ok'?'sel':''}" ${act('dec','ok')}>${ic('chk',18)} سليم</button><button class="btn ${dec==='dial'?'sel':''}" ${act('dec','dial')} title="نطق لهجي كويتي (ق←g، ج←y) لا يُحتسب خطأ">لهجة</button>
+  <select style="width:auto" aria-label="نوع الخطأ"><option>${cur.type}</option><option>حركات ومدود</option><option>صرفي</option><option>حذف/إضافة</option><option>تبديل مواضع</option><option>تردد</option></select></div></div>
+  <div class="card"><h4>يحتاج قرارك <span class="tag a">${left}</span></h4><div class="muted" style="margin:4px 0 8px">الأقل ثقة أولاً</div>${W.slice().sort((a,b)=>a.conf-b.conf).map(w=>`<div class="row" style="padding:4px 0"><button class="wchip ${S.dec[w.id]?'done':'flag'}" ${act('sel',w.id)}>${w.w}</button>${S.dec[w.id]?`<span class="tag">${ic('chk',12)}</span>`:`<span class="sp">${bandHtml(w.conf)}</span>`}</div>`).join('')}
+  <button class="btn" style="margin-top:8px;width:100%;justify-content:center" ${act('rest')} title="يعتمد المقترحات عالية الثقة غير المحسومة">اعتماد البقية</button></div></div>
+ <div class="row"><label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" ${S.reviewed?'checked':''} data-bind="reviewed"><span>راجعت كل الكلمات</span></label><button class="btn g sp" ${go('t-assign')}>التدريب</button></div></div>`)};
+V['t-assign']=()=>dev('wide',`${bar('t-class')}<div class="body"><div class="row"><h2>إسناد التدريب</h2><span class="tag m">من الأخطاء المؤكَّدة فقط</span></div>
+ <div class="card scroll"><table><thead><tr><th></th><th>الكلمة</th><th>النمط</th><th>التمرين</th></tr></thead><tbody>
+ <tr><td><input type="checkbox" checked aria-label="تضمين"></td><td>المدرسة</td><td>إبدال صوتي</td><td>إكمال الحرف + اختيار بالسياق</td></tr>
+ <tr><td><input type="checkbox" checked aria-label="تضمين"></td><td>كتاب</td><td>نقاط متشابهة</td><td>إكمال الحرف + تكرار العبارة</td></tr>
+ <tr><td><input type="checkbox" aria-label="تضمين"></td><td>صباحا</td><td>حذف <span class="tag m">مرفوض</span></td><td>لا تدريب</td></tr></tbody></table></div>
+ <div class="card"><div class="row"><h4>نص قصير جديد (تعميم)</h4><span class="tag p">مولَّد بالقالب</span><button class="btn sp" style="min-height:38px" ${go('t-library')}>تصحيح التشكيل</button></div><div class="big" style="font-size:1.4rem;line-height:2">ذهبت سلمى إلى المدرسة وحملت كتاباً جديداً.</div></div>
+ <div class="row"><span class="muted">لا يراه الطفل قبل اعتمادك.</span><button class="btn p sp" ${act('assign')}>اعتمد وأسند</button></div></div>`);
+V['t-library']=()=>dev('wide',`${bar('t-library')}<div class="body"><div class="row"><h2>مكتبة النصوص</h2><button class="btn g sp" ${act('lib')}>${ic('plus',18)} نص جديد</button></div>
+ ${S.libStep===0?`<div class="card scroll"><table><thead><tr><th>العنوان</th><th>المستوى</th><th>التشكيل</th></tr></thead><tbody><tr><td>ذهب سالم إلى المدرسة</td><td><span class="tag">إحماء</span></td><td>جزئي</td></tr><tr><td>الصياد والسرب</td><td><span class="tag">متقدم</span></td><td>بلا</td></tr><tr><td>التجربة العلمية</td><td><span class="tag">متوسط</span></td><td>بلا</td></tr></tbody></table></div>`
+ :`<div class="card" style="display:flex;flex-direction:column;gap:10px"><textarea id="newtxt" rows="2" placeholder="الصق النص">استيقظ طارق مبكرا وغسل وجهه</textarea>
+ <div class="row"><button class="btn p" ${act('tash')}>تشكيل آلي</button><span class="tag m">${S.libStep===2?'اضغط كلمة لتصحيحها':''}</span></div>
+ ${S.libStep===2?`<div class="big" style="font-size:1.6rem;line-height:2.2"><span class="wchip">اسْتَيْقَظَ</span> <span class="wchip">طَارِقٌ</span> <span class="wchip">مُبَكِّرًا</span> <span class="wchip">وَغَسَلَ</span> <span class="wchip">وَجْهَهُ</span></div>
+ <div class="row"><label class="chk"><input type="checkbox" checked><span>حفظ نسختين: بتشكيل وبدونه</span></label><span class="tag m" title="لمقارنة القراءة بالتشكيل وبدونه داخل المنصة، فالأدلة العلمية متضاربة">للمقارنة</span><button class="btn g sp" ${act('savetxt')}>اعتماد النص</button></div>`:''}</div>`}</div>`);
+V['t-report']=()=>dev('wide',`${bar('t-report')}<div class="body"><div class="row"><h2>التقرير</h2><div class="row" style="gap:4px"><button class="btn ${S.report==='t'?'sel':''}" style="min-height:38px" ${act('rep','t')}>للمعلم</button><button class="btn ${S.report==='p'?'sel':''}" style="min-height:38px" ${act('rep','p')}>للأهل</button></div><button class="btn sp" ${act('print')}>طباعة / PDF</button></div>
+ ${S.report==='t'?`<div class="paper" style="display:flex;flex-direction:column;gap:12px"><div class="row"><b style="font-size:1.2rem">c1 · ٠٠ / ٠٠ / ٢٠٢٦</b><span class="tag m sp">يرصد صعوبات القراءة ويدرّب عليها</span></div>
+ <div class="grid2"><div style="border:1px solid #ddd;border-radius:10px;padding:10px"><b>الدقة</b><div style="font-size:1.6rem">٠٠٪</div></div><div style="border:1px solid #ddd;border-radius:10px;padding:10px"><b>السرعة</b><div style="font-size:1.6rem">٠٠ كلمة/د</div></div></div>
+ <table><thead><tr><th>الكلمة</th><th>قبل</th><th>إعادة الجملة</th><th>نص جديد</th></tr></thead><tbody><tr><td>المدرسة</td><td>إبدال س←ص</td><td>—</td><td>—</td></tr><tr><td>كتاب</td><td>إبدال ت←ب</td><td>—</td><td>—</td></tr></tbody></table>
+ <div style="font-size:.85rem;color:#5A6475">تغيّر ملحوظ لا يعني أثراً مثبتاً: إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة.</div></div>`
+ :`<div class="paper" style="display:flex;flex-direction:column;gap:10px"><h4>ملخص لولي الأمر</h4><div>قرأ الطفل اليوم جملة قصيرة. اشتغلنا على كلمتين تعثّر فيهما. ننصح بقراءة قصيرة يومياً معه، بلا استعجال.</div><div class="muted" style="color:#5A6475">لا أرقام بلا بيانات. لا تشخيص.</div><label class="chk"><input type="checkbox" ${S.ack?'checked':''} data-bind="ack"><span>راجعه المعلم</span></label></div>`}</div>`);
+
+/* ---------- admin ---------- */
+V['a-consent']=()=>dev('wide',`${abar('a-consent')}<div class="body"><div class="row"><h2>الموافقات</h2><button class="btn g sp" ${go('t-new')}>${ic('plus',18)} موافقة جديدة</button></div>
+ <div class="card scroll"><table><thead><tr><th>الرمز</th><th>النطاق</th><th>سجّلها</th><th>التاريخ</th><th>النسخة</th><th></th></tr></thead><tbody>
+ <tr><td>c1</td><td><span class="tag">صوت</span> <span class="tag">حفظ</span> <span class="tag m">بحث</span></td><td>معلم</td><td>٠٠/٠٠</td><td>v1</td><td><button class="btn" style="min-height:36px">سحب</button></td></tr>
+ <tr><td>c4</td><td><span class="tag a">ناقصة</span></td><td>—</td><td>—</td><td>—</td><td><button class="btn" style="min-height:36px">إكمال</button></td></tr></tbody></table></div>
+ <div class="muted">سحب الموافقة يوقف التسجيل ويعرض خيار حذف البيانات.</div></div>`);
+V['a-upload']=()=>dev('wide',`${abar('a-upload')}<div class="body"><h2>رفع تسجيلات</h2>
+ <button class="empty" ${act('upl')} style="cursor:pointer;width:100%;background:none;font:inherit;color:inherit">اسحب الملفات هنا أو انقر <div class="muted">WebM · MP4 · M4A · WAV</div></button>
+ ${S.upl?`<div class="card scroll"><table><thead><tr><th>الملف</th><th>الطفل</th><th>العمر</th><th>السيناريو</th><th>المجموعة</th><th>الموافقة</th></tr></thead><tbody>
+ <tr><td dir="ltr">c1_9_A1.m4a</td><td>c1</td><td>٩</td><td>A1</td><td><select style="width:auto" aria-label="المجموعة"><option>طفل</option><option>بالغ</option></select></td><td><span class="tag">${ic('chk',12)}</span></td></tr>
+ <tr><td dir="ltr">c1_9_C1.m4a</td><td>c1</td><td>٩</td><td>C1</td><td><select style="width:auto" aria-label="المجموعة"><option>طفل</option><option>بالغ</option></select></td><td><span class="tag">${ic('chk',12)}</span></td></tr>
+ <tr><td dir="ltr">c4_10_A2.m4a</td><td>c4</td><td>١٠</td><td>A2</td><td>طفل</td><td><span class="tag a">لا موافقة</span></td></tr></tbody></table></div>
+ <div class="row"><span class="muted">يُقرأ الترميز من اسم الملف. ملف بلا موافقة لا يُحلَّل.</span><button class="btn p sp" ${go('a-queue')}>حلّل ٢ من ٣</button></div>`:''}</div>`);
+V['a-queue']=()=>dev('wide',`${abar('a-queue')}<div class="body" style="max-width:640px"><div class="row"><h2>طابور الوسم</h2><span class="tag m sp">٠٠ من ٠٠</span></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="row"><b style="font-size:1.6rem">كتاب</b><span class="tag m" dir="ltr">c1 · A1</span><span class="tag p">بالغ / تجريبي</span></div>
+ <div class="row"><button class="btn p">${ic('play',18)} اسمع</button><span class="muted">قرأ: كباب · النظام: إبدال ت←ب · ثقة ${bandHtml(2)}</span></div>
+ <div class="row"><button class="btn" ${act('lab','err')}>${ic('x',18)} خطأ</button><button class="btn" ${act('lab','ok')}>${ic('chk',18)} سليم</button><button class="btn" ${act('lab','dial')}>لهجة</button><button class="btn" ${act('lab','skip')}>تخطّي</button></div>
+ ${S.lbl?`<div class="tag">سُجّل: ${S.lbl} ← التالي</div>`:''}</div>
+ <div class="muted">يُرتَّب الأقل ثقة أولاً، فكل وسم يفيد المعايرة أكثر.</div></div>`);
+V['a-eval']=()=>{const ch=S.filter==='child';
+ return dev('wide',`${abar('a-eval')}<div class="body"><div class="row"><h2>التقييم</h2><div class="row sp" style="gap:4px"><button class="btn ${ch?'sel':''}" style="min-height:38px" ${act('flt','child')}>أطفال</button><button class="btn ${!ch?'sel':''}" style="min-height:38px" ${act('flt','adult')}>بالغ / تجريبي</button></div></div>
+ ${ch?`<div class="empty"><b>لا توجد بيانات بعد</b><div>٠ جلسة مراجَعة بالكامل. أول تسجيلات الأطفال ستملأ هذه الصفحة.</div></div>`
+ :`<div class="card scroll"><div class="row" style="margin-bottom:6px"><span class="tag p">بالغ / تجريبي</span><span class="tag m" title="العتبة تُضبط على بقية الأطفال وتُقاس على المستثنى">Leave-One-Child-Out</span></div>
+ <table><thead><tr><th>النوع</th><th>الدقة</th><th>الاستدعاء</th><th>إنذار كاذب</th><th>العدد</th></tr></thead><tbody>${['إبدال صوتي','حركات ومدود','نقاط متشابهة','صرفي','حذف وإضافة','تردد'].map(t=>`<tr><td>${t}</td><td>٠٠٪ <span class="muted">±٠٠</span></td><td>٠٠٪</td><td>٠٠٪</td><td><span class="tag m">n=٠٠</span></td></tr>`).join('')}</tbody></table></div>
+ <div class="muted">أقل من حد أدنى من الكلمات المعلَّمة في الخلية تظهر «لا توجد بيانات كافية».</div>`}</div>`)};
+V['a-settings']=()=>dev('wide',`${abar('a-settings')}<div class="body" style="max-width:640px"><h2>الإعدادات</h2>
+ <div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="row"><h4>العتبات</h4><span class="tag m">النسخة الحالية t0</span></div>
+ ${[['s','عتبة الكلمة المتعثرة',-1,0,0.05],['o','عتبة الحذف',-3,-0.5,0.1],['g','فجوة التردد (ثانية)',0.1,1,0.05]].map(r=>`<label>${r[1]}: <b dir="ltr">${S.thr[r[0]]}</b><input type="range" min="${r[2]}" max="${r[3]}" step="${r[4]}" value="${S.thr[r[0]]}" data-bind="thr" data-k="${r[0]}"></label>`).join('')}
+ <div class="note">الأثر على الوسوم المحفوظة: يُحسب فور وجود وسوم. الآن: لا توجد بيانات.</div></div>
+ <div class="row"><button class="btn p" ${act('recal')}>إعادة معايرة</button><button class="btn" disabled title="يلزم حجم بيانات أطفال كافٍ. غير متاح الآن.">ضبط النموذج</button></div></div>`);
+V['a-data']=()=>dev('wide',`${abar('a-data')}<div class="body" style="max-width:640px"><h2>التصدير والحذف</h2>
+ <div class="card" style="display:flex;flex-direction:column;gap:10px"><h4>تصدير مجهول الهوية</h4><label class="chk"><input type="checkbox" checked><span>الوسوم والميزات (CSV / JSON)</span></label><label class="chk"><input type="checkbox"><span>الصوت <span class="tag a">يحتوي صوتاً</span></span></label><div class="row"><button class="btn" ${act('exp')}>تصدير</button><button class="btn" ${act('bak')}>نسخة احتياطية الآن</button></div></div>
+ <div class="card" style="display:flex;flex-direction:column;gap:10px"><h4>حذف بيانات طفل</h4>
+ ${S.delStep===0?`<div class="row"><select id="dcode" style="width:auto" aria-label="الرمز"><option>c1</option><option>c2</option><option>c3</option></select><button class="btn" ${act('del1')}>متابعة</button></div>`
+ :S.delStep===1?`<div class="note">سيُحذف نهائياً: كل تسجيلات الرمز ونتائجه ووسومه. اكتب الرمز للتأكيد.</div><div class="row"><input type="text" id="dconf" style="width:120px" placeholder="c1" data-bind="delCode"><button class="btn" ${S.delCode==='c1'?act('del2'):'disabled'}>حذف نهائي</button><button class="btn" ${act('del0')}>إلغاء</button></div>`
+ :`<div class="tag">تم الحذف (مخطط). يُسجَّل في سجل التدقيق بلا بيانات الطفل.</div><button class="btn" ${act('del0')}>رجوع</button>`}</div></div>`);
+V['a-disclosure']=()=>{const R=[['ctc-forced-aligner · MMS-300M','محاذاة الكلمات زمنياً','CC-BY-NC-4.0','a','يُراجَع'],['MostafaMaroof/wav2vec2-arabic-phoneme-asr','فونيمات منطوقة','البطاقة Apache-2.0. دُرّب على بيانات CC-BY-NC','a','غير محسوم'],['Silero VAD','كشف الكلام والصمت','لم يُتحقق بعد','m','—'],['G2P خاص بالمشروع','نص مشكول إلى فونيمات','ملك المشروع','',''],['arabic-diacritizer / CATT','تشكيل آلي','CATT: كود Apache-2.0. الأوزان غير مذكورة','m','مقارنة'],['claude-sonnet-5-5 (اختياري)','نصوص قصيرة وملخص أهل','خدمة خارجية','m','حسب قرارك'],['FastAPI · Modal · Cloudflare Pages','خادم واستضافة','—','m','—'],['IBM Plex Sans Arabic','خط النص','OFL (لم يُتحقق الآن)','m','—']];
+ return dev('wide',`${abar('a-disclosure')}<div class="body"><h2>الإفصاح</h2><div class="acc card">${R.map(r=>`<details><summary>${r[0]} ${r[3]?`<span class="tag ${r[3]}">${r[4]}</span>`:'<span class="tag">أصيل</span>'}</summary><div class="muted" style="padding:6px 4px">${r[1]} · الترخيص: ${r[2]}</div></details>`).join('')}</div><div class="muted">تُولَّد هذه القائمة من سجل في الكود، واختبار يفشل إن غابت مكتبة.</div></div>`)};
+
+/* ---------- router ---------- */
+const rail=document.getElementById('rail'),stage=document.getElementById('stage');
+let toastTimer;
+function say(m){S.toast=m;render();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{S.toast='';render()},1800)}
+function cur(){const h=location.hash.slice(1);return V[h]?h:'decisions'}
+function render(){const id=cur();
+ rail.innerHTML=SCREENS.map(g=>`<h3>${g.g}</h3>`+g.items.map(i=>`<a href="#${i[0]}" ${i[0]===id?'aria-current="page"':''}>${i[1]}</a>`).join('')).join('');
+ const cap=id==='decisions'?'':`<div class="cap"><b>${NAME[id]}</b><span>${id[0]==='c'?'وضع الطفل':id[0]==='t'?'لوحة المعلم':'الإدارة والبحث'}</span>${id==='t-review'||id==='c-read'||id==='a-queue'?'<span class="tag p">عينة تجريبية</span>':''}</div>`;
+ stage.innerHTML=cap+V[id]();
+ const keep=document.activeElement&&document.activeElement.id;if(keep){const e=document.getElementById(keep);if(e&&e.focus)try{e.focus()}catch(_){}}}
+const A={
+ lock(){S.lock=!S.lock;if(S.lock)setTimeout(()=>{S.lock=false;render()},1500)},say(){say('يُشغَّل الصوت')},mic(){say('يسجّل الصوت')},
+ help(){S.help=(S.help+1)%4},lf(){S.lineFocus=!S.lineFocus},
+ pick(v){if(v==='r'){S.drillOk=true}else{S.attempt++;S.wrong=v}},
+ save(){S.consent=false;say('حُفظ الرمز c5')},sel(v){S.sel=v;S.play=false},mm(){S.missedMode=!S.missedMode},
+ miss(w){S.missed[w]=!S.missed[w]},dec(v){S.dec[S.sel]=v},rest(){W.forEach(w=>{if(!S.dec[w.id]&&w.conf===3)S.dec[w.id]='err'})},
+ play(){S.play=true;setTimeout(()=>{S.play=false;render()},1200)},assign(){say('أُسند التدريب للطفل c1')},
+ lib(){S.libStep=1},tash(){S.libStep=2},savetxt(){S.libStep=0;say('حُفظ النص')},rep(v){S.report=v},print(){say('الطباعة تعمل في الموقع الحقيقي')},
+ upl(){S.upl=true},lab(v){S.lbl={err:'خطأ',ok:'سليم',dial:'لهجة',skip:'تخطّي'}[v]},flt(v){S.filter=v},recal(){say('اقتراح نسخة عتبات جديدة بانتظار موافقتك')},
+ exp(){say('يُنزَّل الملف في الموقع الحقيقي')},bak(){say('نسخة احتياطية (مخطط)')},del0(){S.delStep=0;S.delCode=''},del1(){S.delStep=1},del2(){S.delStep=2}};
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){e.preventDefault();location.hash=g.dataset.go;return}
+ const a=e.target.closest('[data-act]');if(a&&!a.disabled){const f=A[a.dataset.act];if(f){f(a.dataset.v);render()}}});
+document.addEventListener('change',e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;
+ if(b==='thr'){S.thr[e.target.dataset.k]=+e.target.value}else if(e.target.type==='checkbox'){S[b]=e.target.checked}else{S[b]=e.target.value}render()});
+document.addEventListener('input',e=>{const b=e.target.dataset&&e.target.dataset.bind;if(!b)return;
+ if(b==='thr'){S.thr[e.target.dataset.k]=+e.target.value;const l=e.target.closest('label').querySelector('b');if(l)l.textContent=S.thr[e.target.dataset.k]}
+ else if(b==='delCode'){S.delCode=e.target.value;render()}});
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()});
+render();
+</script>
+
+</html>
