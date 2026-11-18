@@ -13,7 +13,7 @@ function LockButton({ onExit }) {
   return <button class="btn ico" aria-label="المعلم (اضغط مطولاً)" title="اضغط مطولاً للخروج" onPointerDown={down} onPointerUp={up} onPointerLeave={up}><Icon n="lock" /></button>;
 }
 
-function Recorder({ text, extra, onDone, label = "انتهيت" }) {
+function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/api/analyze-live" }) {
   const [rec, setRec] = useState(false);
   const [busy, setBusy] = useState(false);
   const mr = useRef(null);
@@ -33,10 +33,10 @@ function Recorder({ text, extra, onDone, label = "انتهيت" }) {
         const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
         const form = new FormData();
         form.append("audio", blob, `rec.${ext}`);
-        form.append("reference_text", text);
+        if (text) form.append("reference_text", text);
         Object.entries(extra).forEach(([k, v]) => form.append(k, v));
         setBusy(true);
-        try { onDone(await api("/api/analyze-live", { method: "POST", form })); }
+        try { onDone(await api(url, { method: "POST", form })); }
         catch (e) { toast(e.message, true); setBusy(false); }
       };
       mr.current.start();
@@ -52,6 +52,21 @@ function Recorder({ text, extra, onDone, label = "انتهيت" }) {
         <button class={`btn p lg rec ${rec ? "on" : ""}`} onClick={rec ? undefined : begin} aria-label="سجّل" disabled={rec}><Icon n="mic" s={34} /></button>
       </div>
       <div class="dock"><button class="btn g lg" disabled={!rec} onClick={stop}>{label}</button></div>
+    </>
+  );
+}
+
+// Letter-sound grid: one calm board, no colours, no timer, no counters. The child reads row by row and stops.
+function LetterGrid({ st, onDone, lock }) {
+  return (
+    <>
+      <div class="body" style="gap:14px">
+        <div class="row" style="width:100%">{lock}</div>
+        <div class="lgrid child" role="group" aria-label="الحروف" style={`grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
+          {st.items.map((x) => <div class="lcell" key={x.index}>{x.vocalized}</div>)}
+        </div>
+      </div>
+      <Recorder url={`/api/probes/letters/${st.session_id}/audio`} onDone={onDone} />
     </>
   );
 }
@@ -135,7 +150,7 @@ export default function Child({ s, onExit }) {
   if (!st) return <div class="body center muted" style="flex:1;justify-content:center">…</div>;
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
-  const start = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : "reread");
+  const start = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
   const lock = <div class="row" style="width:100%"><LockButton onExit={onExit} /></div>;
 
   if (screen === "welcome") {
@@ -160,6 +175,8 @@ export default function Child({ s, onExit }) {
       </>
     );
   }
+  if (screen === "letters") return <LetterGrid st={st} onDone={() => setScreen("lthanks")} lock={<LockButton onExit={onExit} />} />;
+  if (screen === "lthanks") return <div class="body center pat" style="justify-content:center;gap:12px">{lock}<Art n="mascot-cheer" w={210} /><h2 style="font-size:2.2rem">أحسنت</h2><div class="muted">سلّم الجهاز للمعلم</div></div>;
   if (screen === "thanks") return <div class="body center pat" style="justify-content:center;gap:14px">{lock}<Art n="mascot-reading" w={210} /><h2 style="font-size:2rem">شكراً</h2><div class="muted">سلّم الجهاز للمعلم</div></div>;
   if (screen === "drill") return <Drill s={s} sid={st.session_id} onFinish={async (pr, trials) => {
     try {

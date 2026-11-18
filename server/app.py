@@ -34,10 +34,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from core import auth
+from core import letters
 from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
 from core import evaluation
-from core.skills import SKILL_CURRICULUM, classify_event
+from core.skills import ERROR_CODES, SKILL_CURRICULUM, classify_event, code_for_error_type
 from core.storage import Store, get_store
 from core.tracker import SkillTracker
 
@@ -239,6 +240,7 @@ def _evaluate_pipeline(
                 "word": err["word"],
                 "clean_word": clean_w,
                 "error_type": err["error_type"],
+                "code": err.get("code") or code_for_error_type(err["error_type"]),
                 "skill_id": sid,
                 "skill_title": inter.title_ar,
                 "strategy_ar": inter.strategy_ar,
@@ -332,7 +334,8 @@ class EvaluateCaseRequest(BaseModel):
 
 class ConfirmDecision(BaseModel):
     diag_index: int
-    confirmed: bool
+    confirmed: Optional[bool] = None  # None: no new verdict (e.g. only the code was changed)
+    code: Optional[str] = None  # teacher's correction of the error code (one of core.skills.ERROR_CODES)
 
 
 class ConfirmRequest(BaseModel):
@@ -547,7 +550,10 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
         raise HTTPException(status_code=400, detail="الجلسة لطالب آخر")
 
     tracker = st.tracker(body.student_id)
-    decision_map = {d.diag_index: d.confirmed for d in body.decisions}
+    decision_map = {d.diag_index: d.confirmed for d in body.decisions if d.confirmed is not None}
+    code_map = {d.diag_index: d.code for d in body.decisions if d.code}
+    if any(c not in ERROR_CODES for c in code_map.values()):
+        raise HTTPException(status_code=400, detail="رمز غير صحيح")
 
     confirmed_diags: List[dict] = []
     rejected_count = 0
@@ -573,7 +579,7 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
                 "clean_word": clean_target_word(ev["word"]), "error_type": "decoding_substitution",
                 "skill_id": "fluency_hesitation", "skill_title": inter.title_ar, "strategy_ar": inter.strategy_ar,
                 "observed_approx": "", "confused_pairs": [], "focus_letters": [], "dialect_alert": False,
-                "dialect_note_ar": "", "play_start": ev.get("start", 0.0), "play_end": round(ev.get("end", 0.0) + 0.08, 3),
+                "code": "unclear", "dialect_note_ar": "", "play_start": ev.get("start", 0.0), "play_end": round(ev.get("end", 0.0) + 0.08, 3),
                 "confirmed": True, "kind": "missed",
             })
             have.add(ev_idx)
@@ -582,6 +588,9 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
         session["review_complete"] = True
     for diag in session["diagnostics"]:
         idx = diag["diag_index"]
+        if idx in code_map:
+            diag["code"] = code_map[idx]
+            diag["code_by"] = "teacher"
         # No NEW decision keeps the earlier one; never decided means "pending" (no label, no BKT, no practice).
         is_confirmed = decision_map.get(idx, diag.get("confirmed"))
         diag["confirmed"] = is_confirmed
@@ -601,6 +610,7 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
                 "skill_id": diag.get("skill_id"),
                 "error_type": diag.get("error_type"),
                 "kind": diag.get("kind", "suggestion"),
+                "code": diag.get("code") or code_for_error_type(diag.get("error_type", "")),
             })
 
         if is_confirmed:
@@ -869,11 +879,18 @@ def list_students(claims: dict = Depends(need("teacher"))) -> dict:
     st = _store(claims)
     rows = st.students()
     for r in rows:
-        mine = [x for x in st.list_sessions(r["code"]) if x["kind"] != "reread"]
+        every = st.list_sessions(r["code"])
+        mine = [x for x in every if x["kind"] not in ("reread", letters.PROBE_KIND)]
+        probes = [x for x in every if x["kind"] == letters.PROBE_KIND]
         r["latest"] = None
+        r["letters"] = None
         if mine:
             sm = _summarize(mine[0])
             r["latest"] = {"id": sm["id"], "stage": sm["stage"], "pending": sm["pending"], "created_at": sm["created_at"]}
+        if probes:
+            pr = probes[0]["result"]
+            r["letters"] = {"id": probes[0]["id"], "stage": pr.get("stage", "assigned"),
+                            "pending": (pr.get("summary") or {}).get("pending", 0), "created_at": probes[0]["created_at"]}
     return {"students": rows}
 
 
@@ -972,7 +989,7 @@ def list_sessions(student_id: str = "", claims: dict = Depends(need("teacher")))
         _require_student(st, student_id)
     rows = []
     for code in codes:
-        rows += [{**_summarize(x), "student_id": code} for x in st.list_sessions(code) if x["kind"] != "reread"]
+        rows += [{**_summarize(x), "student_id": code} for x in st.list_sessions(code) if x["kind"] not in ("reread", letters.PROBE_KIND)]
     rows.sort(key=lambda r: r["created_at"], reverse=True)
     return {"sessions": rows[:100]}
 
@@ -1020,6 +1037,10 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
     for item in st.list_sessions(student):
         res = item["result"]
         stage = res.get("stage")
+        if item["kind"] == letters.PROBE_KIND:
+            if stage == "assigned":  # an assigned letter grid comes first; a finished one never blocks other work
+                return {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items()}
+            continue
         if item["kind"] == "reread":
             continue
         if stage == "assigned":
@@ -1169,7 +1190,13 @@ def export_data(claims: dict = Depends(need("admin"))):
     for g in ("child", "adult"):
         for sess in st.eval_sessions(g):
             groups[sess["id"]] = {"speaker_group": g, "review_complete": sess["review_complete"]}
-    labels = [{**l, **groups.get(l["session_id"], {})} for l in st.labels()]
+    def tag(l: dict) -> dict:
+        if l["session_id"] in groups:
+            return groups[l["session_id"]]
+        m = st.session_meta(l["session_id"]) if l.get("kind") == letters.PROBE_KIND else None
+        return {"speaker_group": m["speaker_group"]} if m else {}
+
+    labels = [{**l, **tag(l)} for l in st.labels()]
     return JSONResponse({"workspace": st.ws, "labels": labels}, headers={"Content-Disposition": "attachment; filename=nabrah_labels.json"})
 
 
@@ -1235,7 +1262,7 @@ def _vocalize(st: Optional[Store], reference_text: str) -> tuple:
 
 
 def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str, vocalized_text: Optional[str] = None,
-                        tashkeel_source: str = "none") -> dict:
+                        tashkeel_source: str = "none", task: str = "reading") -> dict:
     global LOCAL_ALIGNER
     modal_url = os.environ.get("MODAL_ANALYZE_URL", "").strip()
     local_enabled = os.environ.get("ENABLE_LOCAL_ALIGNER", "0") == "1"
@@ -1253,7 +1280,7 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str, vocalized_text: O
                 if thr:  # thresholds chosen by the admin from the evaluation screen
                     LOCAL_ALIGNER.score_threshold, LOCAL_ALIGNER.omit_threshold, LOCAL_ALIGNER.gap_threshold = thr["score"], thr["omit"], thr["gap"]
                 return LOCAL_ALIGNER.analyze(str(wav_path), reference_text, vocalized_text=vocalized_text,
-                                             tashkeel_source=tashkeel_source)
+                                             tashkeel_source=tashkeel_source, task=task)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
             except Exception as exc:
@@ -1269,6 +1296,7 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str, vocalized_text: O
             "reference_text": reference_text,
             "vocalized_text": vocalized_text,
             "tashkeel_source": tashkeel_source,
+            "task": task,
             "ext": ".wav",
         }).encode("utf-8")
         headers = {"Content-Type": "application/json"}
@@ -1301,7 +1329,7 @@ def analyze_raw(body: dict, claims: dict = Depends(_teacher_or_service)) -> dict
     raw_bytes = base64.b64decode(body["audio_b64"])
     wav_bytes = _normalize_to_16k_wav(raw_bytes, body.get("ext", ".webm"))
     return _run_aligner_on_wav(wav_bytes, body["reference_text"], body.get("vocalized_text"),
-                               body.get("tashkeel_source", "none"))
+                               body.get("tashkeel_source", "none"), body.get("task", "reading"))
 
 
 @app.post("/api/analyze-live")
@@ -1360,6 +1388,116 @@ async def analyze_live(
         update_bkt=False,
         meta={"kind": "reading", "speaker_group": group, "data_origin": origin, "audio_path": st.save_audio(session_id, wav_bytes)},
     )
+
+
+# ---------------------------------------------------------------- letter-sound probe («الحروف»)
+class LettersAssignRequest(BaseModel):
+    student_id: str
+
+
+class LetterDecision(BaseModel):
+    index: int
+    error: Optional[bool] = None  # teacher's verdict: True = wrong, False = fine
+    code: Optional[str] = None  # corrected error code
+
+
+class LettersReviewRequest(BaseModel):
+    decisions: List[LetterDecision]
+
+
+def _probe(st: Store, session_id: str) -> tuple:
+    res, meta = st.get_session(session_id), st.session_meta(session_id)
+    if res is None or meta is None or meta["kind"] != letters.PROBE_KIND:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    return res, meta
+
+
+@app.get("/api/probes/letters/items")
+def letters_items(claims: dict = Depends(need("teacher", "child"))) -> dict:
+    return letters.public_config()
+
+
+@app.post("/api/probes/letters/assign")
+def assign_letters(body: LettersAssignRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """The teacher releases the letter grid to one child (one open assignment per child)."""
+    st = _store(claims)
+    student = _require_student(st, body.student_id)
+    if not student["consent"]:
+        raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
+    for item in st.list_sessions(body.student_id):
+        if item["kind"] == letters.PROBE_KIND and item["result"].get("stage") == "assigned":
+            return {"session_id": item["id"], "reused": True}
+    sid = f"pl_{body.student_id}_{int(time.time() * 1000)}"
+    demo = st.ws == "demo"
+    st.put_session(sid, body.student_id, letters.new_probe(body.student_id, sid), kind=letters.PROBE_KIND,
+                   speaker_group="adult" if demo else "child", data_origin="demo" if demo else "live")
+    st.append_history({"kind": "assign_letters", "session_id": sid, "student_id": body.student_id})
+    return {"session_id": sid, "reused": False}
+
+
+@app.get("/api/probes/letters")
+def list_letters(student_id: str, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    _require_student(st, student_id)
+    rows = [{"id": x["id"], "created_at": x["created_at"], "data_origin": x["data_origin"],
+             "stage": x["result"].get("stage", "assigned"), "summary": x["result"].get("summary") or letters.summarize([])}
+            for x in st.list_sessions(student_id) if x["kind"] == letters.PROBE_KIND]
+    return {"probes": rows}
+
+
+@app.post("/api/probes/letters/{session_id}/audio")
+async def submit_letters(session_id: str, audio: UploadFile = File(...), claims: dict = Depends(need("teacher", "child"))) -> dict:
+    """The child's recording of the grid: analysed in letter mode. The child gets no results back."""
+    st = _store(claims)
+    res, meta = _probe(st, session_id)
+    _own_student(claims, res["student_id"])
+    student = _require_student(st, res["student_id"])
+    if not student["consent"]:
+        raise HTTPException(status_code=403, detail="لا توجد موافقة ولي الأمر")
+    if res.get("stage") != "assigned":
+        raise HTTPException(status_code=409, detail="سُجّلت الحروف مسبقاً")
+    wav_bytes = _normalize_to_16k_wav(await audio.read(), Path(audio.filename or "rec.webm").suffix or ".webm")
+    result = _run_aligner_on_wav(wav_bytes, letters.plain_text(), letters.vocalized_text(), "teacher", task="letters")
+    items = letters.score_events(result.get("events", []))
+    res.update(stage="recorded", items=items, summary=letters.summarize(items), audio_url=f"/api/sessions/{session_id}/audio",
+               phoneme_analysis=bool(result.get("phoneme_analysis")))
+    st.put_session(session_id, res["student_id"], res, kind=letters.PROBE_KIND, speaker_group=meta["speaker_group"],
+                   data_origin=meta["data_origin"], audio_path=st.save_audio(session_id, wav_bytes))
+    st.append_history({"kind": "letters_recorded", "session_id": session_id, "student_id": res["student_id"]})
+    return {"session_id": session_id, "stage": "recorded"}
+
+
+def _letters_view(st: Store, session_id: str) -> dict:
+    res, meta = _probe(st, session_id)
+    meta_out = {k: meta.get(k) for k in ("kind", "speaker_group", "data_origin", "created_at")}
+    return {"session": res, "meta": meta_out, "cols": letters.COLS, "sets": letters.CONFUSABLE_SETS}
+
+
+@app.get("/api/probes/letters/{session_id}")
+def get_letters(session_id: str, claims: dict = Depends(need("teacher"))) -> dict:
+    return _letters_view(_store(claims), session_id)
+
+
+@app.post("/api/probes/letters/{session_id}/review")
+def review_letters(session_id: str, body: LettersReviewRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """Teacher verdict (wrong / fine) and/or corrected code per letter; every verdict is stored as a label."""
+    st = _store(claims)
+    res, meta = _probe(st, session_id)
+    if res.get("stage") != "recorded":
+        raise HTTPException(status_code=409, detail="لا تسجيل للمراجعة بعد")
+    if any(d.code is not None and d.code not in ERROR_CODES for d in body.decisions):
+        raise HTTPException(status_code=400, detail="رمز غير صحيح")
+    labelled = letters.apply_review(res, [d.model_dump() for d in body.decisions])
+    st.put_session(session_id, res["student_id"], res, kind=letters.PROBE_KIND, speaker_group=meta["speaker_group"],
+                   data_origin=meta["data_origin"])
+    if labelled:
+        st.upsert_labels([{
+            "session_id": session_id, "student_id": res["student_id"], "word": it["letter"], "event": it,
+            "teacher_confirmed": letters.final_error(it), "skill_id": "letter_sound", "error_type": None,
+            "kind": letters.PROBE_KIND, "code": letters.final_code(it),
+        } for it in labelled])
+    st.append_history({"kind": "letters_review", "session_id": session_id, "student_id": res["student_id"], "decided": len(labelled)})
+    return _letters_view(st, session_id)
 
 
 @app.get("/api/disclosure")

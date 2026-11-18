@@ -8,6 +8,7 @@ const PATHS = {
   play: '<path d="M8 5v14l11-7L8 5Z"/>', lines: '<path d="M4 7h16M4 12h16M4 17h10"/>', next: '<path d="m15 6-6 6 6 6"/>',
   dots: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
 };
 export const Icon = ({ n, s = 22 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PATHS[n] }} />
@@ -62,6 +63,23 @@ export const ERR = {
   lexical_or_guessing_substitution: "استبدال كلمة", decoding_substitution: "فك الترميز",
   intra_word_addition: "إضافة", unclear_pronunciation: "غير واضح",
 };
+
+// Unified error codes (8): the label the teacher sees and can correct. Older sessions fall back to their error type.
+export const CODE = {
+  hesitation: "تردد", omission: "حذف", self_correction: "تصحيح ذاتي", substitution: "إبدال",
+  repetition: "تكرار", insertion: "إضافة", reversal: "تبديل مواضع", unclear: "غير واضح",
+};
+export const CODES = Object.keys(CODE);
+const TYPE_CODE = {
+  omission: "omission", intra_word_omission: "omission", intra_word_addition: "insertion", hesitation_pause: "hesitation",
+  hesitation_or_self_correction: "self_correction", letter_transposition: "reversal", vowel_migration: "reversal",
+  unclear_pronunciation: "unclear",
+};
+export const codeOf = (d) => d.code || TYPE_CODE[d.error_type] || "substitution";
+
+// Letter-sound grid: the teacher's verdict wins, otherwise the system's (an unmeasured letter is not "correct").
+export const letterErr = (it) => (it.teacher && it.teacher.error != null ? it.teacher.error : it.ok !== true);
+export const letterCode = (it) => (it.teacher && it.teacher.code) || it.code || "unclear";
 
 export const BAND = { high: "ثقة عالية", medium: "ثقة متوسطة", low: "ثقة منخفضة" };
 

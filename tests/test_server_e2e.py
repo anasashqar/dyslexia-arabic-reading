@@ -1,17 +1,26 @@
 """End-to-end HTTP integration test for FastAPI server, teacher confirmation, practice contract, and reread transfer."""
 
 import json
+import math
 import os
+import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
+import wave
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 PORT = 8769
+FAKE_PORT = 8791
 BASE = f"http://127.0.0.1:{PORT}"
 
 
@@ -42,10 +51,69 @@ def req_status(path: str, data: dict | None = None, token: str | None = None) ->
         return exc.code
 
 
+# ---- a stand-in for the Modal aligner (no models locally): the server forwards audio to MODAL_ANALYZE_URL.
+# It answers the letter task with real phoneme-engine verdicts computed on synthetic posteriors.
+FAKE_CALLS: list = []
+FAKE_HEARD = {"ث": "s a", "ض": "d a", "خ": ""}  # what the "child" said instead of the letter + fatha
+
+
+def fake_letter_events() -> list:
+    import test_phonetics as tp
+    from core import letters
+    from core.phonetics import LETTER_TO_CONS
+
+    events = []
+    for k, ch in enumerate(letters.LETTERS):
+        spoken = FAKE_HEARD.get(ch, f"{LETTER_TO_CONS[ch]} a")
+        ph = tp.run_letter(ch + letters.FATHA, spoken).as_dict()
+        events.append({"index": k, "word": ch, "start": float(k), "end": k + 0.6, "status": "ok", "flags": [],
+                       "ph": ph, "ph_start": float(k), "ph_end": k + 0.5})
+    return events
+
+
+class FakeAligner(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:  # noqa: N802
+        payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
+        FAKE_CALLS.append({**{k: v for k, v in payload.items() if k != "audio_b64"}, "audio_chars": len(payload.get("audio_b64", ""))})
+        body = json.dumps({"events": fake_letter_events(), "wcpm": 0.0, "phoneme_analysis": True, "task": payload.get("task")}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+def tone_wav(seconds: float = 1.5) -> bytes:
+    path = Path(tempfile.mkdtemp()) / "tone.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(2 * math.pi * 440 * t / 16000))) for t in range(int(16000 * seconds))))
+    return path.read_bytes()
+
+
+def post_audio(path: str, data: bytes, token: str) -> tuple[int, bytes]:
+    boundary = "----nabrahtestboundary"
+    head = f'--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="rec.wav"\r\nContent-Type: audio/wav\r\n\r\n'
+    body = head.encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    r = urllib.request.Request(f"{BASE}{path}", data=body, headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
 def main() -> None:
+    fake = ThreadingHTTPServer(("127.0.0.1", FAKE_PORT), FakeAligner)
+    threading.Thread(target=fake.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory() as tmp_data_dir:
         env = {
             **os.environ,
+            "MODAL_ANALYZE_URL": f"http://127.0.0.1:{FAKE_PORT}",
+            "ENABLE_LOCAL_ALIGNER": "0",
             "DYSLEXIA_DATA_DIR": tmp_data_dir,
             "NABRAH_DEV_AUTH": "1",
             "NABRAH_ADMIN_EMAILS": "admin@test.example",
@@ -108,6 +176,8 @@ def main() -> None:
             eval1 = json.loads(eval1_raw.decode("utf-8"))
             assert eval1["errors_count"] == 3 and len(eval1["diagnostics"]) == 3, eval1
             assert all(sk["attempts"] == 0 for sk in eval1["skills"]), "BKT updated before teacher confirmation!"
+            from core.skills import ERROR_CODES
+            assert all(d["code"] in ERROR_CODES for d in eval1["diagnostics"]), [d["code"] for d in eval1["diagnostics"]]
             # Honesty: no practice from unconfirmed suggestions
             assert eval1["drill"]["items"] == [] and eval1["drill"]["status"] == "awaiting_teacher", eval1["drill"]
             s, pre_raw = req("/api/practice/s1")
@@ -129,6 +199,12 @@ def main() -> None:
             )
             conf = json.loads(conf_raw.decode("utf-8"))
             assert conf["confirmed_count"] == 2 and conf["rejected_count"] == 1, conf
+            # The teacher corrects an error code on an already-decided word: the decision stays, the code is stored
+            assert req_status("/api/confirm", {"session_id": "s1", "student_id": "c1", "decisions": [{"diag_index": 1, "code": "bogus"}]}) == 400
+            s, rc_raw = req("/api/confirm", {"session_id": "s1", "student_id": "c1", "decisions": [{"diag_index": 1, "code": "unclear"}]})
+            assert json.loads(rc_raw.decode("utf-8"))["rejected_count"] == 1, "a code-only change must keep the earlier verdict"
+            s1_diags = json.loads(req("/api/sessions/s1")[1].decode("utf-8"))["session"]["diagnostics"]
+            assert s1_diags[1]["code"] == "unclear" and s1_diags[1]["code_by"] == "teacher" and s1_diags[1]["confirmed"] is False, s1_diags[1]
             skills_by_id = {sk["skill_id"]: sk for sk in conf["skills"]}
             assert skills_by_id["phonetic_emphatics"]["attempts"] == 1
             assert skills_by_id["visual_dots"]["attempts"] == 1
@@ -140,6 +216,8 @@ def main() -> None:
             s, lbl_raw = req("/api/labels", token=TOKENS["admin"])
             lbl_data = json.loads(lbl_raw.decode("utf-8"))
             assert lbl_data["count"] == 3, lbl_data
+            assert {l["word"]: l["code"] for l in lbl_data["labels"]}["صباحا"] == "unclear", "corrected code is stored with the label"
+            assert all(l["code"] in ERROR_CODES for l in lbl_data["labels"]), lbl_data["labels"]
 
             # 3. Verify GET /api/practice/{session_id} matches docs/game_contract.md
             s, prac_raw = req("/api/practice/s1")
@@ -173,6 +251,8 @@ def main() -> None:
             eval3 = json.loads(eval3_raw.decode("utf-8"))
             assert eval3["hesitations_count"] == 2 and eval3["errors_count"] == 2, eval3
             assert any(d["word"] == "بعد كتاب" and d["observed_approx"] == "كباب" for d in eval3["diagnostics"]), eval3["diagnostics"]
+            assert any(d["word"] == "بعد كتاب" and d["code"] == "self_correction" for d in eval3["diagnostics"]), eval3["diagnostics"]
+            assert all(d["code"] in ERROR_CODES for d in eval3["diagnostics"])
 
             # Child token: scoped to one student, cannot reach teacher or other students' data
             child = json.loads(req("/api/child-token", {"student_id": "c1"})[1])["token"]
@@ -349,7 +429,77 @@ def main() -> None:
             s, bk = req("/api/admin/backup", token=TOKENS["admin"])
             assert bk[:15] == b"SQLite format 3", "backup must be a valid SQLite file"
 
-            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure")
+            # ---------------- letter-sound probe «الحروف»: assign -> child records -> results -> teacher correction
+            cfg = json.loads(req("/api/probes/letters/items")[1].decode("utf-8"))
+            assert len(cfg["items"]) == 20 and cfg["cols"] == 5 and len(cfg["sets"]) == 9 and len(cfg["codes"]) == 8, cfg
+            assert req_status("/api/probes/letters/assign", {"student_id": "zz"}) == 404
+            assert req_status("/api/probes/letters/assign", {"student_id": "c5"}) == 403, "no consent, no probe"
+            child4 = json.loads(req("/api/child-token", {"student_id": "c4"})[1])["token"]
+            assert req_status("/api/probes/letters/assign", {"student_id": "c4"}, token=child4) == 403, "a child cannot assign"
+            lsid = json.loads(req("/api/probes/letters/assign", {"student_id": "c4"})[1].decode("utf-8"))["session_id"]
+            again = json.loads(req("/api/probes/letters/assign", {"student_id": "c4"})[1].decode("utf-8"))
+            assert again["reused"] is True and again["session_id"] == lsid, "one open assignment per child"
+            cs4 = json.loads(req("/api/child/state", token=child4)[1].decode("utf-8"))
+            assert cs4["mode"] == "letters" and cs4["session_id"] == lsid and len(cs4["items"]) == 20 and cs4["cols"] == 5, cs4
+            assert all("ok" not in it and "code" not in it for it in cs4["items"]), "no results leak to the child"
+            assert req_status(f"/api/probes/letters/{lsid}", token=child4) == 403, "a child never reads results"
+            st4 = {r["code"]: r for r in json.loads(req("/api/students")[1].decode("utf-8"))["students"]}["c4"]
+            assert st4["letters"]["stage"] == "assigned" and st4["latest"] is None, st4
+
+            wav = tone_wav()
+            child2b = json.loads(req("/api/child-token", {"student_id": "c2"})[1])["token"]
+            assert post_audio(f"/api/probes/letters/{lsid}/audio", wav, child2b)[0] == 403, "another child cannot record into it"
+            code, raw = post_audio(f"/api/probes/letters/{lsid}/audio", wav, child4)
+            assert code == 200 and json.loads(raw.decode("utf-8")) == {"session_id": lsid, "stage": "recorded"}, (code, raw)
+            call = FAKE_CALLS[-1]
+            assert call["task"] == "letters" and call["reference_text"].split() == [i["letter"] for i in cfg["items"]], call
+            assert len(call["vocalized_text"].split()) == 20 and all(w.endswith("\u064e") for w in call["vocalized_text"].split()), call
+            assert post_audio(f"/api/probes/letters/{lsid}/audio", wav, child4)[0] == 409, "recorded twice"
+            assert json.loads(req("/api/child/state", token=child4)[1].decode("utf-8"))["mode"] == "read", "a finished grid never blocks the child"
+
+            view = json.loads(req(f"/api/probes/letters/{lsid}")[1].decode("utf-8"))
+            res = view["session"]
+            assert res["stage"] == "recorded" and len(res["items"]) == 20 and view["meta"]["speaker_group"] == "child", res["stage"]
+            by = {it["letter"]: it for it in res["items"]}
+            assert by["ب"]["ok"] is True and by["ث"]["code"] == "substitution" and by["ث"]["heard"].startswith("س"), by["ث"]
+            assert by["خ"]["code"] == "omission" and by["ض"]["code"] == "substitution", (by["خ"], by["ض"])
+            assert by["ث"]["play_start"] < by["ث"]["play_end"] and res["audio_url"].endswith(f"{lsid}/audio")
+            assert res["summary"]["correct"] == 17 and res["summary"]["pending"] == 3, res["summary"]
+            assert [x["label"] for x in res["summary"]["error_sets"]] == ["ب ت ث", "ج ح خ", "ص ض"], res["summary"]
+            assert req_status(f"/api/sessions/{lsid}/audio") == 200
+            assert json.loads(req("/api/sessions?student_id=c4")[1].decode("utf-8"))["sessions"] == [], "probes stay out of the reading list"
+
+            ix = {it["letter"]: it["index"] for it in res["items"]}
+            assert req_status(f"/api/probes/letters/{lsid}/review", {"decisions": [{"index": ix["ث"], "code": "bogus"}]}) == 400
+            rv = json.loads(req(f"/api/probes/letters/{lsid}/review", {"decisions": [
+                {"index": ix["ث"], "error": False},                       # fine after listening
+                {"index": ix["خ"], "error": True, "code": "unclear"},     # error, code corrected
+                {"index": ix["ض"], "code": "reversal"},                   # code only: still pending
+            ]})[1].decode("utf-8"))["session"]
+            assert rv["summary"]["correct"] == 18 and rv["summary"]["pending"] == 1 and not rv["summary"]["reviewed"], rv["summary"]
+            again = json.loads(req(f"/api/probes/letters/{lsid}")[1].decode("utf-8"))["session"]  # persisted
+            ab = {it["letter"]: it for it in again["items"]}
+            assert ab["ث"]["teacher"] == {"error": False, "code": None} and ab["خ"]["teacher"] == {"error": True, "code": "unclear"}, (ab["ث"], ab["خ"])
+            assert ab["ض"]["teacher"] == {"error": None, "code": "reversal"}, ab["ض"]
+            con = sqlite3.connect(str(db_path))
+            rows = {r[0]: r[1:] for r in con.execute("SELECT word, confirmed, code, kind FROM labels WHERE session_id=?", (lsid,))}
+            con.close()
+            assert rows == {"ث": (0, None, "probe_letters"), "خ": (1, "unclear", "probe_letters")}, rows
+            st4 = {r["code"]: r for r in json.loads(req("/api/students")[1].decode("utf-8"))["students"]}["c4"]
+            assert st4["letters"]["stage"] == "recorded" and st4["letters"]["pending"] == 1, st4
+            lp = json.loads(req("/api/probes/letters?student_id=c4")[1].decode("utf-8"))["probes"]
+            assert len(lp) == 1 and lp[0]["summary"]["correct"] == 18, lp
+            exp = json.loads(req("/api/export", token=TOKENS["admin"])[1].decode("utf-8"))["labels"]
+            assert any(l["kind"] == "probe_letters" and l["speaker_group"] == "child" for l in exp), "probe labels are exported with their group"
+            assert json.loads(req("/api/eval?group=child", token=TOKENS["admin"])[1].decode("utf-8"))["sessions"] == 0, "probes never enter reading evaluation"
+            assert req_status(f"/api/probes/letters/{lsid}", token=demo_token) == 404, "workspaces never mix"
+            demo_c2 = {r["code"]: r for r in json.loads(req("/api/students", token=demo_token)[1].decode("utf-8"))["students"]}["c2"]
+            assert demo_c2["letters"]["stage"] == "recorded", demo_c2
+            dres = json.loads(req(f"/api/probes/letters/{demo_c2['letters']['id']}", token=demo_token)[1].decode("utf-8"))
+            assert dres["session"]["demo"] is True and dres["meta"]["data_origin"] == "demo" and dres["meta"]["speaker_group"] == "adult", dres["meta"]
+            assert dres["session"]["summary"]["correct"] == 15 and dres["session"]["audio_url"] == ""
+
+            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure, error_codes, letters_probe")
         finally:
             if os.name == "nt":  # the venv launcher spawns the real python: kill the whole tree so SQLite files unlock
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)

@@ -8,7 +8,7 @@ import "./styles.css";
 import { api, session, setUnauthorizedHandler } from "./api.js";
 import { Art, Icon, Toaster, go, toast } from "./ui.jsx";
 import Login from "./login.jsx";
-import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report } from "./teacher.jsx";
+import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report, Letters } from "./teacher.jsx";
 import Child from "./child.jsx";
 import { AdminUsers, AdminConsent, AdminData, AdminDisclosure } from "./admin.jsx";
 import { AdminEval, AdminSettings, AdminQueue, AdminUpload } from "./admin2.jsx";
@@ -58,7 +58,7 @@ function App() {
   useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
   const [page, a, b] = [parts[0] || "class", parts[1], parts[2]];
-  const TITLES = { class: "الصف", new: "طالب جديد", student: "ملف الطفل", review: "مراجعة", assign: "التدريب", texts: "النصوص", reports: "التقارير", report: "التقرير", admin: "الإدارة", child: "نبرة" };
+  const TITLES = { class: "الصف", new: "طالب جديد", student: "ملف الطفل", review: "مراجعة", letters: "الحروف", assign: "التدريب", texts: "النصوص", reports: "التقارير", report: "التقرير", admin: "الإدارة", child: "نبرة" };
   useEffect(() => {
     document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
     const h = document.querySelector("h2");
@@ -74,6 +74,7 @@ function App() {
   else if (page === "new") view = <NewStudent />;
   else if (page === "student") view = <Student code={a} />;
   else if (page === "review") view = <Review sid={a} />;
+  else if (page === "letters") view = <Letters sid={a} />;
   else if (page === "assign") view = <Assign sid={a} />;
   else if (page === "texts") view = <Library />;
   else if (page === "reports") view = <Reports />;

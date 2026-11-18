@@ -549,7 +549,7 @@
     ],
     "expected": "S a b aa H aa",
     "variant": "pause",
-    "observed": "a s a w a H aa",
+    "observed": "a s a w a H aa m",
     "gop": [
      -1.99,
      2.74,
@@ -1009,7 +1009,7 @@
     "observed": "m a E a h",
     "gop": [
      0.2,
-     2.75,
+     2.74,
      3.52,
      2.0,
      3.45

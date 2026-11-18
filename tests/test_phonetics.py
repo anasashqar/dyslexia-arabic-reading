@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from core import letters  # noqa: E402
 from core.phonetics import (  # noqa: E402
     align_passage,
     analyze_word_lp,
@@ -142,8 +143,79 @@ def test_ops_and_passage():
     print("[PASS] edit ops swap + passage-level phoneme alignment order + Arabic rendering")
 
 
+def run_letter(vocalized: str, spoken: str, strict: bool = True):
+    lp = class_logprobs(fake_logits(spoken), ID2TOK)
+    return analyze_word_lp(lp, vocalized, strict_final_vowel=strict)
+
+
+def test_letter_mode():
+    """Letter-sound task: the fatha IS the target, so a wrong vowel counts; in reading it is a case ending."""
+    assert " ".join(g2p_variants("بَ")[0][1]) == "b", "reading default: final short vowel dropped in the pause form"
+    assert run_letter("بَ", "b a").kind == "ok"
+    wrong_vowel = run_letter("بَ", "b i")
+    assert wrong_vowel.kind == "vowel", wrong_vowel.as_dict()
+    assert wrong_vowel.ops[0]["exp"] == "a" and wrong_vowel.ops[0]["obs"] == "i", wrong_vowel.ops
+    assert run("بَ", "b i").kind == "ok", "same sound in reading mode: final vowel is exempt (unchanged behaviour)"
+    assert run("بَ", "b a").kind == "ok"
+    sub = run_letter("بَ", "t a")
+    assert sub.kind == "consonant" and sub.ops[0]["exp"] == "b" and sub.ops[0]["obs"] == "t", sub.as_dict()
+    silent = run_letter("بَ", "")
+    assert silent.kind == "omission", silent.as_dict()
+    assert run_letter("ثَ", "^ a").kind == "ok" and run_letter("عَ", "E a").kind == "ok"
+    spans = align_passage(class_logprobs(fake_logits("r a b a h a"), ID2TOK), ["رَ", "بَ", "حَ"], strict_final_vowel=True)
+    assert all(sp is not None for sp in spans) and spans[0][1] < spans[1][0] and spans[1][1] < spans[2][0], spans
+    print("[PASS] letter mode: ok, wrong vowel (letters only), consonant swap, silence, strict passage alignment")
+
+
+def test_letters_module():
+    """core.letters on synthetic posteriors: scoring, codes, summary of confusable sets, teacher review."""
+    assert len(letters.LETTERS) == 20 and len(letters.LETTER_GRID) == 4 and all(len(r) == 5 for r in letters.LETTER_GRID)
+    assert [s["label"] for s in letters.CONFUSABLE_SETS][:3] == ["ب ت ث", "ج ح خ", "د ذ"]
+    g = letters.LETTER_GRID
+    for r in range(4):
+        for c in range(5):
+            for dr, dc in ((0, 1), (1, 0)):
+                if r + dr < 4 and c + dc < 5:
+                    assert letters.SET_OF[g[r][c]] != letters.SET_OF[g[r + dr][c + dc]], ("confusable neighbours", g[r][c], g[r + dr][c + dc])
+    from core.phonetics import LETTER_TO_CONS
+
+    heard = {"ث": "s a", "ض": "d a", "ص": "S i", "خ": ""}
+    events = []
+    for k, ch in enumerate(letters.LETTERS):
+        spoken = heard.get(ch, f"{LETTER_TO_CONS[ch]} a")
+        r = run_letter(ch + letters.FATHA, spoken)
+        ph = r.as_dict()
+        events.append({"start": k * 1.0, "end": k * 1.0 + 0.5, "ph": ph, "ph_start": k * 1.0, "ph_end": k * 1.0 + 0.5})
+    items = letters.score_events(events)
+    by = {it["letter"]: it for it in items}
+    assert by["ب"]["ok"] is True and by["ب"]["code"] is None
+    assert by["ث"]["code"] == "substitution" and by["ث"]["heard"].startswith("س"), by["ث"]
+    assert by["ص"]["code"] == "substitution", by["ص"]
+    assert by["خ"]["code"] == "omission" and by["خ"]["heard"] == "", by["خ"]
+    assert by["ث"]["play_start"] < by["ث"]["play_end"]
+    sm = letters.summarize(items)
+    assert sm["total"] == 20 and sm["correct"] == 16 and sm["pending"] == 4 and not sm["reviewed"], sm
+    assert [s["label"] for s in sm["error_sets"]] == ["ب ت ث", "ج ح خ", "ص ض"], sm
+    # teacher: ث is fine after listening, خ is an error but not an omission, ص code corrected
+    res = {"items": items}
+    labelled = letters.apply_review(res, [{"index": letters.LETTERS.index("ث"), "error": False},
+                                          {"index": letters.LETTERS.index("خ"), "error": True, "code": "unclear"},
+                                          {"index": letters.LETTERS.index("ص"), "code": "reversal"},
+                                          {"index": 99, "error": True}, {"index": 0, "code": "nonsense"}])
+    assert len(labelled) == 2
+    assert letters.final_error(by["ث"]) is False and letters.final_code(by["ث"]) is None
+    assert letters.final_code(by["خ"]) == "unclear" and letters.final_code(by["ص"]) == "reversal"
+    sm2 = res["summary"]
+    assert sm2["correct"] == 17 and sm2["pending"] == 2, sm2  # ص (code only) and ض still wait for a verdict
+    demo = letters.demo_result("c2", "demo_letters_c2")
+    assert demo["demo"] is True and demo["summary"]["correct"] == 15 and len(demo["items"]) == 20, demo["summary"]
+    print("[PASS] letters module: scoring, 8-way codes, confusable-set summary, teacher review, demo seed")
+
+
 if __name__ == "__main__":
     test_g2p()
     test_scoring()
     test_free_decoding_noise_alone_is_not_an_error()
     test_ops_and_passage()
+    test_letter_mode()
+    test_letters_module()

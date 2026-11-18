@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, student TEXT NOT NULL, 
   result TEXT NOT NULL, practice TEXT);
 CREATE TABLE IF NOT EXISTS labels(session_id TEXT NOT NULL, student TEXT NOT NULL, event_index INTEGER NOT NULL,
   word TEXT, event TEXT NOT NULL, confirmed INTEGER NOT NULL, ts INTEGER NOT NULL, skill_id TEXT, error_type TEXT,
-  kind TEXT DEFAULT 'suggestion', PRIMARY KEY(session_id, event_index));
+  kind TEXT DEFAULT 'suggestion', code TEXT, PRIMARY KEY(session_id, event_index));
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, student TEXT,
   kind TEXT, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, role TEXT NOT NULL, added_by TEXT, ts INTEGER NOT NULL);
@@ -79,7 +79,7 @@ class Store:
         self.db = sqlite3.connect(str(base / "nabrah.db"), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        for col in ("skill_id TEXT", "error_type TEXT", "kind TEXT DEFAULT 'suggestion'"):  # older databases
+        for col in ("skill_id TEXT", "error_type TEXT", "kind TEXT DEFAULT 'suggestion'", "code TEXT"):  # older databases
             try:
                 self.db.execute(f"ALTER TABLE labels ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -92,6 +92,8 @@ class Store:
         if ws == "demo" and not self.students():
             for code in DEMO_STUDENTS:
                 self._insert_student(code, None, "", ["demo"], "system")
+        if ws == "demo":
+            self._seed_demo_probe()
 
     # ---- internals ----
     def _commit(self) -> None:
@@ -113,6 +115,16 @@ class Store:
                 )
             self._trackers[row["student"]] = tr
             self._seen[row["student"]] = set(raw.get("seen", []))
+
+    def _seed_demo_probe(self, student: str = "c2") -> None:
+        """One synthetic letter-sound result in the demo workspace (adult/demo-labelled, no audio, no real child)."""
+        from core.letters import PROBE_KIND, demo_result
+
+        sid = f"demo_letters_{student}"
+        with self.lock:
+            if self.db.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone() or self.get_student(student) is None:
+                return
+            self.put_session(sid, student, demo_result(student, sid), kind=PROBE_KIND, speaker_group="adult", data_origin="demo")
 
     # ---- reading texts ----
     def _seed_texts(self) -> None:
@@ -364,12 +376,12 @@ class Store:
             for e in entries:
                 ev = e.get("event", {})
                 self.db.execute(
-                    "INSERT INTO labels(session_id, student, event_index, word, event, confirmed, ts, skill_id, error_type, kind) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "INSERT INTO labels(session_id, student, event_index, word, event, confirmed, ts, skill_id, error_type, kind, code) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(session_id, event_index) DO UPDATE SET confirmed=excluded.confirmed, ts=excluded.ts, event=excluded.event, "
-                    "skill_id=excluded.skill_id, error_type=excluded.error_type, kind=excluded.kind",
+                    "skill_id=excluded.skill_id, error_type=excluded.error_type, kind=excluded.kind, code=excluded.code",
                     (e["session_id"], e["student_id"], int(ev.get("index", -1)), e.get("word", ""),
                      json.dumps(ev, ensure_ascii=False), 1 if e["teacher_confirmed"] else 0, now,
-                     e.get("skill_id"), e.get("error_type"), e.get("kind", "suggestion")),
+                     e.get("skill_id"), e.get("error_type"), e.get("kind", "suggestion"), e.get("code")),
                 )
             self._commit()
 
@@ -379,7 +391,7 @@ class Store:
             return [
                 {"session_id": r["session_id"], "student_id": r["student"], "word": r["word"],
                  "event": json.loads(r["event"]), "teacher_confirmed": bool(r["confirmed"]), "ts": r["ts"],
-                 "skill_id": r["skill_id"], "error_type": r["error_type"], "kind": r["kind"]}
+                 "skill_id": r["skill_id"], "error_type": r["error_type"], "kind": r["kind"], "code": r["code"]}
                 for r in rows
             ]
 
@@ -415,7 +427,7 @@ class Store:
         """Sessions of one speaker group in the shape `core.evaluation` expects."""
         with self.lock:
             rows = self.db.execute(
-                "SELECT id, student, result FROM sessions WHERE speaker_group=? AND kind != 'reread'", (group,)
+                "SELECT id, student, result FROM sessions WHERE speaker_group=? AND kind NOT IN ('reread', 'probe_letters')", (group,)
             ).fetchall()
         out = []
         for r in rows:

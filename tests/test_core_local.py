@@ -181,6 +181,37 @@ def test_closed_loop() -> None:
     print("[PASS] closed-loop taxonomy & gap detection (6 Arabic dyslexia skills + dialect guard)")
 
 
+def test_error_codes() -> None:
+    """Every diagnosis carries one of the 8 unified codes; error_type / skill_id stay as before."""
+    from core.skills import ERROR_CODES, classify_phoneme_result
+
+    assert classify_event({"word": "كتاب", "status": "omitted"})["code"] == "omission"
+    assert classify_event({"word": "معه", "status": "hesitation_or_repeat", "gap_phonemes": ""})["code"] == "hesitation"
+    sc = classify_event({"word": "العلوم", "status": "hesitation_or_repeat", "gap_phonemes": "k a b aa b"}, prev_word="كتاب")
+    assert sc["code"] == "self_correction" and sc["error_type"] == "hesitation_or_self_correction", sc
+    rp = classify_event({"word": "كتاب", "status": "hesitation_or_repeat", "gap_phonemes": "k i t aa b"}, prev_word="ذهب")
+    assert rp["code"] == "repetition", rp  # the gap repeats the word about to be read
+    assert classify_event({"word": "كتاب", "status": "mismatch_or_disfluent", "phonemes": "k a b aa b a"})["code"] == "substitution"
+    assert classify_event({"word": "جهاز", "status": "mismatch_or_disfluent", "phonemes": "j aa h z"})["code"] in ERROR_CODES
+    assert classify_event({"word": "يعلمون", "status": "mismatch_or_disfluent", "phonemes": "y E m l uu n"})["code"] == "reversal"
+    assert classify_event({"word": "المدرسة", "status": "ok"}) is None
+
+    def ph(kind, ops, exp="m a d r a s a", obs="m a d a s a", band="high"):
+        return {"kind": kind, "ops": ops, "expected": exp, "observed": obs, "band": band}
+
+    sw = classify_phoneme_result("مسرح", ph("swap", [{"op": "swap", "kind": "consonant", "exp_idx": 2, "obs_idx": 2, "exp": "sr", "obs": "rs"}], exp="m a s r a H", obs="m a r s a H"))
+    assert sw["code"] == "reversal" and sw["error_type"] == "letter_transposition", sw
+    om = classify_phoneme_result("مدرسة", ph("omission", [{"op": "del", "kind": "consonant", "exp_idx": 3, "obs_idx": 3, "exp": "r", "obs": ""}]))
+    assert om["code"] == "omission" and om["error_type"] == "intra_word_omission", om
+    ad = classify_phoneme_result("كتاب", ph("addition", [{"op": "ins", "kind": "consonant", "exp_idx": 2, "obs_idx": 2, "exp": "", "obs": "n"}], exp="k i t aa b", obs="k i n t aa b"))
+    assert ad["code"] == "insertion", ad
+    vw = classify_phoneme_result("كتاب", ph("vowel", [{"op": "sub", "kind": "vowel", "exp_idx": 1, "obs_idx": 1, "exp": "i", "obs": "a"}], exp="k i t aa b", obs="k a t aa b"))
+    assert vw["code"] == "substitution" and vw["skill_id"] == "vowel_diacritics", vw
+    un = classify_phoneme_result("كتاب", ph("unclear", [], exp="k i t aa b", obs="k i t aa b", band="low"))
+    assert un["code"] == "unclear", un
+    print("[PASS] unified error codes: omission, hesitation, self_correction, repetition, substitution, reversal, insertion, unclear")
+
+
 def test_classifier_smoke() -> None:
     import json
     import numpy as np
@@ -206,4 +237,5 @@ if __name__ == "__main__":
     test_adapter()
     test_practice_generator()
     test_closed_loop()
+    test_error_codes()
     test_classifier_smoke()

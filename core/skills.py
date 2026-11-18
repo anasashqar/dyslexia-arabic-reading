@@ -113,6 +113,38 @@ SKILL_CURRICULUM: Dict[str, SkillIntervention] = {
 }
 
 
+# Unified error codes (the 8 standard early-grade oral-reading codes; see docs/framework.md).
+ERROR_CODES: Tuple[str, ...] = (
+    "hesitation", "omission", "self_correction", "substitution", "repetition", "insertion", "reversal", "unclear",
+)
+
+# error_type (finer, kept for backward compatibility) -> code. Simplification: every word-level
+# substitution flavour (phonetic, dots, vowel, morphological, guessing) is "substitution".
+ERROR_TYPE_TO_CODE: Dict[str, str] = {
+    "omission": "omission", "intra_word_omission": "omission", "intra_word_addition": "insertion",
+    "hesitation_pause": "hesitation", "hesitation_or_self_correction": "self_correction",
+    "letter_transposition": "reversal", "vowel_migration": "reversal", "unclear_pronunciation": "unclear",
+    "phonetic_substitution": "substitution", "visual_dot_substitution": "substitution",
+    "vowel_length_or_diacritic": "substitution", "morphological_substitution": "substitution",
+    "lexical_or_guessing_substitution": "substitution", "decoding_substitution": "substitution",
+}
+
+# core.phonetics WordPhonemes.kind -> code
+PHONEME_KIND_TO_CODE: Dict[str, str] = {
+    "swap": "reversal", "consonant": "substitution", "vowel": "substitution", "dialect": "substitution",
+    "omission": "omission", "addition": "insertion", "unclear": "unclear",
+}
+
+
+def code_for_error_type(error_type: str) -> str:
+    return ERROR_TYPE_TO_CODE.get(error_type, "unclear")
+
+
+def code_for_phoneme_kind(kind: str) -> str | None:
+    """Code of a phoneme-level verdict; None when the word was read correctly."""
+    return PHONEME_KIND_TO_CODE.get(kind)
+
+
 def letters_share_group(a: str, b: str, groups: Tuple[Set[str], ...]) -> bool:
     """Return True if two Arabic letters belong to the same confusion group."""
     return a != b and any(a in g and b in g for g in groups)
@@ -382,6 +414,7 @@ def classify_phoneme_result(word: str, ph: dict) -> dict:
     return {
         "word": word,
         "error_type": err_type,
+        "code": code_for_phoneme_kind(kind) or code_for_error_type(err_type),
         "skill_id": skill,
         "confused_pairs": pairs,
         "focus_letters": sorted({f for f in focus if f}),
@@ -397,7 +430,14 @@ def classify_phoneme_result(word: str, ph: dict) -> dict:
 
 
 def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
-    """Map one WordEvent from ReadingAligner to skill & intervention, or None if ok."""
+    """Map one WordEvent from ReadingAligner to skill & intervention (with its error `code`), or None if ok."""
+    res = _classify_event(event, prev_word)
+    if res is not None and "code" not in res:
+        res["code"] = code_for_error_type(res.get("error_type", ""))
+    return res
+
+
+def _classify_event(event: dict, prev_word: str | None = None) -> dict | None:
     status = event.get("status", "ok")
     if status == "ok":
         return None
@@ -407,6 +447,7 @@ def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
         return {
             "word": word,
             "error_type": "omission",
+            "code": "omission",
             "skill_id": "omission_tracking",
             "confused_pairs": [],
             "focus_letters": [],
@@ -416,20 +457,27 @@ def classify_event(event: dict, prev_word: str | None = None) -> dict | None:
     if status == "hesitation_or_repeat":
         gap_ph = event.get("gap_phonemes", "")
         approx = phonemes_to_approx_arabic(gap_ph) if gap_ph else ""
-        if approx and prev_word and len(approx) >= 2:
+        code = "self_correction" if approx else "hesitation"
+        if approx and len(approx) >= 2:
             import difflib
 
-            prev_r = difflib.SequenceMatcher(None, prev_word, approx).ratio()
+            prev_r = difflib.SequenceMatcher(None, prev_word, approx).ratio() if prev_word else 0.0
             cur_r = difflib.SequenceMatcher(None, word, approx).ratio()
-            if prev_r > cur_r and prev_r >= 0.45:
+            if prev_word and prev_r > cur_r and prev_r >= 0.45:
                 sub = classify_substitution(prev_word, approx)
                 sub["word"] = f"بعد {prev_word}"
                 sub["observed_approx"] = approx
                 sub["error_type"] = "hesitation_or_self_correction"
+                sub["code"] = "self_correction"  # gap speech resembles the previous word
                 return sub
+            if cur_r > prev_r and cur_r >= 0.45:
+                code = "repetition"  # gap speech repeats the word about to be read
+            elif approx:
+                code = "unclear"  # speech in the gap that matches neither neighbour
         return {
             "word": word,
             "error_type": "hesitation_or_self_correction" if approx else "hesitation_pause",
+            "code": code,
             "skill_id": "fluency_hesitation",
             "confused_pairs": [],
             "focus_letters": [],

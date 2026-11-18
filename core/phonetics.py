@@ -641,9 +641,19 @@ def choose_variant(lp: np.ndarray, variants: List[Tuple[str, List[str]]]):
     return best
 
 
-def analyze_word_lp(lp: np.ndarray, vocalized_word: str, tashkeel_source: str = "teacher") -> Optional[WordPhonemes]:
-    """Full phoneme analysis of one word from its slice of class log posteriors."""
-    variants = g2p_variants(vocalized_word)
+def analyze_word_lp(lp: np.ndarray, vocalized_word: str, tashkeel_source: str = "teacher",
+                    strict_final_vowel: bool = False) -> Optional[WordPhonemes]:
+    """Full phoneme analysis of one word from its slice of class log posteriors.
+
+    strict_final_vowel (letter-sound task): the vowel on the final letter IS the target ("بَ" = b + a),
+    so only the full form is scored and the final short vowel is never exempted as a case ending.
+    Default (reading) behaviour is unchanged.
+    """
+    if strict_final_vowel:
+        full = g2p(vocalized_word).full
+        variants = [("full", full)] if full else []
+    else:
+        variants = g2p_variants(vocalized_word)
     if not variants or lp.shape[0] < 2:
         return None
     best = choose_variant(lp, variants)
@@ -659,7 +669,7 @@ def analyze_word_lp(lp: np.ndarray, vocalized_word: str, tashkeel_source: str = 
     ops = edit_ops(toks, observed)
     # case ending (final short vowel / tanween of the full form) is not a decoding error: never reported
     case_idx = set()
-    if name.startswith("full") and toks:
+    if name.startswith("full") and toks and not strict_final_vowel:
         if toks[-1] in SHORT_VOWELS:
             case_idx.add(len(toks) - 1)
         elif toks[-1] == "n" and len(toks) >= 2 and toks[-2] in SHORT_VOWELS:
@@ -731,16 +741,21 @@ def analyze_word_lp(lp: np.ndarray, vocalized_word: str, tashkeel_source: str = 
     return res
 
 
-def align_passage(lp: np.ndarray, vocalized_words: Sequence[str]) -> List[Optional[Tuple[int, int]]]:
+def align_passage(lp: np.ndarray, vocalized_words: Sequence[str],
+                  strict_final_vowel: bool = False) -> List[Optional[Tuple[int, int]]]:
     """Forced alignment of the whole passage on the phoneme model (alternative to MMS boundaries).
 
     Returns per word (first_frame, last_frame) of its phonemes, or None if alignment failed.
+    strict_final_vowel: align the full form (final vowel included), as the letter-sound task requires.
     """
     target: List[int] = []
     bounds: List[Tuple[int, int]] = []
     for w in vocalized_words:
-        vs = g2p_variants(w)
-        toks = vs[0][1] if vs else []
+        if strict_final_vowel:
+            toks = g2p(w).full
+        else:
+            vs = g2p_variants(w)
+            toks = vs[0][1] if vs else []
         s = len(target)
         target.extend(CLASS_INDEX[t] for t in toks if t in CLASS_INDEX)
         bounds.append((s, len(target)))

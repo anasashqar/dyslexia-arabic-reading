@@ -137,3 +137,13 @@ h2:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .view, .toast, .spin, .skel, .opt.right { animation: none; } .btn, .wchip, .opt { transition: none; } }
 
 .wchip.missed { border-style: dashed; border-color: var(--purple); background: var(--purple-soft); }
+
+/* Letter-sound grid: teacher results (one accent for errors, muted for fine, dashed outline for low confidence) and the child's calm board */
+.lgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.lcell { font-size: 2.2rem; line-height: 1.5; min-height: 76px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); font-weight: 500; padding: 0; }
+.lcell[data-s="ok"] { color: var(--muted); }
+.lcell[data-s="err"] { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+.lcell.low { outline: 2px dashed var(--muted); outline-offset: -6px; }
+.lcell.sel { box-shadow: 0 0 0 3px var(--purple); }
+.lgrid.child .lcell { font-size: 3.4rem; min-height: 112px; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+@media (max-width: 480px) { .lgrid.child .lcell { font-size: 2.6rem; min-height: 84px; } .lgrid { gap: 6px; } }

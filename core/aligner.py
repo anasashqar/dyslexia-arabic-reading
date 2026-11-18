@@ -121,12 +121,16 @@ class ReadingAligner:
         reference_text: str,
         vocalized_text: Optional[str] = None,
         tashkeel_source: str = "teacher",
+        task: str = "reading",
     ) -> Dict[str, Any]:
         """Analyze one 16kHz mono WAV recording against its reference Arabic passage.
 
         `vocalized_text` (same words, with diacritics) enables vowel-level analysis; `tashkeel_source`
         is "teacher" (reviewed), "auto" (diacritizer) or "none".
+        `task="letters"`: letter-sound grid (each "word" is one letter + fatha): the final vowel is scored,
+        and the phoneme model's own boundaries are used for the word window (MMS has no vowel to anchor on).
         """
+        strict = task == "letters"
         import numpy as np
         import soundfile as sf
         import torch
@@ -183,7 +187,7 @@ class ReadingAligner:
             from core.phonetics import align_passage, class_logprobs
 
             ph_lp = class_logprobs(self._phoneme_logits(raw_np, sr), self._ph_id2tok())
-            ph_spans = align_passage(ph_lp, voc_words)
+            ph_spans = align_passage(ph_lp, voc_words, strict_final_vowel=strict)
         except Exception as exc:  # phoneme analysis must never break the MMS path
             print(f"[aligner] phoneme analysis unavailable: {exc}")
             ph_lp = None
@@ -238,10 +242,12 @@ class ReadingAligner:
                 sp = ph_spans[idx] if idx < len(ph_spans) else None
                 t0 = min(w["start"], sp[0] * 0.02) if sp else w["start"]
                 t1 = max(w["end"], (sp[1] + 1) * 0.02) if sp else w["end"]
+                if strict and sp:
+                    t0, t1 = sp[0] * 0.02, (sp[1] + 1) * 0.02
                 f0 = max(0, int((t0 - 0.15) * 50))
                 f1 = min(len(ph_lp), int((t1 + 0.15) * 50) + 1)
                 try:
-                    r = analyze_word_lp(ph_lp[f0:f1], voc_words[idx], tashkeel_source=tashkeel_source)
+                    r = analyze_word_lp(ph_lp[f0:f1], voc_words[idx], tashkeel_source=tashkeel_source, strict_final_vowel=strict)
                 except Exception as exc:
                     print(f"[aligner] phoneme analysis failed on word {idx}: {exc}")
                     r = None
@@ -294,6 +300,7 @@ class ReadingAligner:
             "char_rate": round(char_rate, 4),
             "tashkeel_source": tashkeel_source,
             "phoneme_analysis": ph_lp is not None,
+            "task": task,
             "events": [asdict(e) for e in events],
         }
 
