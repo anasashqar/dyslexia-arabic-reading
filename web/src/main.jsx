@@ -8,8 +8,13 @@ import "./styles.css";
 import { api, session, setUnauthorizedHandler } from "./api.js";
 import { Art, Icon, Toaster, go, toast } from "./ui.jsx";
 import Login from "./login.jsx";
-import { Decisions } from "./decisions.jsx";
-import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report, Letters } from "./teacher.jsx";
+import { Home } from "./home.jsx";
+import { Students, NewStudent } from "./students.jsx";
+import { Profile } from "./profile.jsx";
+import { Assess } from "./assess.jsx";
+import { Review, Letters, Reports, Report } from "./result.jsx";
+import { Accuracy } from "./accuracy.jsx";
+import { Assign, Library } from "./teacher.jsx";
 import Child from "./child.jsx";
 import { AdminUsers, AdminConsent, AdminData, AdminDisclosure } from "./admin.jsx";
 import { AdminEval, AdminSettings, AdminQueue, AdminUpload } from "./admin2.jsx";
@@ -39,14 +44,15 @@ function Bar({ s, here, sub, rk }) {
     document.addEventListener("visibilitychange", f);
     return () => { live = false; window.removeEventListener("nabrah:decisions", load); document.removeEventListener("visibilitychange", f); };
   }, [rk, admin]);
-  const nav = admin ? [["admin/upload", "رفع"], ["admin/queue", "الوسم"], ["admin/eval", "التقييم"]] : [["decisions", "القرارات"], ["class", "الصف"], ["texts", "النصوص"], ["reports", "التقارير"]];
+  const nav = admin ? [["admin/upload", "رفع"], ["admin/queue", "الوسم"], ["admin/eval", "التقييم"]] : [["home", "الرئيسية"], ["students", "الطلاب"], ["assess", "تقييم جديد"], ["reports", "التقارير"]];
+  const navKey = { student: "students", new: "students", report: "reports" }[here] || here;
   const out = () => { session.clear(); go("login"); };
   return (
     <div class={`bar ${admin ? "pu" : ""}`}>
-      <a class="brand" href="#/decisions"><Art n="logo-mark" w={22} cls="invert" />{admin ? "نبرة · إدارة" : "نبرة"}</a>
+      <a class="brand" href="#/home"><Art n="logo-mark" w={22} cls="invert" />{admin ? "نبرة · إدارة" : "نبرة"}</a>
       {s.ws === "demo" && <span class="tag a">تجريبي</span>}
       <nav>
-        {nav.map(([k, t]) => <a href={`#/${k}`} class={(admin ? `admin/${sub}` : here) === k ? "on" : ""}>{t}{k === "decisions" && pending > 0 && <span class="badge" aria-label={`${pending} قرارات`}>{pending.toLocaleString("ar")}</span>}</a>)}
+        {nav.map(([k, t]) => <a href={`#/${k}`} class={(admin ? `admin/${sub}` : navKey) === k ? "on" : ""}>{t}{k === "home" && pending > 0 && <span class="badge" aria-label={`${pending} قرارات`}>{pending.toLocaleString("ar")}</span>}</a>)}
         <button onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon n="dots" s={18} /> المزيد</button>
       </nav>
       {menu && (
@@ -56,7 +62,9 @@ function Bar({ s, here, sub, rk }) {
           {s.role === "admin" && <a href="#/admin/consent">الموافقات</a>}
           {s.role === "admin" && <a href="#/admin/settings">الإعدادات</a>}
           {s.role === "admin" && <a href="#/admin/data">التصدير والحذف</a>}
-          {admin && <a href="#/decisions">المعلم</a>}
+          {!admin && <a href="#/texts">النصوص</a>}
+          {!admin && <a href="#/accuracy">الدقة</a>}
+          {admin && <a href="#/home">المعلم</a>}
           <a href="#/admin/disclosure">الإفصاح</a>
           <button onClick={out}>خروج</button>
         </div>
@@ -70,34 +78,36 @@ function App() {
   const [, force] = useState(0);
   useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
-  const [page, a, b] = [parts[0] || "decisions", parts[1], parts[2]];
-  const TITLES = { decisions: "القرارات", class: "الصف", new: "طالب جديد", student: "ملف الطفل", review: "مراجعة", letters: "الحروف", assign: "التدريب", texts: "النصوص", reports: "التقارير", report: "التقرير", admin: "الإدارة", child: "نبرة" };
+  const [page, a] = [parts[0] || "home", parts[1]];
+  const TITLES = { home: "الرئيسية", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم جديد", review: "النتيجة", letters: "النتيجة", assign: "التدريب", texts: "النصوص", accuracy: "الدقة", reports: "التقارير", report: "التقرير", admin: "الإدارة", child: "نبرة" };
   useEffect(() => {
     document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
     const h = document.querySelector("h2");
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } // screen readers announce the new page
   }, [parts.join("/")]);
 
-  if (!s) return <Shell><Login onDone={() => { go("decisions"); force((x) => x + 1); }} /></Shell>;
-  if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "decisions"); force((x) => x + 1); }} /></Shell>;
-  if (page === "login") { go("decisions"); return null; }
+  if (!s) return <Shell><Login onDone={() => { go("home"); force((x) => x + 1); }} /></Shell>;
+  if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /></Shell>;
+  if (page === "login" || page === "decisions") { go("home"); return null; }
+  if (page === "class") { go("students"); return null; }
 
   let view;
-  if (page === "decisions") view = <Decisions />;
-  else if (page === "class") view = <Class />;
+  if (page === "home") view = <Home />;
+  else if (page === "students" || page === "child") view = <Students filter={a || "all"} />;  // «child»: the moment right after leaving child mode
   else if (page === "new") view = <NewStudent />;
-  else if (page === "student") view = <Student code={a} />;
+  else if (page === "student") view = <Profile code={a} />;
+  else if (page === "assess") view = <Assess code={a} />;
+  else if (page === "accuracy") view = <Accuracy />;
   else if (page === "review") view = <Review sid={a} />;
   else if (page === "letters") view = <Letters sid={a} />;
   else if (page === "assign") view = <Assign sid={a} />;
   else if (page === "texts") view = <Library />;
   else if (page === "reports") view = <Reports />;
   else if (page === "report") view = <Report sid={a} />;
-  else if (page === "child") view = <Class />;
   else if (page === "admin") {
     if (s.role !== "admin" && a !== "disclosure") view = <div class="body">غير مسموح</div>;
     else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : a === "eval" ? <AdminEval /> : a === "settings" ? <AdminSettings /> : a === "queue" ? <AdminQueue /> : a === "upload" ? <AdminUpload /> : <AdminUsers />;
-  } else view = <Decisions />;
+  } else view = <Home />;
 
   return <Shell><Bar s={s} here={page} sub={a} rk={parts.join("/")} /><div class="view" key={parts.join("/")} style="display:flex;flex-direction:column;flex:1">{view}</div></Shell>;
 }

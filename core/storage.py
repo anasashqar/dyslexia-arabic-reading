@@ -179,6 +179,16 @@ class Store:
                 for r in rows
             ]
 
+    def sessions_of_kind(self, kind: str) -> List[dict]:
+        """Sessions of one kind across all owners, newest first (the teacher's self-tests live under the owner `_selftest`)."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT id, student, kind, speaker_group, data_origin, created_at, result FROM sessions WHERE kind=? ORDER BY created_at DESC, rowid DESC",
+                (kind,),
+            ).fetchall()
+            return [{"id": r["id"], "student": r["student"], "kind": r["kind"], "speaker_group": r["speaker_group"],
+                     "data_origin": r["data_origin"], "created_at": r["created_at"], "result": json.loads(r["result"])} for r in rows]
+
     # ---- trackers (BKT) ----
     def tracker(self, student: str) -> SkillTracker:
         with self.lock:
@@ -318,10 +328,10 @@ class Store:
 
     # ---- sessions, practice, audio ----
     def put_session(self, sid: str, student: str, result: dict, kind: str = "live", speaker_group: str = "child",
-                    data_origin: str = "live", audio_path: Optional[str] = None) -> None:
+                    data_origin: str = "live", audio_path: Optional[str] = None, created_at: Optional[int] = None) -> None:
         with self.lock:
             old = self.db.execute("SELECT audio_path, created_at FROM sessions WHERE id=?", (sid,)).fetchone()
-            created = old["created_at"] if old else int(time.time())
+            created = old["created_at"] if old else int(created_at or time.time())
             audio_path = audio_path or (old["audio_path"] if old else None)
             self.db.execute(
                 "INSERT INTO sessions(id, student, kind, speaker_group, data_origin, audio_path, created_at, result) "
@@ -427,7 +437,7 @@ class Store:
         """Sessions of one speaker group in the shape `core.evaluation` expects."""
         with self.lock:
             rows = self.db.execute(
-                "SELECT id, student, result FROM sessions WHERE speaker_group=? AND kind NOT IN ('reread', 'probe_letters')", (group,)
+                "SELECT id, student, result FROM sessions WHERE speaker_group=? AND kind NOT IN ('reread', 'probe_letters', 'selftest_letters')", (group,)
             ).fetchall()
         out = []
         for r in rows:

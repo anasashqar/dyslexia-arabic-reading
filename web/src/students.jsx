@@ -1,0 +1,93 @@
+import { useState } from "preact/hooks";
+import { api } from "./api.js";
+import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
+
+// «الطلاب»: one row per child with the level in numbers. Filters match the tiles of «الرئيسية».
+export const FILTERS = [["all", "الكل"], ["week", "قُيّموا هذا الأسبوع"], ["training", "يتدربون"], ["waiting", "بانتظار الطفل"]];
+
+export function Students({ filter = "all" }) {
+  const [data, err, reload] = useLoad(() => api("/api/students"));
+  const f = FILTERS.some(([k]) => k === filter) ? filter : "all";
+  const rows = data ? data.students : null;
+  const pass = (r, k) => (k === "all" ? true : !!(r.flags && r.flags[k]));
+  const list = rows ? rows.filter((r) => pass(r, f)) : null;
+
+  return (
+    <div class="body">
+      <div class="row"><h2>الطلاب</h2><a class="btn sp" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>
+      <ErrorBox msg={err} retry={reload} />
+      {!rows && !err && <Skeleton rows={3} />}
+      {rows && rows.length === 0 && <div class="empty"><Art n="empty-class" w={200} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
+      {rows && rows.length > 0 && (
+        <>
+          <div class="row" role="group" aria-label="تصفية">
+            {FILTERS.map(([k, t]) => (
+              <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>{t} <span class="tag m">{rows.filter((r) => pass(r, k)).length}</span></a>
+            ))}
+          </div>
+          {list.length === 0 ? (
+            <div class="empty"><b>لا طلاب هنا</b><a class="btn" href="#/students/all">الكل</a></div>
+          ) : (
+            <div class="card scroll">
+              <table class="stu">
+                <thead><tr>
+                  <th>الرمز</th><th>الصف</th><th>الحروف</th><th title="الكلمات الصحيحة بعد مراجعتك">دقة القراءة</th><th title="كلمة في الدقيقة">السرعة</th>
+                  <th>المهارة</th><th>آخر تقييم</th><th><span class="sr">تقييم</span></th>
+                </tr></thead>
+                <tbody>
+                  {list.map((r) => {
+                    const lv = r.level || {};
+                    const L = lv.letters, A = lv.accuracy;
+                    return (
+                      <tr key={r.code} data-code={r.code} onClick={(e) => { if (!e.target.closest("a,button")) go(`student/${r.code}`); }}>
+                        <td><a href={`#/student/${r.code}`} class="code">{r.code}</a>{!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}</td>
+                        <td>{r.grade || <span class="muted">—</span>}</td>
+                        <td>{!L ? <span class="muted">—</span> : L.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span>
+                          : <><b>{L.correct}/{L.read}</b>{L.incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}{L.auto && !L.incomplete && <span class="tag a" title="بلا مراجعتك">آلي</span>}</>}</td>
+                        <td>{A ? <><b>{A.value}٪</b>{A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}</> : <span class="muted">—</span>}</td>
+                        <td>{lv.wpm != null ? <b>{lv.wpm}</b> : <span class="muted">—</span>}</td>
+                        <td>{lv.skill_id ? <span class="tag p">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
+                        <td>{lv.last_ts ? fmtDate(lv.last_ts) : <span class="muted">—</span>}</td>
+                        <td>{r.consent
+                          ? <a class="btn sm ico" href={`#/assess/${r.code}`} aria-label={`تقييم ${r.code}`} title="تقييم جديد"><Icon n="play" s={16} /></a>
+                          : <button class="btn sm ico" disabled aria-label={`تقييم ${r.code}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /></button>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- New student ---------- */
+export function NewStudent() {
+  const [age, setAge] = useState("");
+  const [grade, setGrade] = useState("");
+  const [agreed, setOk] = useState(false);
+  const [research, setResearch] = useState(false);
+  const bad = age !== "" && (+age < 4 || +age > 16);
+  const save = async () => {
+    try {
+      const r = await api("/api/students", { method: "POST", body: { age: age ? +age : null, grade, consent: true, scopes: research ? ["record", "store", "research"] : ["record", "store"] } });
+      ok(`حُفظ: ${r.student.code}`);
+      go(`student/${r.student.code}`);
+    } catch (e) { toast(e.message, true); }
+  };
+  return (
+    <div class="body" style="max-width:520px">
+      <h2>طالب جديد</h2>
+      <div class="grid2">
+        <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />{bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}</label>
+        <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>
+      </div>
+      <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
+      <Fold label="خيارات"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>
+      <div class="row"><Btn class="g" disabled={!agreed || bad} title={agreed ? "" : "تأكيد موافقة ولي الأمر مطلوب"} onClick={save}>حفظ</Btn><a class="btn" href="#/students">إلغاء</a></div>
+    </div>
+  );
+}

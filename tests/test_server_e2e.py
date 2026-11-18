@@ -614,7 +614,79 @@ def main() -> None:
             assert not any(i["session_id"].endswith("_inbox") for i in inbox()["items"]), "seed stays in the demo workspace"
             assert len(json.loads(req("/api/students", token=demo_token)[1].decode("utf-8"))["students"]) == 4
 
-            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure, error_codes, letters_probe, decisions_inbox")
+
+            # ---------------- profile summary: derived on read from the stored sessions, never stored twice
+            assert req_status("/api/students/c4/summary", token="") == 401 and req_status("/api/students/c4/summary", token=child4) == 403
+            assert req_status("/api/students/zz/summary") == 404
+            sm4 = jget("/api/students/c4/summary")
+            lv4 = sm4["level"]["letters"]
+            assert sm4["student"]["code"] == "c4" and (lv4["correct"], lv4["read"], lv4["total"], lv4["auto"]) == (18, 20, 20, False), lv4
+            assert lv4["weak_sets"] == ["ج ح خ", "ص ض"] and lv4["pct"] == 90 and sm4["level"]["reading"] is None and sm4["level"]["speed"] is None, sm4["level"]
+            assert {e["code"]: (e["count"], e["auto_count"]) for e in sm4["errors"]} == {"reversal": (1, 0), "unclear": (1, 0)}, sm4["errors"]
+            assert [p_["value"] for p_ in sm4["progress"]["letters"]] == [90] and [r_["type"] for r_ in sm4["sessions"]] == ["letters"], sm4["progress"]
+            assert sm4["sessions"][0]["target"] == f"#/letters/{lsid}" and sm4["demo"] is False
+            sm2 = jget("/api/students/c2/summary")
+            rd2 = sm2["level"]["reading"]
+            assert rd2["auto"] is False and rd2["total"] - rd2["correct"] == 3 and sm2["plan"]["assign_sid"] == "sx", (rd2, sm2["plan"])
+            assert sm2["level"]["speed"]["value"] > 0 and len(sm2["progress"]["reading"]) == 2 and sm2["progress"]["reading"][0]["auto"] is True, sm2["progress"]
+            assert len(sm2["progress"]["rereads"]) == 1 and sm2["progress"]["rereads"][0]["before"] == 3 and sm2["progress"]["rereads"][0]["decision"] is None
+            assert sm2["level"]["letters"]["auto"] is True and sm2["level"]["letters"]["pending"] == 3, sm2["level"]["letters"]
+            sm3 = jget("/api/students/c3/summary")
+            assert sm3["plan"]["active"] is None and sm3["plan"]["assign_sid"] == "s3" and sm3["plan"]["target_skill"]["skill_id"], sm3["plan"]
+            dsm3 = jget("/api/students/c3/summary", demo_token)
+            assert dsm3["plan"]["active"]["status"] == "assigned" and dsm3["plan"]["active"]["items"] == 3 and dsm3["flags"]["training"] and dsm3["flags"]["waiting"], dsm3["plan"]
+            listed = {r_["code"]: r_ for r_ in jget("/api/students")["students"]}
+            assert listed["c4"]["level"]["letters"]["correct"] == 18 and listed["c2"]["level"]["accuracy"]["correct"] == rd2["correct"], listed["c4"]["level"]
+            assert listed["c3"]["flags"]["training"] is False and listed["c4"]["flags"]["week"] is True and "_selftest" not in listed
+            dsm = jget("/api/students/c2/summary", demo_token)
+            assert dsm["demo"] is True and len(dsm["progress"]["letters"]) >= 3 and len(dsm["progress"]["reading"]) >= 2 and dsm["errors"], dsm["progress"]
+            assert all(x_["data_origin"] == "demo" for x_ in dsm["sessions"]) and dsm["plan"]["assign_sid"] == "c2_h2"
+            assert req_status(f"/api/practice/{dsm['plan']['assign_sid']}", token=demo_token) == 200
+            assert len(jget("/api/students/c4/summary", demo_token)["progress"]["rereads"]) >= 2, "demo has coherent re-reading history"
+
+            # ---------------- re-reading decision (continue / change / refer), stored on the reading
+            assert req_status("/api/sessions/sx/reread-decision", {"decision": "bogus"}) == 400
+            assert req_status("/api/sessions/sx/reread-decision", {"decision": "change"}, token=child4) == 403
+            assert req_status("/api/sessions/nope/reread-decision", {"decision": "change"}) == 404
+            rdd = json.loads(req("/api/sessions/sx/reread-decision", {"decision": "change"})[1].decode("utf-8"))
+            assert rdd["reread_decision"]["decision"] == "change"
+            assert jget("/api/sessions/sx")["session"]["reread_decision"]["decision"] == "change"
+            assert jget("/api/students/c2/summary")["progress"]["rereads"][0]["decision"] == "change"
+
+            # ---------------- accuracy self-test: the teacher misreads letters on purpose, the system is compared
+            labels_before = jget("/api/labels", TOKENS["admin"])["count"]
+            adult_before = jget("/api/eval?group=adult", TOKENS["admin"])["sessions"]
+            planned = [ix["ث"], ix["ض"], ix["ب"]]  # the fake aligner flags ث ض خ
+            assert post_audio("/api/probes/letters/new/audio", wav, child4, {"selftest": "1", "planned": json.dumps(planned)})[0] == 403, "a child cannot self-test"
+            assert post_audio("/api/probes/letters/new/audio", wav, TOKENS["teacher"], {"selftest": "1", "planned": "[99]"})[0] == 400
+            assert post_audio("/api/probes/letters/new/audio", wav, TOKENS["teacher"], {"selftest": "1", "planned": "oops"})[0] == 400
+            assert jget("/api/selftests")["tests"] == []
+            code, raw = post_audio("/api/probes/letters/new/audio", wav, TOKENS["teacher"], {"selftest": "1", "planned": json.dumps(planned)})
+            stj = json.loads(raw.decode("utf-8"))
+            assert code == 200 and stj["selftest"] is True and stj["session_id"].startswith("st_"), (code, raw)
+            stv = jget("/api/selftests")
+            assert len(stv["tests"]) == 1 and stv["tests"][0]["id"] == stj["session_id"], stv
+            cp = stv["tests"][0]["comparison"]
+            assert (cp["planned_n"], cp["caught"], cp["missed"], cp["false_alarms"], cp["flagged"]) == (3, 2, 1, 1, 3), cp
+            assert cp["recall"] == 0.667 and cp["precision"] == 0.667, cp
+            orow = {r_["letter"]: r_["outcome"] for r_ in cp["rows"]}
+            assert orow["ث"] == "caught" and orow["ب"] == "missed" and orow["خ"] == "false_alarm" and orow["ر"] == "ok" and len(cp["rows"]) == 20, orow
+            assert stv["totals"]["tests"] == 1 and stv["totals"]["small"] is True and stv["totals"]["recall"] == 0.667, stv["totals"]
+            assert req_status(f"/api/sessions/{stj['session_id']}/audio") == 200
+            assert req_status("/api/selftests", token=child4) == 403 and req_status("/api/selftests", token="") == 401
+            assert req_status(f"/api/probes/letters/{stj['session_id']}") == 404, "a self-test is not a child's result"
+            assert jget("/api/labels", TOKENS["admin"])["count"] == labels_before, "a self-test never creates labels"
+            assert jget("/api/eval?group=adult", TOKENS["admin"])["sessions"] == adult_before and jget("/api/eval?group=child", TOKENS["admin"])["sessions"] == 0, "self-tests stay out of the evaluation"
+            assert not any(i_["session_id"] == stj["session_id"] for i_ in inbox()["items"]), "a self-test never reaches the inbox"
+            assert "_selftest" not in {r_["code"] for r_ in jget("/api/students")["students"]}
+            con = sqlite3.connect(str(db_path))
+            assert con.execute("SELECT speaker_group, data_origin FROM sessions WHERE kind='selftest_letters'").fetchall() == [("adult", "selftest")]
+            con.close()
+            dst = jget("/api/selftests", demo_token)
+            assert len(dst["tests"]) == 0 and dst["totals"]["planned_n"] == 0, "demo never carries invented accuracy numbers"
+            assert len(jget("/api/selftests")["tests"]) == 1, "workspaces never mix"
+
+            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure, error_codes, letters_probe, decisions_inbox, student_summary, reread_decision, accuracy_selftest")
         finally:
             if os.name == "nt":  # the venv launcher spawns the real python: kill the whole tree so SQLite files unlock
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)

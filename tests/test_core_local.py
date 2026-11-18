@@ -232,6 +232,36 @@ def test_classifier_smoke() -> None:
     print("[PASS] classifier smoke (33 adult words):", metrics)
 
 
+def test_selftest_and_summary() -> None:
+    """Accuracy self-test comparison and the student summary are pure and honest about small / unreviewed data."""
+    from core import letters, summary
+
+    res = letters.demo_selftest_result("st_t", ["ب", "ث", "ص"], ["ث", "ص"], ["خ"])
+    cmp_ = res["comparison"]
+    assert (cmp_["planned_n"], cmp_["caught"], cmp_["missed"], cmp_["false_alarms"], cmp_["flagged"]) == (3, 2, 1, 1, 3), cmp_
+    assert cmp_["recall"] == 0.667 and cmp_["precision"] == 0.667, cmp_
+    out = {r["letter"]: r["outcome"] for r in cmp_["rows"]}
+    assert out["ب"] == "missed" and out["ث"] == "caught" and out["خ"] == "false_alarm" and out["ر"] == "ok", out
+    none = letters.selftest_compare(res["items"], [])
+    assert none["recall"] is None and none["false_alarms"] == 3, none
+    tot = letters.selftest_totals([{"incomplete": False, "comparison": cmp_}, {"incomplete": True, "comparison": cmp_}])
+    assert tot["tests"] == 1 and tot["planned_n"] == 3 and tot["small"] is True, tot
+    assert letters.selftest_totals([])["recall"] is None
+
+    probe = letters.demo_history_result("c1", "p1", ["ث", "ص"])
+    assert probe["summary"]["correct"] == 18 and probe["summary"]["pending"] == 0, probe["summary"]
+    sess = [
+        {"id": "p1", "kind": letters.PROBE_KIND, "data_origin": "demo", "created_at": 200, "result": probe},
+        {"id": "r1", "kind": "sample", "data_origin": "demo", "created_at": 100, "speaker_group": "adult", "result": {
+            "stage": "analyzed", "events": [{"start": 0, "end": 1}] * 10, "diagnostics": [{"confirmed": None, "code": "omission"}, {"confirmed": None, "code": "substitution"}]}},
+    ]
+    sm = summary.build({"code": "c1"}, sess, [], 300)
+    assert sm["level"]["letters"]["correct"] == 18 and sm["level"]["reading"] == {"id": "r1", "ts": 100, "value": 80, "correct": 8, "total": 10, "auto": True}, sm["level"]
+    assert {e["code"]: (e["count"], e["auto_count"]) for e in sm["errors"]} == {"substitution": (3, 1), "omission": (1, 1)}, sm["errors"]
+    assert sm["plan"]["active"] is None and sm["plan"]["assign_sid"] is None and sm["flags"]["week"] is True, sm["plan"]
+    print("[PASS] selftest comparison + student summary (auto-marked, small-sample flag)")
+
+
 if __name__ == "__main__":
     test_tracker()
     test_adapter()
@@ -239,3 +269,4 @@ if __name__ == "__main__":
     test_closed_loop()
     test_error_codes()
     test_classifier_smoke()
+    test_selftest_and_summary()

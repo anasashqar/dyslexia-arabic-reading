@@ -8,6 +8,11 @@ const PATHS = {
   play: '<path d="M8 5v14l11-7L8 5Z"/>', lines: '<path d="M4 7h16M4 12h16M4 17h10"/>', next: '<path d="m15 6-6 6 6 6"/>',
   dots: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  home: '<path d="M4 11 12 4l8 7v9H4v-9Z"/><path d="M10 20v-6h4v6"/>',
+  user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  warn: '<path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
+  minus: '<path d="M5 12h14"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
 };
 export const Icon = ({ n, s = 22 }) => (
@@ -40,13 +45,16 @@ export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar", { da
 
 export function Spark({ values }) {
   const v = values.filter((x) => x != null);
-  if (v.length < 2) return <div class="muted" style="min-height:60px;display:flex;align-items:center">جلسة واحدة فقط</div>;
+  if (v.length === 0) return <div class="spark" aria-hidden="true" />;
   const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
-  const pts = v.map((x, i) => `${(i / (v.length - 1)) * 200},${52 - ((x - lo) / span) * 44}`).join(" ");
+  const X = (i) => (v.length === 1 ? 100 : 200 - (i / (v.length - 1)) * 200);  // RTL: the oldest session is on the right
+  const Y = (x) => (v.length === 1 || hi === lo ? 30 : 52 - ((x - lo) / span) * 44);
+  const pts = v.map((x, i) => `${X(i)},${Y(x)}`).join(" ");
   return (
     <svg class="spark" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 52H200M0 30H200M0 8H200" stroke="var(--line)" stroke-width="1" fill="none" />
-      <polyline points={pts} stroke="var(--green)" stroke-width="3" fill="none" stroke-linejoin="round" />
+      <path d="M0 52H200M0 8H200" stroke="var(--line)" stroke-width="1" fill="none" vector-effect="non-scaling-stroke" />
+      {v.length > 1 && <polyline points={pts} stroke="var(--green)" stroke-width="3" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
+      {v.length === 1 && <line x1="92" x2="108" y1="30" y2="30" stroke="var(--green)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" />}
     </svg>
   );
 }
@@ -81,6 +89,25 @@ export const codeOf = (d) => d.code || TYPE_CODE[d.error_type] || "substitution"
 export const letterUnread = (it) => it.status === "unread";
 export const letterErr = (it) => (it.teacher && it.teacher.error != null ? it.teacher.error : !letterUnread(it) && it.ok !== true);
 export const letterCode = (it) => (it.teacher && it.teacher.code) || it.code || "unclear";
+
+// Short names for the six skills (the long titles are in the plan card's tooltip)
+export const SKILL = {
+  phonetic_emphatics: "تمييز الأصوات", vowel_diacritics: "الحركات والمدود", visual_dots: "النقاط والرسم",
+  morphological_structure: "الصرف", omission_tracking: "الحذف والإضافة", fluency_hesitation: "الطلاقة",
+};
+export const KIND = { reading: "قراءة نص", letters: "الحروف" };
+export const DECISION = { continue: "استمر", change: "غيّر", refer: "أحِل لمختص" };
+// Status tag of a session row (profile list): the same words as the result page
+export const rowStatus = (r) => {
+  if (r.type === "letters") {
+    if (r.stage === "assigned") return ["بانتظار الطفل", "m"];
+    if (r.incomplete) return ["ناقصة", "a"];
+    return r.pending ? [`يحتاج مراجعتك ${r.pending}`, "a"] : ["راجعتها", ""];
+  }
+  if (r.stage === "analyzed" || r.pending) return [r.pending ? `يحتاج مراجعتك ${r.pending}` : "يحتاج مراجعتك", "a"];
+  return r.stage === "reviewed" ? ["راجعتها", ""] : (STAGE[r.stage] || ["", "m"]);
+};
+export const num = (n) => Number(n).toLocaleString("ar");
 
 export const BAND = { high: "ثقة عالية", medium: "ثقة متوسطة", low: "ثقة منخفضة" };
 

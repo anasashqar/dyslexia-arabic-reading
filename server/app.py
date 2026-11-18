@@ -39,6 +39,7 @@ from core import letters
 from core.adapter import TextAdapter, strip_diacritics
 from core.practice import build_practice_items, clean_target_word
 from core import evaluation
+from core import summary as summary_mod
 from core.skills import ERROR_CODES, SKILL_CURRICULUM, classify_event, code_for_error_type
 from core.storage import Store, get_store
 from core.tracker import SkillTracker
@@ -323,6 +324,7 @@ def _evaluate_pipeline(
             speaker_group=meta.get("speaker_group", "child"),
             data_origin=meta.get("data_origin", "live"),
             audio_path=meta.get("audio_path"),
+            created_at=meta.get("created_at"),
         )
         st.put_practice(session_id, None)  # a fresh analysis never inherits an older practice
     return result
@@ -943,6 +945,28 @@ def mark_seen(session_id: str, claims: dict = Depends(need("teacher"))) -> dict:
     return {"seen": n}
 
 
+REREAD_DECISIONS = ("continue", "change", "refer")
+
+
+class RereadDecisionRequest(BaseModel):
+    decision: str
+
+
+@app.post("/api/sessions/{session_id}/reread-decision")
+def reread_decision(session_id: str, body: RereadDecisionRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """The teacher's call after seeing the re-reading: continue the plan / change it / refer to a specialist. Stored on the reading."""
+    if body.decision not in REREAD_DECISIONS:
+        raise HTTPException(status_code=400, detail="قرار غير صحيح")
+    st = _store(claims)
+    res = st.get_session(session_id)
+    if res is None or res.get("student_id") is None:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    res["reread_decision"] = {"decision": body.decision, "ts": int(time.time())}
+    _resave(st, session_id, res)
+    st.append_history({"kind": "reread_decision", "session_id": session_id, "student_id": res["student_id"], "decision": body.decision})
+    return {"session_id": session_id, "reread_decision": res["reread_decision"]}
+
+
 _SEED_LOCK = threading.Lock()
 
 
@@ -952,7 +976,10 @@ def _ensure_demo_seed(st: Store) -> None:
     c1 waits for a review, c2 has the letters result (seeded by the store), c3 has a task assigned, c4 has a finished
     re-reading. All adult / demo-labelled; ids avoid the `demo*`/`test*` prefixes used for fabricated game demos.
     """
-    if st.ws != "demo" or st.get_meta("inbox_seed"):
+    if st.ws != "demo":
+        return
+    if st.get_meta("inbox_seed"):
+        _seed_demo_history(st)
         return
     with _SEED_LOCK:
         if st.get_meta("inbox_seed"):
@@ -994,6 +1021,100 @@ def _ensure_demo_seed(st: Store) -> None:
         except Exception as exc:  # the demo still works without the seed
             print(f"[demo seed] {exc}")
         st.set_meta("inbox_seed", 1)
+    _seed_demo_history(st)
+
+
+def _seed_demo_history(st: Store) -> None:
+    """Once per demo workspace: older sessions over the last weeks so every profile chart and the progress section have data.
+
+    Everything is synthetic, adult / demo-labelled, and built from the three sample readings (no analysis, no recordings of children).
+    """
+    if st.ws != "demo" or st.get_meta("history_seed"):
+        return
+    with _SEED_LOCK:
+        if st.get_meta("history_seed"):
+            return
+        try:
+            import copy
+
+            for code, grade in (("c1", "الثالث"), ("c2", "الثالث"), ("c3", "الرابع"), ("c4", "الثاني")):  # demo grade labels only
+                st.db.execute("UPDATE students SET grade=? WHERE code=? AND (grade IS NULL OR grade='')", (grade, code))
+            st._commit()
+            now, day = int(time.time()), 86400
+            cases = {c["id"]: c for c in DEMO_DATA["cases"]}
+            tpl: Dict[str, dict] = {}
+
+            def template(case_id: str) -> dict:
+                if case_id not in tpl:
+                    c = cases[case_id]
+                    tpl[case_id] = _evaluate_pipeline(st, student_id="c1", session_id="tpl", events=c["events"], wcpm=c["wcpm"],
+                                                      reference_text=c["reference_text"], next_passage=c["next_passage"], persist=False)
+                return tpl[case_id]
+
+            def reading(code: str, sid: str, days: float, case_id: str, confirmed: int, slow: float, decision: Optional[str] = None,
+                        reread: Optional[tuple] = None, draft: bool = False) -> None:
+                res = copy.deepcopy(template(case_id))
+                res.update(student_id=code, session_id=sid, audio_url="", review_complete=True, stage="done" if reread else "reviewed")
+                for ev in res["events"]:  # a slower or faster reader: the same words, other timing
+                    for k in ("start", "end", "ph_start", "ph_end", "play_start", "play_end"):
+                        if ev.get(k) is not None:
+                            ev[k] = round(ev[k] * slow, 3)
+                tr = st.tracker(code)
+                for i, d in enumerate(res["diagnostics"]):
+                    d["confirmed"] = i < confirmed
+                    d["bkt_applied"] = True
+                    if d["confirmed"]:
+                        tr.update(d["skill_id"], correct=False, session_id=sid)
+                st.save_tracker(code)
+                if decision:
+                    res["reread_decision"] = {"decision": decision, "ts": now - int((days - 1) * day)}
+                ts = now - int(days * day)
+                payload = None
+                if draft:  # the profile's «إسناد تدريب» opens a real draft
+                    payload = _build_practice_payload(sid, code, res["primary_skill"], [d for d in res["diagnostics"] if d["confirmed"]],
+                                                      res["reference_text"])
+                    payload["status"] = "draft"
+                    res["drill"] = payload
+                st.put_session(sid, code, res, kind="sample", speaker_group="adult", data_origin="demo", created_at=ts)
+                if payload:
+                    st.put_practice(sid, payload)
+                if reread:
+                    improved, total = reread
+                    rr = {"session_id": sid, "student_id": code, "wcpm_before": 40.0, "wcpm_after": 46.0, "wcpm_delta": 6.0,
+                          "improved_count": improved, "unmeasured_count": 0, "total_confirmed": total, "comparisons": [],
+                          "seen": True, "reread_session_id": f"{sid}_rr1"}
+                    st.put_session(f"{sid}_rr1", code, rr, kind="reread", speaker_group="adult", data_origin="demo", created_at=ts + 3600)
+
+            def probe(code: str, sid: str, days: float, wrong: List[str]) -> None:
+                st.put_session(sid, code, letters.demo_history_result(code, sid, wrong), kind=letters.PROBE_KIND, speaker_group="adult",
+                               data_origin="demo", created_at=now - int(days * day))
+
+            reading("c1", "c1_h1", 24, "reading_01_errors", 3, 1.25)
+            reading("c1", "c1_h2", 12, "reading_01_errors", 2, 1.1, decision="continue", reread=(1, 2), draft=True)
+            probe("c1", "c1_hl1", 21, ["ب", "ث", "ص", "ض", "ج", "خ", "ق"])
+            probe("c1", "c1_hl2", 9, ["ث", "ص", "ض", "خ", "ق"])
+            reading("c2", "c2_h1", 18, "reading_03_hesitation_repeat", 2, 1.2)
+            reading("c2", "c2_h2", 6, "reading_01_errors", 2, 1.0, decision="change", reread=(1, 2), draft=True)
+            probe("c2", "c2_hl1", 20, ["ب", "ت", "ث", "ص", "ض", "ج", "خ", "ق"])
+            probe("c2", "c2_hl2", 8, ["ب", "ث", "ص", "ض", "ق", "ع"])
+            reading("c3", "c3_h1", 15, "reading_03_hesitation_repeat", 2, 1.15, decision="change", reread=(0, 2))
+            probe("c3", "c3_hl1", 14, ["ب", "ث", "ص", "ض", "ج", "ق"])
+            probe("c3", "c3_hl2", 5, ["ث", "ص", "ض", "ق"])
+            reading("c4", "c4_h1", 20, "reading_01_errors", 3, 1.3)
+            reading("c4", "c4_h2", 10, "reading_03_hesitation_repeat", 1, 1.05, decision="continue", reread=(1, 1))
+            probe("c4", "c4_hl1", 16, ["ث", "ص", "ض", "خ", "ق"])
+            probe("c4", "c4_hl2", 4, ["ص", "ض", "ق"])
+            # no seeded self-tests: an accuracy number must come from a real recording, never from demo data
+        except Exception as exc:  # the demo still works without the history
+            print(f"[demo history] {exc}")
+        st.set_meta("history_seed", 1)
+
+
+def _summary_for(st: Store, student: dict) -> dict:
+    """The profile numbers of one student, derived from the stored sessions (letters seen through the coverage rules)."""
+    sessions = [{**x, "result": _up(st, x["id"], x["result"])} if x["kind"] == letters.PROBE_KIND else x
+                for x in st.list_sessions(student["code"])]
+    return summary_mod.build(student, sessions, _tracker_snapshot(st.tracker(student["code"])), time.time())
 
 
 @app.get("/api/students")
@@ -1002,7 +1123,7 @@ def list_students(claims: dict = Depends(need("teacher"))) -> dict:
     rows = st.students()
     for r in rows:
         every = st.list_sessions(r["code"])
-        mine = [x for x in every if x["kind"] not in ("reread", letters.PROBE_KIND)]
+        mine = [x for x in every if x["kind"] not in ("reread", letters.PROBE_KIND, letters.SELFTEST_KIND)]
         probes = [x for x in every if x["kind"] == letters.PROBE_KIND]
         r["latest"] = None
         r["letters"] = None
@@ -1013,7 +1134,15 @@ def list_students(claims: dict = Depends(need("teacher"))) -> dict:
             pr = _up(st, probes[0]["id"], probes[0]["result"])
             r["letters"] = {"id": probes[0]["id"], "stage": pr.get("stage", "assigned"), "incomplete": bool(pr.get("incomplete")),
                             "pending": (pr.get("summary") or {}).get("pending", 0), "created_at": probes[0]["created_at"]}
+        r.update(summary_mod.compact(_summary_for(st, r)))
     return {"students": rows}
+
+
+@app.get("/api/students/{code}/summary")
+def student_summary(code: str, claims: dict = Depends(need("teacher"))) -> dict:
+    """Level, error patterns, plan, progress and sessions of one student: computed on read from the stored sessions."""
+    st = _store(claims)
+    return _summary_for(st, _require_student(st, code))
 
 
 @app.post("/api/students")
@@ -1533,6 +1662,7 @@ class LettersReviewRequest(BaseModel):
     decisions: List[LetterDecision]
 
 
+SELFTEST_OWNER = "_selftest"
 _VAD_CACHE: dict = {}
 
 
@@ -1595,9 +1725,18 @@ def list_letters(student_id: str, claims: dict = Depends(need("teacher"))) -> di
 
 
 @app.post("/api/probes/letters/{session_id}/audio")
-async def submit_letters(session_id: str, audio: UploadFile = File(...), claims: dict = Depends(need("teacher", "child"))) -> dict:
-    """The child's recording of the grid: analysed in letter mode. The child gets no results back."""
+async def submit_letters(session_id: str, audio: UploadFile = File(...), selftest: str = Form(""), planned: str = Form(""),
+                         claims: dict = Depends(need("teacher", "child"))) -> dict:
+    """The child's recording of the grid: analysed in letter mode. The child gets no results back.
+
+    `selftest=1` (teacher only): the teacher's own recording for the accuracy screen; `planned` lists the letter indexes
+    misread on purpose. It becomes a `selftest_letters` session: never child data, never in the evaluation.
+    """
     st = _store(claims)
+    if selftest == "1":
+        if claims["role"] == "child":
+            raise HTTPException(status_code=403, detail="غير مسموح")
+        return await _record_selftest(st, audio, planned)
     res, meta = _probe(st, session_id)
     _own_student(claims, res["student_id"])
     student = _require_student(st, res["student_id"])
@@ -1628,6 +1767,42 @@ async def submit_letters(session_id: str, audio: UploadFile = File(...), claims:
     st.append_history({"kind": "letters_recorded", "session_id": session_id, "student_id": res["student_id"],
                        "attempt": attempt, "incomplete": cov["incomplete"]})
     return {"session_id": session_id, "stage": "recorded", "retry": bool(cov["incomplete"] and attempt <= letters.MAX_RETRIES)}
+
+
+async def _record_selftest(st: Store, audio: UploadFile, planned: str) -> dict:
+    try:
+        idx = sorted({int(i) for i in json.loads(planned or "[]")})
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="حروف غير صحيحة")
+    if any(i < 0 or i >= len(letters.LETTERS) for i in idx):
+        raise HTTPException(status_code=400, detail="حروف غير صحيحة")
+    wav_bytes = _normalize_to_16k_wav(await audio.read(), Path(audio.filename or "rec.webm").suffix or ".webm")
+    result = _run_aligner_on_wav(wav_bytes, letters.plain_text(), letters.vocalized_text(), "teacher", task="letters")
+    vad = result.get("speech_segments")
+    vad = [(float(a), float(b)) for a, b in vad] if isinstance(vad, list) else None
+    items, cov = letters.score_attempt(result.get("events", []), vad)
+    sid = f"st_{int(time.time() * 1000)}"
+    res = {"selftest": True, "stage": "recorded", "student_id": SELFTEST_OWNER, "session_id": sid, "planned": idx, "items": items,
+           "incomplete": cov["incomplete"], "coverage": cov, "audio_url": f"/api/sessions/{sid}/audio",
+           "comparison": letters.selftest_compare(items, idx)}
+    st.put_session(sid, SELFTEST_OWNER, res, kind=letters.SELFTEST_KIND, speaker_group="adult",
+                   data_origin="demo" if st.ws == "demo" else "selftest", audio_path=st.save_audio(sid, wav_bytes))
+    return {"session_id": sid, "stage": "recorded", "selftest": True, "retry": False}
+
+
+def _selftest_view(st: Store) -> dict:
+    tests = [{"id": x["id"], "ts": x["created_at"], "data_origin": x["data_origin"], "planned": x["result"].get("planned", []),
+              "incomplete": bool(x["result"].get("incomplete")), "comparison": x["result"]["comparison"]}
+             for x in st.sessions_of_kind(letters.SELFTEST_KIND)]
+    return {"tests": tests[:30], "totals": letters.selftest_totals(tests)}
+
+
+@app.get("/api/selftests")
+def list_selftests(claims: dict = Depends(need("teacher"))) -> dict:
+    """The teacher's accuracy self-tests (newest first) and their totals. Kept apart from child data and from the evaluation."""
+    st = _store(claims)
+    _ensure_demo_seed(st)
+    return _selftest_view(st)
 
 
 def _letters_view(st: Store, session_id: str) -> dict:

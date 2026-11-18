@@ -14,6 +14,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from core.skills import ERROR_CODES, code_for_phoneme_kind
 
 PROBE_KIND = "probe_letters"
+SELFTEST_KIND = "selftest_letters"  # the teacher's own accuracy self-test: never child data, never in the evaluation
 FATHA = "َ"
 
 # 4 rows x 5. Fixed non-alphabetical order: a child cannot recite the alphabet song instead of reading,
@@ -398,3 +399,85 @@ def demo_result(student_id: str, session_id: str) -> dict:
     res.update(stage="recorded", demo=True, items=score_events(demo_events(), assess=False))
     res["summary"] = summarize(res["items"])
     return res
+
+
+# ---------------------------------------------------------------- accuracy self-test («الدقة»)
+def selftest_compare(items: List[dict], planned: Sequence[int]) -> dict:
+    """The teacher misreads `planned` letters on purpose; compare with what the system flagged.
+
+    A letter is flagged when the system's own verdict is "not correct" (unread letters are never flagged).
+    caught = planned and flagged | missed = planned, not flagged | false alarm = flagged, not planned.
+    """
+    plan = sorted({int(i) for i in planned if isinstance(i, int) and 0 <= i < len(LETTERS)})
+    rows: List[dict] = []
+    caught = missed = false_alarms = 0
+    for it in items:
+        i = it["index"]
+        is_planned = i in plan
+        unread = is_unread(it)
+        flagged = (not unread) and it.get("ok") is not True
+        if is_planned and flagged:
+            outcome, caught = "caught", caught + 1
+        elif is_planned:
+            outcome, missed = "missed", missed + 1
+        elif flagged:
+            outcome, false_alarms = "false_alarm", false_alarms + 1
+        else:
+            outcome = "ok"
+        rows.append({"index": i, "letter": it["letter"], "vocalized": it["vocalized"], "planned": is_planned, "flagged": flagged,
+                     "unread": unread, "heard": it.get("heard", ""), "outcome": outcome})
+    flagged_n = caught + false_alarms
+    return {
+        "planned_n": len(plan), "caught": caught, "missed": missed, "false_alarms": false_alarms, "flagged": flagged_n,
+        "recall": round(caught / len(plan), 3) if plan else None,
+        "precision": round(caught / flagged_n, 3) if flagged_n else None,
+        "rows": rows,
+    }
+
+
+def selftest_totals(tests: Sequence[dict]) -> dict:
+    """Totals over complete self-tests (each carries `comparison`); incomplete ones are listed but not counted."""
+    use = [t for t in tests if not t.get("incomplete")]
+    planned = sum(t["comparison"]["planned_n"] for t in use)
+    caught = sum(t["comparison"]["caught"] for t in use)
+    flagged = sum(t["comparison"]["flagged"] for t in use)
+    return {
+        "tests": len(use), "planned_n": planned, "caught": caught, "missed": planned - caught,
+        "flagged": flagged, "false_alarms": flagged - caught,
+        "recall": round(caught / planned, 3) if planned else None,
+        "precision": round(caught / flagged, 3) if flagged else None,
+        "small": planned < 20,  # fewer than 20 deliberate errors: a rough picture, not a measurement
+    }
+
+
+def _heard_for(letter: str) -> str:
+    """Another letter of the same confusable set (what a flagged letter was 'heard' as in a synthetic result)."""
+    from core.phonetics import LETTER_TO_CONS
+
+    other = next(c for s in CONFUSABLE_SETS if letter in s["letters"] for c in s["letters"] if c != letter)
+    return f"{LETTER_TO_CONS[other]} a"
+
+
+def demo_history_result(student_id: str, session_id: str, wrong: Sequence[str]) -> dict:
+    """Synthetic (adult / demo) letters result in which `wrong` letters were misread and the teacher confirmed them all."""
+    from core.phonetics import LETTER_TO_CONS
+
+    events = [_demo_event(c, "consonant", _heard_for(c), "high") if c in wrong else _demo_event(c, "ok", f"{LETTER_TO_CONS[c]} a", "high")
+              for c in LETTERS]
+    res = new_probe(student_id, session_id)
+    res.update(stage="recorded", demo=True, items=score_events(events, assess=False))
+    apply_review(res, [{"index": it["index"], "error": True} for it in res["items"] if it.get("ok") is not True])
+    return res
+
+
+def demo_selftest_result(session_id: str, planned: Sequence[str], caught: Sequence[str], false_alarms: Sequence[str]) -> dict:
+    """Synthetic self-test: `caught` (subset of `planned`) and `false_alarms` are the letters the system flagged."""
+    from core.phonetics import LETTER_TO_CONS
+
+    flagged = set(caught) | set(false_alarms)
+    events = [_demo_event(c, "consonant", _heard_for(c), "high") if c in flagged else _demo_event(c, "ok", f"{LETTER_TO_CONS[c]} a", "high")
+              for c in LETTERS]
+    items = score_events(events, assess=False)
+    idx = [LETTERS.index(c) for c in planned]
+    return {"selftest": True, "demo": True, "stage": "recorded", "student_id": "_selftest", "session_id": session_id, "planned": idx,
+            "items": items, "incomplete": False, "audio_url": "", "comparison": selftest_compare(items, idx)}

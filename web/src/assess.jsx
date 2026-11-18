@@ -1,0 +1,75 @@
+import { useEffect, useState } from "preact/hooks";
+import { api, session } from "./api.js";
+import { ErrorBox, Icon, Skeleton, Btn, go, toast, useLoad } from "./ui.jsx";
+
+// «تقييم جديد»: student -> type -> «سلّم للطفل». The task is assigned and the device handed over in one step.
+const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
+
+export function Assess({ code }) {
+  const [data, err] = useLoad(() => api("/api/students"));
+  const [texts] = useLoad(() => api("/api/texts"));
+  const [stu, setStu] = useState(code || "");
+  const [kind, setKind] = useState("");
+  const [textId, setTextId] = useState("");
+  const rows = data ? data.students : null;
+  const me = rows && rows.find((r) => r.code === stu);
+
+  // a task already waiting for the child decides what can be started (the child's own screen follows the newest task)
+  const lettersWaiting = !!(me && me.letters && me.letters.stage === "assigned");
+  const taskWaiting = !!(me && me.latest && ["assigned", "practiced"].includes(me.latest.stage));
+  useEffect(() => { setKind(lettersWaiting ? "letters" : taskWaiting ? "task" : ""); setTextId(""); }, [stu, lettersWaiting, taskWaiting]);
+
+  const ready = !!me && me.consent && (kind === "letters" || kind === "task" || (kind === "read" && textId));
+  const deliver = async () => {
+    try {
+      if (kind === "letters") await api("/api/probes/letters/assign", { method: "POST", body: { student_id: stu } });
+      const r = await api("/api/child-token", { method: "POST", body: { student_id: stu, text_id: kind === "read" ? +textId : null } });
+      session.enterChild(r);
+      go("child");
+    } catch (e) { toast(e.message, true); }
+  };
+  const cards = [...(taskWaiting ? [["task", me.latest.stage === "practiced" ? "إعادة قراءة" : "تدريب", "play"]] : []), ...CARDS];
+
+  return (
+    <div class="body" style="max-width:720px">
+      <h2>تقييم جديد</h2>
+      <ErrorBox msg={err} />
+      {!rows && !err && <Skeleton rows={2} />}
+      {rows && (
+        <>
+          <h3 class="sec">الطالب</h3>
+          {rows.length === 0 && <div class="empty"><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
+          <div class="row" role="group" aria-label="الطالب">
+            {rows.map((r) => (
+              <button class={`btn ${stu === r.code ? "sel" : ""}`} key={r.code} disabled={!r.consent} aria-pressed={stu === r.code}
+                title={r.consent ? "" : "موافقة ولي الأمر مطلوبة"} onClick={() => setStu(r.code)}>{r.code}</button>
+            ))}
+          </div>
+          {me && (
+            <>
+              <h3 class="sec">النوع</h3>
+              <div class="kinds" role="group" aria-label="النوع">
+                {cards.map(([k, t, ic]) => {
+                  const off = (k === "read" && (lettersWaiting || taskWaiting));
+                  return (
+                    <button class={`kind ${kind === k ? "sel" : ""}`} key={k} data-k={k} aria-pressed={kind === k} disabled={off}
+                      title={off ? "مهمة بانتظار الطفل" : ""} onClick={() => setKind(k)}>
+                      <Icon n={ic} s={34} /><b>{t}</b>
+                      {k === "letters" && lettersWaiting && <span class="tag m">مسندة</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {kind === "read" && texts && (
+                <div class="row" role="group" aria-label="النص">
+                  {texts.texts.map((t) => <button class={`btn ${String(textId) === String(t.id) ? "sel" : ""}`} key={t.id} aria-pressed={String(textId) === String(t.id)} onClick={() => setTextId(String(t.id))}>{t.title}</button>)}
+                </div>
+              )}
+              <div class="row"><Btn class="g lg" disabled={!ready} title={ready ? "" : "اختر النوع"} onClick={deliver}><Icon n="lock" s={22} /> سلّم للطفل</Btn></div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
