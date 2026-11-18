@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PORT = 8772;
+const location_is = (url, frag) => url.includes(frag);
 const FAKE_PORT = 8793;
 const BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.SHOTS || join(tmpdir(), "nabrah_shots");
@@ -85,9 +86,7 @@ try {
   await page.getByRole("button", { name: "إسناد" }).click();
   await page.getByRole("heading", { name: "الصف" }).waitFor();
 
-  await page.getByRole("button", { name: "ابدأ" }).first().click();
-  await page.locator("select").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "ابدأ" }).first().click();
+  await page.getByRole("button", { name: "ابدأ" }).first().click();  // a pending task starts directly
   await page.getByRole("heading", { name: "مرحباً" }).waitFor();
   await shot("05_child_welcome");
   await page.getByRole("button", { name: "ابدأ" }).click();
@@ -124,9 +123,7 @@ try {
   await page.getByRole("heading", { name: "الصف" }).waitFor();
   await page.getByText("حروف مسندة").waitFor();
   check(await page.getByText("حروف مسندة").count() === 1, "class list shows the assigned stage tag");
-  await page.locator(".card.row").filter({ hasText: "c3" }).getByRole("button", { name: "ابدأ" }).click();
-  await page.locator("select").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "ابدأ" }).first().click();
+  await page.locator(".card.row").filter({ hasText: "c3" }).getByRole("button", { name: "ابدأ" }).click();  // letters assigned: no text needed
   await page.getByRole("heading", { name: "مرحباً" }).waitFor();
   await page.getByRole("button", { name: "ابدأ" }).click();
   await page.locator(".lgrid.child .lcell").first().waitFor();
@@ -146,9 +143,9 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(2300);
   await page.mouse.up();
-  await page.getByRole("heading", { name: "الصف" }).waitFor();
-  await page.locator(".card.row").filter({ hasText: "c3" }).getByRole("link", { name: /حروف/ }).click();
+  // holding «المعلم» on the end screen opens the result just recorded
   await page.getByRole("heading", { name: "الحروف" }).waitFor();
+  check(location_is(await page.url(), "#/letters/"), "teacher button opens the letters result directly");
   await page.locator(".lcell").first().waitFor();
   check(await page.locator(".lcell").count() === 20 && await page.locator('.lcell[data-s="err"]').count() === 1, "teacher result grid: 20 letters, one flagged");
   await shot("12_teacher_letters");

@@ -12,9 +12,11 @@ export function Class() {
   const [textId, setTextId] = useState("");
   const rows = data ? data.students : null;
 
-  const start = async () => {
+  // a pending task (letters, practice, reread) starts directly: no text to choose
+  const hasTask = (r) => (r.letters && r.letters.stage === "assigned") || (r.latest && ["assigned", "practiced"].includes(r.latest.stage));
+  const start = async (code) => {
     try {
-      const r = await api("/api/child-token", { method: "POST", body: { student_id: starting, text_id: textId ? +textId : null } });
+      const r = await api("/api/child-token", { method: "POST", body: { student_id: code || starting, text_id: !code && textId ? +textId : null } });
       session.enterChild(r);
       go("child");
     } catch (e) { toast(e.message, true); }
@@ -35,7 +37,7 @@ export function Class() {
             <option value="">اختر نصاً</option>
             {texts.texts.map((t) => <option value={t.id}>{t.title}</option>)}
           </select>
-          <div class="row"><Btn class="g" disabled={!textId} title={textId ? "" : "اختر نصاً أولاً"} onClick={start}>ابدأ</Btn><button class="btn" onClick={() => setStarting(null)}>إلغاء</button></div>
+          <div class="row"><Btn class="g" disabled={!textId} title={textId ? "" : "اختر نصاً أولاً"} onClick={() => start()}>ابدأ</Btn><button class="btn" onClick={() => setStarting(null)}>إلغاء</button></div>
         </div>
       )}
       <div style="display:flex;flex-direction:column;gap:10px">
@@ -47,7 +49,7 @@ export function Class() {
               {!r.consent && <span class="tag a">موافقة ناقصة</span>}
               <a class={`tag ${cls}`} style="text-decoration:none" href={r.latest && r.latest.stage === "analyzed" ? `#/review/${r.latest.id}` : `#/student/${r.code}`}>{label}{r.latest && r.latest.pending ? ` ${r.latest.pending}` : ""}</a>
               {r.letters && <a class={`tag ${r.letters.stage === "recorded" && r.letters.pending ? "a" : "m"}`} style="text-decoration:none" href={`#/letters/${r.letters.id}`}><Icon n="grid" s={14} />{r.letters.stage === "assigned" ? "حروف مسندة" : r.letters.pending ? `حروف ${r.letters.pending}` : "حروف"}</a>}
-              <button class="btn g sp" disabled={!r.consent} onClick={() => setStarting(r.code)}>ابدأ</button>
+              <button class="btn g sp" disabled={!r.consent} onClick={() => (hasTask(r) ? start(r.code) : setStarting(r.code))}>ابدأ</button>
             </div>
           );
         })}

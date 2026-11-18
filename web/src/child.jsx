@@ -6,11 +6,18 @@ import { Art, Icon, speak, toast } from "./ui.jsx";
 const MIMES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
 const SAFE = ["اليوم", "هنا", "جميل"];
 
-function LockButton({ onExit }) {
+// Teacher exit: visible, but needs a 1.2s hold so a child does not leave by accident.
+function LockButton({ onExit, big = false }) {
   const t = useRef(null);
-  const down = () => { t.current = setTimeout(onExit, 2000); };
-  const up = () => clearTimeout(t.current);
-  return <button class="btn ico" aria-label="المعلم (اضغط مطولاً)" title="اضغط مطولاً للخروج" onPointerDown={down} onPointerUp={up} onPointerLeave={up}><Icon n="lock" /></button>;
+  const [hold, setHold] = useState(false);
+  const down = () => { setHold(true); t.current = setTimeout(() => { setHold(false); onExit(); }, 1200); };
+  const up = (tap) => { if (hold && tap) toast("اضغط مطولاً"); setHold(false); clearTimeout(t.current); };
+  return (
+    <button class={`btn hold ${big ? "g lg" : "sm"} ${hold ? "on" : ""}`} aria-label="المعلم (اضغط مطولاً)" title="اضغط مطولاً"
+      onPointerDown={down} onPointerUp={() => up(true)} onPointerLeave={() => up(false)}>
+      <Icon n="lock" s={big ? 22 : 16} /> المعلم
+    </button>
+  );
 }
 
 function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/api/analyze-live" }) {
@@ -151,7 +158,7 @@ export default function Child({ s, onExit }) {
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
   const start = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
-  const lock = <div class="row" style="width:100%"><LockButton onExit={onExit} /></div>;
+  const lock = <div class="row" style="width:100%"><LockButton onExit={() => onExit()} /></div>;
 
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;
@@ -166,7 +173,7 @@ export default function Child({ s, onExit }) {
     return (
       <>
         <div class="body" style="gap:14px">
-          <div class="row"><LockButton onExit={onExit} /><button class={`btn ico ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-label="تركيز السطر" title="تركيز السطر"><Icon n="lines" /></button></div>
+          <div class="row"><LockButton onExit={() => onExit()} /><button class={`btn ico ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-label="تركيز السطر" title="تركيز السطر"><Icon n="lines" /></button></div>
           {re && <h2 class="center">اقرأ الجملة مرة ثانية</h2>}
           <div class="card" style="padding:18px"><div class={`big ${lf ? "lf" : ""}`}>{words.map((w) => <span class="word">{w} </span>)}</div></div>
         </div>
@@ -175,14 +182,15 @@ export default function Child({ s, onExit }) {
       </>
     );
   }
-  if (screen === "letters") return <LetterGrid st={st} onDone={() => setScreen("lthanks")} lock={<LockButton onExit={onExit} />} />;
-  if (screen === "lthanks") return <div class="body center pat" style="justify-content:center;gap:12px">{lock}<Art n="mascot-cheer" w={210} /><h2 style="font-size:2.2rem">أحسنت</h2><div class="muted">سلّم الجهاز للمعلم</div></div>;
-  if (screen === "thanks") return <div class="body center pat" style="justify-content:center;gap:14px">{lock}<Art n="mascot-reading" w={210} /><h2 style="font-size:2rem">شكراً</h2><div class="muted">سلّم الجهاز للمعلم</div></div>;
+  if (screen === "letters") return <LetterGrid st={st} onDone={() => setScreen("lthanks")} lock={<LockButton onExit={() => onExit()} />} />;
+  // end screens: the teacher button is the main action and opens the result just recorded
+  if (screen === "lthanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2.2rem">أحسنت</h2><LockButton big onExit={() => onExit(`letters/${st.session_id}`)} /></div>;
+  if (screen === "thanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-reading" w={210} /><h2 style="font-size:2rem">شكراً</h2><LockButton big onExit={() => onExit(base ? `review/${base}` : null)} /></div>;
   if (screen === "drill") return <Drill s={s} sid={st.session_id} onFinish={async (pr, trials) => {
     try {
       if (trials.length) await api("/api/drill/submit", { method: "POST", body: { student_id: s.student, session_id: st.session_id, skill_id: pr.skill_id, trials } });
       setSt({ ...st, mode: "reread" }); setScreen("reread");
     } catch (e) { toast(e.message, true); }
   }} />;
-  return <div class="body center pat" style="justify-content:center;gap:12px">{lock}<Art n="mascot-cheer" w={210} /><h2 style="font-size:2rem">أحسنت</h2><Art n="plant-stages" w={260} /></div>;
+  return <div class="body center pat" style="justify-content:center;gap:12px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2rem">أحسنت</h2><Art n="plant-stages" w={260} /><LockButton big onExit={() => onExit(`student/${s.student}`)} /></div>;
 }

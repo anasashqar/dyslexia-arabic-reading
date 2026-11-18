@@ -147,3 +147,8 @@ h2:focus { outline: none; }
 .lcell.sel { box-shadow: 0 0 0 3px var(--purple); }
 .lgrid.child .lcell { font-size: 3.4rem; min-height: 112px; color: var(--ink); display: flex; align-items: center; justify-content: center; }
 @media (max-width: 480px) { .lgrid.child .lcell { font-size: 2.6rem; min-height: 84px; } .lgrid { gap: 6px; } }
+
+/* teacher exit: fills while held */
+.btn.hold { position: relative; overflow: hidden; }
+.btn.hold::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .18; transform: scaleX(0); transform-origin: right; }
+.btn.hold.on::after { transform: scaleX(1); transition: transform 1.2s linear; }

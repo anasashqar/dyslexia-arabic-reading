@@ -66,7 +66,7 @@ function App() {
   }, [parts.join("/")]);
 
   if (!s) return <Shell><Login onDone={() => { go("class"); force((x) => x + 1); }} /></Shell>;
-  if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={() => { session.exitChild(); go("class"); force((x) => x + 1); }} /></Shell>;
+  if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "class"); force((x) => x + 1); }} /></Shell>;
   if (page === "login") { go("class"); return null; }
 
   let view;
