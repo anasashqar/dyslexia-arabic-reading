@@ -192,5 +192,5 @@ export default function Child({ s, onExit }) {
       setSt({ ...st, mode: "reread" }); setScreen("reread");
     } catch (e) { toast(e.message, true); }
   }} />;
-  return <div class="body center pat" style="justify-content:center;gap:12px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2rem">أحسنت</h2><Art n="plant-stages" w={260} /><LockButton big onExit={() => onExit(`student/${s.student}`)} /></div>;
+  return <div class="body center pat" style="justify-content:center;gap:12px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2rem">أحسنت</h2><Art n="plant-stages" w={260} /><LockButton big onExit={() => onExit()} /></div>;
 }

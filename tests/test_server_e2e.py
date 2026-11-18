@@ -94,10 +94,11 @@ def tone_wav(seconds: float = 1.5) -> bytes:
     return path.read_bytes()
 
 
-def post_audio(path: str, data: bytes, token: str) -> tuple[int, bytes]:
+def post_audio(path: str, data: bytes, token: str, fields: dict | None = None) -> tuple[int, bytes]:
     boundary = "----nabrahtestboundary"
+    extra = "".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in (fields or {}).items())
     head = f'--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="rec.wav"\r\nContent-Type: audio/wav\r\n\r\n'
-    body = head.encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    body = extra.encode("utf-8") + head.encode() + data + f"\r\n--{boundary}--\r\n".encode()
     r = urllib.request.Request(f"{BASE}{path}", data=body, headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
     try:
         with urllib.request.urlopen(r, timeout=30) as resp:
@@ -499,7 +500,60 @@ def main() -> None:
             assert dres["session"]["demo"] is True and dres["meta"]["data_origin"] == "demo" and dres["meta"]["speaker_group"] == "adult", dres["meta"]
             assert dres["session"]["summary"]["correct"] == 15 and dres["session"]["audio_url"] == ""
 
-            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure, error_codes, letters_probe")
+            # ---------------- teacher inbox «القرارات»: derived from stored data, items vanish when resolved
+            def inbox(token: str | None = None) -> dict:
+                return json.loads(req("/api/decisions", token=token)[1].decode("utf-8"))
+
+            def find(box: dict, typ: str, sid: str) -> dict | None:
+                return next((i for i in box["items"] if i["type"] == typ and i["session_id"] == sid), None)
+
+            assert req_status("/api/decisions", token="") == 401 and req_status("/api/decisions", token=child4) == 403, "teacher only"
+            box = inbox()
+            lit = find(box, "letters", lsid)  # one flagged letter (ض) is still undecided after the partial review above
+            assert lit and lit["count"] == 1 and lit["student_id"] == "c4" and lit["target"] == f"#/letters/{lsid}", lit
+            assert {"type", "student_id", "session_id", "count", "ts", "target"} <= set(lit)
+            assert [i["ts"] for i in box["items"]] == sorted(i["ts"] for i in box["items"]), "oldest first"
+            waiting0 = box["waiting_child"]
+
+            req("/api/cases/reading_01_errors/evaluate", {"student_id": "c2", "session_id": "sx"})
+            box = inbox()
+            rev = find(box, "review", "sx")
+            assert rev and rev["count"] == 3 and rev["student_id"] == "c2" and rev["target"] == "#/review/sx", rev
+
+            req("/api/probes/letters/assign", {"student_id": "c3"})
+            assert inbox()["waiting_child"] == waiting0 + 1, "an assigned task counts as waiting for the child"
+
+            # deciding the last flagged letter resolves the letters item
+            rv2 = json.loads(req(f"/api/probes/letters/{lsid}/review", {"decisions": [{"index": ix["ض"], "error": True}]})[1].decode("utf-8"))["session"]
+            assert rv2["summary"]["pending"] == 0
+            assert find(inbox(), "letters", lsid) is None, "decided letters leave the inbox"
+
+            # confirming the reading resolves the review item
+            req("/api/confirm", {"session_id": "sx", "student_id": "c2", "decisions": [{"diag_index": i, "confirmed": True} for i in range(3)]})
+            assert find(inbox(), "review", "sx") is None, "reviewed readings leave the inbox"
+
+            # a finished re-reading appears as a result until the teacher opens the report
+            code, raw = post_audio("/api/analyze-live", tone_wav(), TOKENS["teacher"], {
+                "reference_text": cases_data["cases"][0]["reference_text"], "student_id": "c2", "is_reread": "1", "base_session_id": "sx"})
+            assert code == 200 and "reread_session_id" in json.loads(raw.decode("utf-8")), (code, raw[:200])
+            res_item = find(inbox(), "result", "sx")
+            assert res_item and res_item["target"] == "#/report/sx" and res_item["total"] == 3, res_item
+            s, rep = req("/api/sessions/sx")
+            assert find(inbox(), "result", "sx") is not None, "reading the data alone does not mark it seen"
+            assert req_status("/api/sessions/sx/seen", {}, token=child4) == 403 and req_status("/api/sessions/nope/seen", {}) == 404
+            assert json.loads(req("/api/sessions/sx/seen", {})[1].decode("utf-8"))["seen"] == 1
+            assert find(inbox(), "result", "sx") is None, "an opened result leaves the inbox"
+            assert json.loads(req("/api/sessions/sx/seen", {})[1].decode("utf-8"))["seen"] == 0, "idempotent"
+            assert len(json.loads(req("/api/sessions/sx")[1].decode("utf-8"))["rereads"]) == 1, "nothing is lost"
+
+            # the demo workspace starts with a non-empty inbox, all labelled adult/demo, and never mixes with the real one
+            dbox = inbox(demo_token)
+            assert {i["type"] for i in dbox["items"]} == {"review", "letters", "result"} and dbox["waiting_child"] == 1, dbox
+            assert all(i["data_origin"] == "demo" for i in dbox["items"]), dbox
+            assert not any(i["session_id"].endswith("_inbox") for i in inbox()["items"]), "seed stays in the demo workspace"
+            assert len(json.loads(req("/api/students", token=demo_token)[1].decode("utf-8"))["students"]) == 4
+
+            print("[PASS] e2e server tests: UI, eval_01, teacher_confirm, disk_persistence, students_consent, history, game_contract_api, eval_03, drill_submit, reread_transfer, disclosure, error_codes, letters_probe, decisions_inbox")
         finally:
             if os.name == "nt":  # the venv launcher spawns the real python: kill the whole tree so SQLite files unlock
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)

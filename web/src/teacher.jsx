@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, audioUrl, session } from "./api.js";
+import { NextBar, goNext } from "./decisions.jsx";
 import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, CODE, CODES, codeOf, letterErr, letterCode, BAND, opsText, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
 
 const Err = ErrorBox;
@@ -375,6 +376,7 @@ export function Letters({ sid }) {
               </Fold>
             </div>
           )}
+          {sm.pending === 0 && <NextBar sid={sid} />}
         </>
       )}
     </div>
@@ -391,7 +393,7 @@ export function Assign({ sid }) {
   const chosen = pick || items.map((i) => i.item_id);
   const toggle = (id) => setPick(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const send = async () => {
-    try { await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: chosen } }); ok(`أُسند ${chosen.length} ${chosen.length === 1 ? "كلمة" : "كلمات"} للتدريب`); go("class"); }
+    try { await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: chosen } }); ok(`أُسند ${chosen.length} ${chosen.length === 1 ? "كلمة" : "كلمات"} للتدريب`); await goNext(sid); }
     catch (e) { toast(e.message, true); }
   };
   return (
@@ -483,6 +485,12 @@ export function Report({ sid }) {
   const [data, err] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
   const [tab, setTab] = useState("t");
   const [ack, setAck] = useState(false);
+  const [marked, setMarked] = useState(false);
+  useEffect(() => {
+    if (!data) return;
+    if (!data.rereads.some((r) => !r.seen)) { setMarked(true); return; }
+    api(`/api/sessions/${sid}/seen`, { method: "POST", body: {} }).catch(() => {}).then(() => setMarked(true));
+  }, [data]);
   if (err) return <div class="body"><Err msg={err} /></div>;
   if (!data) return <div class="body"><Skeleton rows={3} /></div>;
   const res = data.session, sm = data.summary;
@@ -519,6 +527,7 @@ export function Report({ sid }) {
           <label class="chk no-print"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>راجعه المعلم</span></label>
         </div>
       )}
+      {marked && data.rereads.length > 0 && <NextBar sid={sid} />}
     </div>
   );
 }

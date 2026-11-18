@@ -31,6 +31,7 @@ a { color: var(--purple-ink); }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 800; font-size: 1.25rem; color: #fff; text-decoration: none; }
 .bar nav { display: flex; gap: 4px; flex-wrap: wrap; margin-inline-start: auto; align-items: center; }
 .bar nav a, .bar nav button { color: #fff; text-decoration: none; font-size: 0.88rem; padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); border: 0; min-height: 36px; display: inline-flex; align-items: center; gap: 4px; }
+.bar nav .badge { background: #8a3b00; color: #fff; border: 1.5px solid #fff; border-radius: 999px; min-width: 22px; height: 22px; padding: 0 6px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .bar nav .on { background: #fff; color: var(--green-ink); font-weight: 600; }
 .bar.pu nav .on { color: var(--purple-ink); }
 .menu { position: absolute; top: 100%; inset-inline-start: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); z-index: 20; min-width: 190px; display: flex; flex-direction: column; }
@@ -63,6 +64,11 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--green); 
 table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 th, td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+a.dec { text-decoration: none; color: inherit; min-height: 64px; transition: transform 0.08s ease, background-color 0.15s ease; }
+a.dec:hover { background: var(--mint); }
+a.dec:active { transform: scale(0.99); }
+a.dec .code { font-size: 1.3rem; min-width: 48px; }
+a.dec svg { color: var(--muted); }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px; text-align: center; color: var(--muted); }
 .empty img { width: 180px; }
 .toast { position: fixed; inset-inline: 16px; bottom: 90px; max-width: 420px; margin-inline: auto; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 12px; font-size: 0.9rem; text-align: center; z-index: 50; }

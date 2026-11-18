@@ -63,6 +63,51 @@ try {
 
   await page.goto(`${BASE}/`);
   await page.getByRole("button", { name: "تجربة" }).click();
+  // ---- the teacher's home is «القرارات»: the seeded demo inbox is not empty, every card is one tap
+  await page.getByRole("heading", { name: "القرارات" }).waitFor();
+  await page.locator("a.dec").first().waitFor();
+  await shot("00_decisions");
+  check(await page.getByRole("link", { name: /القرارات/ }).first().isVisible() && location_is(page.url(), "#/") , "login lands on «القرارات»");
+  const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
+  check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "demo inbox is not empty: review, letters, result");
+  check(await page.locator("a.dec", { hasText: "بالغ / تجريبي" }).count() === types.length, "demo inbox cards are labelled adult / demo");
+  const badge = async () => (await page.locator(".bar nav .badge").count()) ? Number((await page.locator(".bar nav .badge").first().innerText()).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))) : 0;
+  check(await badge() === types.length, "nav badge counts the waiting decisions");
+  check(await page.getByRole("link", { name: /بانتظار الطفل/ }).getAttribute("href") === "#/class", "muted line: waiting child links to the class");
+  // review card -> review screen -> decide -> assign -> next decision (never a dead end)
+  await page.locator('a.dec[data-type="review"]').click();
+  await page.getByRole("heading", { name: "مراجعة" }).waitFor();
+  await page.getByRole("button", { name: "اعتماد البقية" }).click();
+  await page.getByRole("button", { name: "التدريب" }).click();
+  await page.getByRole("heading", { name: "التدريب" }).waitFor();
+  await page.getByRole("button", { name: "إسناد" }).click();
+  await page.waitForFunction(() => /#\/(letters|report)\//.test(location.hash));
+  check(true, "after assigning, the next inbox decision opens");
+  await page.getByRole("link", { name: /القرارات/ }).first().click();
+  await page.getByRole("heading", { name: "القرارات" }).waitFor();
+  await page.locator("a.dec").first().waitFor();
+  check(await page.locator('a.dec[data-type="review"]').count() === 0 && await badge() === types.length - 1, "decided review is gone, badge drops");
+  // result card -> report (marks it seen) -> «التالي» -> letters: decide every flagged letter -> back to «القرارات»
+  await page.locator('a.dec[data-type="result"]').click();
+  await page.getByRole("heading", { name: "التقرير" }).waitFor();
+  await shot("00b_report_next");
+  await page.locator("a[data-next]").waitFor();
+  check(await page.locator("a[data-next]").getAttribute("data-next") === "1", "report offers «التالي» while a decision waits");
+  await page.locator("a[data-next]").click();
+  await page.getByRole("heading", { name: "الحروف" }).waitFor();
+  await page.locator(".lcell").first().waitFor();
+  for (let i = 0; i < 8 && !(await page.locator("a[data-next]").count()); i++) {
+    await page.locator(".card").getByRole("button", { name: "خطأ", exact: true }).click();
+    await page.waitForTimeout(450);
+  }
+  await page.locator("a[data-next]").waitFor();
+  check(await page.locator("a[data-next]").getAttribute("data-next") === "0" && (await page.locator("a[data-next]").innerText()).trim() === "القرارات", "last decision done: button returns to «القرارات»");
+  await page.locator("a[data-next]").click();
+  await page.getByRole("heading", { name: "القرارات" }).waitFor();
+  await page.getByText("لا قرارات").waitFor();
+  check(await page.locator("a.dec").count() === 0 && await badge() === 0, "all resolved: empty state, no badge");
+  await shot("00c_decisions_empty");
+  await page.locator(".empty").getByRole("link", { name: "الصف" }).click();
   await page.getByRole("heading", { name: "الصف" }).waitFor();
   await shot("01_class");
   check(await page.getByText("تجريبي").first().isVisible(), "demo workspace is labelled");
@@ -84,6 +129,8 @@ try {
   check(await page.locator("input[type=checkbox]").count() >= 1, "assign lists confirmed items");
   await shot("04_assign");
   await page.getByRole("button", { name: "إسناد" }).click();
+  await page.getByRole("heading", { name: "القرارات" }).waitFor();  // nothing else waits: back to the inbox
+  await page.locator(".bar nav").getByRole("link", { name: "الصف", exact: true }).click();
   await page.getByRole("heading", { name: "الصف" }).waitFor();
 
   await page.getByRole("button", { name: "ابدأ" }).first().click();  // a pending task starts directly
@@ -109,6 +156,8 @@ try {
   await page.goto(`${BASE}/`);
   await page.reload();
   await page.getByRole("button", { name: "تجربة" }).click();
+  await page.getByRole("heading", { name: "القرارات" }).waitFor();
+  await page.locator(".bar nav").getByRole("link", { name: "الصف", exact: true }).click();
   await page.getByRole("heading", { name: "الصف" }).waitFor();
   await page.getByRole("link", { name: /حروف/ }).first().waitFor();
   check(await page.getByRole("link", { name: /حروف/ }).count() >= 1, "class list: the seeded demo letters result shows a stage tag");
@@ -119,7 +168,7 @@ try {
   await shot("09_student_letters_assigned");
   check(true, "teacher assigns الحروف with one button");
 
-  await page.getByRole("link", { name: "الصف", exact: true }).click();
+  await page.locator(".bar nav").getByRole("link", { name: "الصف", exact: true }).click();
   await page.getByRole("heading", { name: "الصف" }).waitFor();
   await page.getByText("حروف مسندة").waitFor();
   check(await page.getByText("حروف مسندة").count() === 1, "class list shows the assigned stage tag");
@@ -152,6 +201,8 @@ try {
   await page.getByRole("button", { name: "سليم", exact: true }).click();
   await page.waitForFunction(() => document.querySelector(".card b")?.textContent.trim() === "20/20");
   check(await page.locator('.lcell[data-s="err"]').count() === 0, "teacher marks the flagged letter fine: 20/20");
+  await page.locator("a[data-next]").waitFor();
+  check(await page.locator("a[data-next]").getAttribute("data-next") === "0", "the child's result left the inbox once decided");
 
   // the seeded demo result (c2): open it, change one code, it persists after reload
   await go_to(page, `${BASE}/#/class`);

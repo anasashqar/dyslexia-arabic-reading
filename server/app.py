@@ -9,6 +9,7 @@ import os
 import statistics
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -429,6 +430,7 @@ def login_google(body: GoogleLoginRequest, request: Request) -> dict:
 @app.post("/api/login/demo")
 def login_demo() -> dict:
     """Public demo: sample data only, a separate workspace with no real child data."""
+    _ensure_demo_seed(get_store("demo"))
     return auth.demo_session()
 
 
@@ -872,6 +874,126 @@ def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
         "reread_events": reread_events,
         "skills": _tracker_snapshot(tracker),
     }
+
+
+# ---------------------------------------------------------------- teacher inbox («القرارات»)
+def _decision_items(st: Store) -> tuple:
+    """What waits for the teacher, derived from the stored sessions (nothing is duplicated): oldest first.
+
+    review: a reading in stage `analyzed` | letters: a recorded grid with flagged letters still undecided |
+    result: a re-reading comparison the teacher has not opened yet (`seen` is set by POST /api/sessions/{id}/seen).
+    Also counts the children whose assigned task is not done yet.
+    """
+    items: List[dict] = []
+    waiting = 0
+    for stu in st.students():
+        code = stu["code"]
+        every = st.list_sessions(code)
+        mine = [x for x in every if x["kind"] not in ("reread", letters.PROBE_KIND)]
+        probes = [x for x in every if x["kind"] == letters.PROBE_KIND]
+        for x in mine:
+            res = x["result"]
+            if res.get("stage", "analyzed") == "analyzed":
+                pending = sum(1 for d in (res.get("diagnostics") or []) if d.get("confirmed") is None)
+                items.append({"type": "review", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
+                              "target": f"#/review/{x['id']}", "data_origin": x["data_origin"]})
+        for x in probes:
+            res = x["result"]
+            pending = (res.get("summary") or {}).get("pending", 0)
+            if res.get("stage") == "recorded" and pending > 0:
+                items.append({"type": "letters", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
+                              "target": f"#/letters/{x['id']}", "data_origin": x["data_origin"]})
+        fresh: Dict[str, dict] = {}
+        for x in sorted((y for y in every if y["kind"] == "reread"), key=lambda y: y["created_at"]):
+            res = x["result"]
+            base = res.get("session_id")
+            if base and not res.get("seen") and base not in fresh:
+                fresh[base] = {"type": "result", "student_id": code, "session_id": base, "count": res.get("improved_count", 0),
+                               "total": res.get("total_confirmed", 0), "ts": x["created_at"], "target": f"#/report/{base}",
+                               "data_origin": x["data_origin"]}
+        items += list(fresh.values())
+        if (probes and probes[0]["result"].get("stage") == "assigned") or (mine and mine[0]["result"].get("stage") in ("assigned", "practiced")):
+            waiting += 1
+    items.sort(key=lambda i: i["ts"])
+    return items, waiting
+
+
+@app.get("/api/decisions")
+def list_decisions(claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    _ensure_demo_seed(st)
+    items, waiting = _decision_items(st)
+    return {"items": items, "waiting_child": waiting}
+
+
+@app.post("/api/sessions/{session_id}/seen")
+def mark_seen(session_id: str, claims: dict = Depends(need("teacher"))) -> dict:
+    """The teacher opened the report: its re-reading results leave the inbox."""
+    st = _store(claims)
+    res = st.get_session(session_id)
+    if res is None:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    n = 0
+    for r in st.list_sessions(res["student_id"]):
+        if r["kind"] == "reread" and r["id"].startswith(f"{session_id}_rr") and not r["result"].get("seen"):
+            r["result"]["seen"] = True
+            st.put_session(r["id"], res["student_id"], r["result"], kind=r["kind"], speaker_group=r["speaker_group"],
+                           data_origin=r["data_origin"])
+            n += 1
+    return {"seen": n}
+
+
+_SEED_LOCK = threading.Lock()
+
+
+def _ensure_demo_seed(st: Store) -> None:
+    """Once per demo workspace: one child in each stage of the loop so the inbox is never empty for the committee.
+
+    c1 waits for a review, c2 has the letters result (seeded by the store), c3 has a task assigned, c4 has a finished
+    re-reading. All adult / demo-labelled; ids avoid the `demo*`/`test*` prefixes used for fabricated game demos.
+    """
+    if st.ws != "demo" or st.get_meta("inbox_seed"):
+        return
+    with _SEED_LOCK:
+        if st.get_meta("inbox_seed"):
+            return
+        try:
+            claims = {"role": "teacher", "ws": "demo"}
+            cases = {c["id"]: c for c in DEMO_DATA["cases"]}
+
+            def analyse(code: str, case_id: str) -> str:
+                sid, case = f"{code}_inbox", cases[case_id]
+                if st.get_session(sid) is None and st.get_student(code):
+                    _evaluate_pipeline(st, student_id=code, session_id=sid, events=case["events"], wcpm=case["wcpm"],
+                                       reference_text=case["reference_text"], next_passage=case["next_passage"],
+                                       audio_url=f"/api/cases/{case_id}/audio", update_bkt=False,
+                                       meta={"kind": "sample", "speaker_group": "adult", "data_origin": "demo"})
+                    return sid
+                return ""
+
+            def confirm_all(code: str, sid: str) -> None:
+                n = len(st.get_session(sid)["diagnostics"])
+                confirm_diagnostics(ConfirmRequest(session_id=sid, student_id=code,
+                                                   decisions=[ConfirmDecision(diag_index=i, confirmed=True) for i in range(n)]), claims)
+
+            analyse("c1", "reading_01_errors")
+            sid = analyse("c3", "reading_01_errors")
+            if sid:
+                confirm_all("c3", sid)
+                assign_practice(sid, AssignRequest(item_ids=None), claims)
+            sid = analyse("c4", "reading_03_hesitation_repeat")
+            if sid:
+                confirm_all("c4", sid)
+                assign_practice(sid, AssignRequest(item_ids=None), claims)
+                words = [d["clean_word"] for d in st.get_session(sid)["diagnostics"] if d.get("clean_word")]
+                events = [{"word": w, "status": "ok" if i % 2 == 0 else "mismatch_or_disfluent"} for i, w in enumerate(dict.fromkeys(words))]
+                res = compare_reread(st, RereadCompareRequest(session_id=sid, student_id="c4", reread_events=events, reread_wcpm=48.0))
+                rid = f"{sid}_rr{int(time.time() * 1000)}"
+                res["reread_session_id"] = rid
+                st.put_session(rid, "c4", res, kind="reread", speaker_group="adult", data_origin="demo")
+        except Exception as exc:  # the demo still works without the seed
+            print(f"[demo seed] {exc}")
+        st.set_meta("inbox_seed", 1)
 
 
 @app.get("/api/students")
