@@ -112,3 +112,26 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
 }
 
 .invert { filter: brightness(0) invert(1); }
+
+/* Details: press feedback, spinner, skeletons, view fade */
+.btn { transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+.btn:active:not([disabled]) { transform: scale(0.97); }
+.btn:hover:not([disabled]):not(.p):not(.g) { background: var(--mint); }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-inline-end-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.skel { height: 58px; border-radius: 16px; background: linear-gradient(90deg, var(--line), var(--mint), var(--line)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.view { animation: fade 0.18s ease both; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.toast { display: flex; gap: 6px; align-items: center; justify-content: center; animation: fade 0.18s ease both; }
+.wchip { transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease; }
+.wchip:active { transform: scale(0.96); }
+.opt { transition: transform 0.1s ease, background-color 0.2s ease; }
+.opt:active:not([disabled]) { transform: scale(0.96); }
+.opt.right { animation: pop 0.35s ease; }
+@keyframes pop { 40% { transform: scale(1.06); } }
+.rec-label { font-weight: 600; color: var(--amber); min-height: 28px; }
+.progress { height: 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--green); transition: width 0.3s ease; }
+h2:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .view, .toast, .spin, .skel, .opt.right { animation: none; } .btn, .wchip, .opt { transition: none; } }

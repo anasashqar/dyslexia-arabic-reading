@@ -28,10 +28,11 @@ export function Fold({ label, children }) {
 // Toast: one short line, auto-hides.
 let pushToast = () => {};
 export const toast = (msg, err = false) => pushToast({ msg, err });
+export const ok = (msg) => pushToast({ msg, err: false, check: true });
 export function Toaster() {
   const [t, setT] = useState(null);
   useEffect(() => { pushToast = (v) => { setT(v); setTimeout(() => setT(null), 2400); }; }, []);
-  return t ? <div class={`toast ${t.err ? "err" : ""}`} role="status">{t.msg}</div> : null;
+  return t ? <div class={`toast ${t.err ? "err" : ""}`} role={t.err ? "alert" : "status"}>{t.check && <Icon n="chk" s={16} />} {t.msg}</div> : null;
 }
 
 export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar", { day: "numeric", month: "numeric" });
@@ -73,3 +74,42 @@ export function speak(text) {
 }
 
 export const go = (path) => { location.hash = `#/${path}`; };
+
+// Button for async actions: shows a spinner, blocks double submit.
+export function Btn({ onClick, children, class: cls = "", disabled, ...rest }) {
+  const [busy, setBusy] = useState(false);
+  const click = async (e) => {
+    if (busy) return;
+    setBusy(true);
+    try { await onClick(e); } finally { setBusy(false); }
+  };
+  return <button {...rest} class={`btn ${cls}`} disabled={disabled || busy} aria-busy={busy} onClick={click}>{busy && <span class="spin" aria-hidden="true" />}{children}</button>;
+}
+
+// Destructive action: first press asks, second press (within 3s) does it.
+export function ConfirmBtn({ onConfirm, children, confirmLabel = "تأكيد؟", class: cls = "link" }) {
+  const [ask, setAsk] = useState(false);
+  useEffect(() => { if (!ask) return; const t = setTimeout(() => setAsk(false), 3000); return () => clearTimeout(t); }, [ask]);
+  return <button class={cls} style={ask ? "color:var(--amber);font-weight:700" : ""} onClick={() => (ask ? (setAsk(false), onConfirm()) : setAsk(true))}>{ask ? confirmLabel : children}</button>;
+}
+
+export function useLoad(fn, deps = []) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setErr("");
+    fn().then((d) => live && setData(d)).catch((e) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [...deps, n]);
+  return [data, err, () => setN(n + 1)];
+}
+
+export const Skeleton = ({ rows = 3 }) => (
+  <div style="display:flex;flex-direction:column;gap:10px" aria-hidden="true">{Array.from({ length: rows }).map(() => <div class="skel" />)}</div>
+);
+
+export const ErrorBox = ({ msg, retry }) => (msg ? (
+  <div class="card row" style="color:var(--amber);border-color:var(--amber)" role="alert"><span>{msg}</span>{retry && <button class="link sp" onClick={retry}>إعادة المحاولة</button>}</div>
+) : null);

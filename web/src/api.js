@@ -1,5 +1,5 @@
 // API client: same origin locally, the Modal server when served from Cloudflare Pages.
-const MODAL = "https://anasashqar--dyslexia-reading-aligner-alignerworker-endpoint.us-east.modal.run";
+const MODAL = "https://anasashqar--nabrah-v2-alignerworker-endpoint.us-east.modal.run";
 export const BASE = location.hostname.endsWith(".pages.dev") ? MODAL : "";
 
 const KEY = "nabrah.session";

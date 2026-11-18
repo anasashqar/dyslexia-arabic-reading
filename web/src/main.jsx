@@ -6,7 +6,7 @@ import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles.css";
 import { api, session, setUnauthorizedHandler } from "./api.js";
-import { Art, Icon, Toaster, go } from "./ui.jsx";
+import { Art, Icon, Toaster, go, toast } from "./ui.jsx";
 import Login from "./login.jsx";
 import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report } from "./teacher.jsx";
 import Child from "./child.jsx";
@@ -51,9 +51,15 @@ function Bar({ s, here }) {
 function App() {
   const parts = useRoute();
   const [, force] = useState(0);
-  useEffect(() => { setUnauthorizedHandler(() => { session.clear(); go("login"); force((x) => x + 1); }); }, []);
+  useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
   const [page, a, b] = [parts[0] || "class", parts[1], parts[2]];
+  const TITLES = { class: "الصف", new: "طالب جديد", student: "ملف الطفل", review: "مراجعة", assign: "التدريب", texts: "النصوص", reports: "التقارير", report: "التقرير", admin: "الإدارة", child: "نبرة" };
+  useEffect(() => {
+    document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
+    const h = document.querySelector("h2");
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } // screen readers announce the new page
+  }, [parts.join("/")]);
 
   if (!s) return <Shell><Login onDone={() => { go("class"); force((x) => x + 1); }} /></Shell>;
   if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={() => { session.exitChild(); go("class"); force((x) => x + 1); }} /></Shell>;
@@ -74,7 +80,7 @@ function App() {
     else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : <AdminUsers />;
   } else view = <Class />;
 
-  return <Shell><Bar s={s} here={page} />{view}</Shell>;
+  return <Shell><Bar s={s} here={page} /><div class="view" key={parts.join("/")} style="display:flex;flex-direction:column;flex:1">{view}</div></Shell>;
 }
 
 const Shell = ({ children }) => <div class="shell">{children}<Toaster /></div>;

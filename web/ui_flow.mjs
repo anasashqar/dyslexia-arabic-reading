@@ -44,7 +44,7 @@ try {
   check(await page.getByText("تجريبي").first().isVisible(), "demo workspace is labelled");
 
   await page.getByRole("link", { name: "c1", exact: true }).click();
-  await page.getByText("لا توجد بيانات بعد").first().waitFor();
+  await page.getByRole("heading", { name: "c1" }).waitFor();
   await shot("02_student_empty");
   await page.getByRole("button", { name: /عينة تجريبية/ }).click();
   await page.getByRole("button", { name: /^مثال 1|1/ }).first().click();

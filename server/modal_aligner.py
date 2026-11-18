@@ -9,7 +9,12 @@ from pathlib import Path
 import modal
 
 ROOT = Path(__file__).resolve().parents[1]
-vol = modal.Volume.from_name("dyslexia-data", create_if_missing=True)
+# v2 app, volume and secret are fixed in code (a container re-runs this file, so env vars would differ there).
+# The old v1 app keeps running from its previous deployment and is never touched by this file.
+APP_NAME = "nabrah-v2"
+VOLUME_NAME = "nabrah-v2-data"
+SECRET_NAME = "nabrah-v2-auth"
+vol = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 
 def _bake_models() -> None:
@@ -72,7 +77,7 @@ image = (
     )
 )
 
-app = modal.App("dyslexia-reading-aligner", image=image)
+app = modal.App(APP_NAME, image=image)
 
 
 @app.cls(
@@ -81,6 +86,7 @@ app = modal.App("dyslexia-reading-aligner", image=image)
     scaledown_window=300,
     max_containers=1,
     volumes={"/data": vol},
+    secrets=[modal.Secret.from_name(SECRET_NAME)],
 )
 class AlignerWorker:
     @modal.enter()

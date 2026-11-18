@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, audioUrl, session } from "./api.js";
-import { Art, Fold, Icon, STAGE, ERR, Spark, fmtDate, go, toast } from "./ui.jsx";
+import { Art, Btn, ConfirmBtn, ErrorBox, Fold, Icon, STAGE, ERR, Skeleton, Spark, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
 
-function useLoad(fn, deps = []) {
-  const [data, setData] = useState(null);
-  const [err, setErr] = useState("");
-  const [n, setN] = useState(0);
-  useEffect(() => { let live = true; setErr(""); fn().then((d) => live && setData(d)).catch((e) => live && setErr(e.message)); return () => { live = false; }; }, [...deps, n]);
-  return [data, err, () => setN(n + 1)];
-}
-const Err = ({ msg }) => (msg ? <div class="card" style="color:var(--amber)">{msg}</div> : null);
+const Err = ErrorBox;
 
 /* ---------- Class ---------- */
 export function Class() {
-  const [data, err] = useLoad(() => api("/api/students"));
+  const [data, err, reloadStudents] = useLoad(() => api("/api/students"));
   const [texts] = useLoad(() => api("/api/texts"));
   const [starting, setStarting] = useState(null);
   const [textId, setTextId] = useState("");
@@ -30,8 +23,8 @@ export function Class() {
   return (
     <div class="body">
       <div class="row"><h2>الصف</h2>{rows && rows.length > 0 && <a class="btn sp" href="#/new"><Icon n="plus" s={18} /> طالب</a>}</div>
-      <Err msg={err} />
-      {!rows && !err && <div class="muted">…</div>}
+      <Err msg={err} retry={reloadStudents} />
+      {!rows && !err && <Skeleton rows={3} />}
       {rows && rows.length === 0 && (
         <div class="empty"><Art n="empty-class" w={200} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>
       )}
@@ -42,7 +35,7 @@ export function Class() {
             <option value="">اختر نصاً</option>
             {texts.texts.map((t) => <option value={t.id}>{t.title}</option>)}
           </select>
-          <div class="row"><button class="btn g" disabled={!textId} onClick={start}>ابدأ</button><button class="btn" onClick={() => setStarting(null)}>إلغاء</button></div>
+          <div class="row"><Btn class="g" disabled={!textId} title={textId ? "" : "اختر نصاً أولاً"} onClick={start}>ابدأ</Btn><button class="btn" onClick={() => setStarting(null)}>إلغاء</button></div>
         </div>
       )}
       <div style="display:flex;flex-direction:column;gap:10px">
@@ -66,12 +59,13 @@ export function Class() {
 export function NewStudent() {
   const [age, setAge] = useState("");
   const [grade, setGrade] = useState("");
-  const [ok, setOk] = useState(false);
+  const [agreed, setOk] = useState(false);
   const [research, setResearch] = useState(false);
+  const bad = age !== "" && (+age < 4 || +age > 16);
   const save = async () => {
     try {
       const r = await api("/api/students", { method: "POST", body: { age: age ? +age : null, grade, consent: true, scopes: research ? ["record", "store", "research"] : ["record", "store"] } });
-      toast(`حُفظ: ${r.student.code}`);
+      ok(`حُفظ: ${r.student.code}`);
       go("class");
     } catch (e) { toast(e.message, true); }
   };
@@ -79,12 +73,12 @@ export function NewStudent() {
     <div class="body" style="max-width:520px">
       <h2>طالب جديد</h2>
       <div class="grid2">
-        <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} /></label>
+        <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />{bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}</label>
         <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>
       </div>
-      <label class="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
+      <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
       <Fold label="خيارات"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>
-      <div class="row"><button class="btn g" disabled={!ok} onClick={save}>حفظ</button></div>
+      <div class="row"><Btn class="g" disabled={!agreed || bad} title={agreed ? "" : "تأكيد موافقة ولي الأمر مطلوب"} onClick={save}>حفظ</Btn><a class="btn" href="#/class">إلغاء</a></div>
     </div>
   );
 }
@@ -107,7 +101,7 @@ export function Student({ code }) {
     catch (e) { toast(e.message, true); }
   };
   const setConsent = async (on) => {
-    try { await api(`/api/students/${code}/consent`, { method: on ? "POST" : "DELETE", body: on ? { scopes: ["record", "store"] } : undefined }); reload(); }
+    try { await api(`/api/students/${code}/consent`, { method: on ? "POST" : "DELETE", body: on ? { scopes: ["record", "store"] } : undefined }); ok(on ? "سُجّلت الموافقة" : "سُحبت الموافقة"); reload(); }
     catch (e) { toast(e.message, true); }
   };
 
@@ -152,7 +146,7 @@ export function Student({ code }) {
         {me && (
           <div class="row">
             <span class="tag m">{me.age ? `${me.age} سنوات` : "العمر غير مسجل"}</span>
-            {me.consent ? <><span class="tag">موافقة موثّقة</span><button class="btn sm" onClick={() => setConsent(false)}>سحب</button></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}
+            {me.consent ? <><span class="tag">موافقة موثّقة</span><ConfirmBtn class="btn sm" onConfirm={() => setConsent(false)}>سحب</ConfirmBtn></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}
           </div>
         )}
       </Fold>
@@ -176,7 +170,7 @@ export function Review({ sid }) {
   }, [data]);
 
   if (err) return <div class="body"><Err msg={err} /></div>;
-  if (!data) return <div class="body muted">…</div>;
+  if (!data) return <div class="body"><Skeleton rows={3} /></div>;
   const res = data.session;
   const diags = res.diagnostics || [];
   const byEvent = {};
@@ -188,19 +182,28 @@ export function Review({ sid }) {
     if (!cur || !audio.current) return;
     const a = audio.current;
     a.src = audioUrl(res.audio_url);
-    a.onloadedmetadata = () => { a.currentTime = cur.play_start || 0; a.play().catch(() => toast("تعذّر تشغيل الصوت", true)); setPlaying(true); };
+    a.onloadedmetadata = () => { a.currentTime = cur.play_start || 0; a.play().then(() => setPlaying(true)).catch(() => toast("تعذّر تشغيل الصوت", true)); };
     a.ontimeupdate = () => { if (a.currentTime >= (cur.play_end || 0)) { a.pause(); setPlaying(false); } };
+    a.onerror = () => { setPlaying(false); toast("لا يوجد تسجيل لهذه الجلسة", true); };
     a.load();
   };
   const next = () => {
     const n = diags.findIndex((d, i) => i !== sel && dec[d.diag_index] === undefined);
     setSel(n >= 0 ? n : (sel + 1) % Math.max(diags.length, 1));
   };
-  const decide = (v) => { setDec({ ...dec, [cur.diag_index]: v }); };
+  const decide = (v) => {
+    const nd = { ...dec, [cur.diag_index]: v };
+    setDec(nd);
+    const n = diags.findIndex((d, i) => i !== sel && nd[d.diag_index] === undefined);
+    if (n >= 0) setTimeout(() => setSel(n), 260); // move on by itself: one tap per word
+  };
   const rest = () => { const d = { ...dec }; diags.forEach((x) => { if (d[x.diag_index] === undefined) d[x.diag_index] = true; }); setDec(d); };
   const submit = async () => {
     try {
       await api("/api/confirm", { method: "POST", body: { session_id: sid, student_id: res.student_id, decisions: Object.entries(dec).map(([k, v]) => ({ diag_index: +k, confirmed: v })) } });
+      const yes = Object.values(dec).filter(Boolean).length;
+      ok(yes ? `اعتُمد ${yes} ${yes === 1 ? "خطأ" : "أخطاء"}` : "لا أخطاء مؤكَّدة");
+      if (left) toast(`${left} بلا قرار، لن تُحتسب`);
       go(`assign/${sid}`);
     } catch (e) { toast(e.message, true); }
   };
@@ -211,6 +214,7 @@ export function Review({ sid }) {
       <div class="row"><h2>مراجعة</h2>{res.student_id && <a class="tag m" href={`#/student/${res.student_id}`}>{res.student_id}</a>}
         {data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
         <span class={`tag ${left ? "a" : ""}`}>{left ? `قرارك ${left}` : "اكتملت"}</span></div>
+      {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
       <div class="card"><div class="row" style="gap:8px">
         {(res.events || []).map((ev, i) => {
           const d = byEvent[i];
@@ -234,7 +238,7 @@ export function Review({ sid }) {
       )}
       <div class="row">
         {diags.length > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
-        <button class="btn g sp" onClick={submit} disabled={diags.length === 0 && false}>التدريب</button>
+        <Btn class="g sp" onClick={submit}>التدريب</Btn>
       </div>
     </div>
   );
@@ -245,12 +249,12 @@ export function Assign({ sid }) {
   const [data, err] = useLoad(() => api(`/api/practice/${sid}`), [sid]);
   const [pick, setPick] = useState(null);
   if (err) return <div class="body"><Err msg={err} /></div>;
-  if (!data) return <div class="body muted">…</div>;
+  if (!data) return <div class="body"><Skeleton rows={3} /></div>;
   const items = data.items || [];
   const chosen = pick || items.map((i) => i.item_id);
   const toggle = (id) => setPick(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const send = async () => {
-    try { await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: chosen } }); toast("أُسند التدريب"); go("class"); }
+    try { await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: chosen } }); ok(`أُسند ${chosen.length} ${chosen.length === 1 ? "كلمة" : "كلمات"} للتدريب`); go("class"); }
     catch (e) { toast(e.message, true); }
   };
   return (
@@ -262,7 +266,7 @@ export function Assign({ sid }) {
           <label class="chk" key={it.item_id}><input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => toggle(it.item_id)} /><b style="font-size:1.2rem">{it.target_display || it.target}</b><span class="tag m">{ERR[it.error_type] || it.error_type}</span></label>
         ))}
       </div>
-      <div class="row"><a class="btn" href={`#/review/${sid}`}>رجوع</a><button class="btn p sp" disabled={chosen.length === 0} onClick={send}>إسناد</button></div>
+      <div class="row"><a class="btn" href={`#/review/${sid}`}>رجوع</a><Btn class="p sp" disabled={chosen.length === 0} title={chosen.length ? "" : "اختر كلمة واحدة على الأقل"} onClick={send}>إسناد</Btn></div>
     </div>
   );
 }
@@ -280,10 +284,10 @@ export function Library() {
   const save = async () => {
     try {
       await api("/api/texts", { method: "POST", body: { title, body, tashkeel: words ? words.map((w) => w.tashkeel).join(" ") : null } });
-      setAdding(false); setTitle(""); setBody(""); setWords(null); reload();
+      setAdding(false); setTitle(""); setBody(""); setWords(null); ok("حُفظ النص"); reload();
     } catch (e) { toast(e.message, true); }
   };
-  const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); reload(); } catch (e) { toast(e.message, true); } };
+  const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); ok("حُذف النص"); reload(); } catch (e) { toast(e.message, true); } };
 
   return (
     <div class="body">
@@ -293,7 +297,7 @@ export function Library() {
         <div class="card" style="display:flex;flex-direction:column;gap:10px">
           <input type="text" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
           <textarea rows={3} value={body} onInput={(e) => { setBody(e.target.value); setWords(null); }} aria-label="النص" placeholder="الصق النص" />
-          <div class="row"><button class="btn p" disabled={!body.trim()} onClick={tashkeel}>تشكيل</button></div>
+          <div class="row"><Btn class="p" disabled={!body.trim()} onClick={tashkeel}>تشكيل</Btn></div>
           {words && (
             <div>
               <div class="big" style="font-size:1.6rem;line-height:2.2">
@@ -304,12 +308,12 @@ export function Library() {
               <div class="muted">اضغط كلمة لتصحيح تشكيلها</div>
             </div>
           )}
-          <div class="row"><button class="btn g sp" disabled={!title.trim() || !body.trim()} onClick={save}>حفظ</button></div>
+          <div class="row"><Btn class="g sp" disabled={!title.trim() || !body.trim()} title={title.trim() ? "" : "اكتب عنواناً"} onClick={save}>حفظ</Btn></div>
         </div>
       )}
       <div class="card scroll"><table><tbody>
         {data && data.texts.map((t) => (
-          <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><button class="link" onClick={() => del(t.id)}>حذف</button></td></tr>
+          <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td></tr>
         ))}
       </tbody></table></div>
     </div>
@@ -324,6 +328,7 @@ export function Reports() {
     <div class="body">
       <h2>التقارير</h2>
       <Err msg={err} />
+      {!data && !err && <Skeleton rows={3} />}
       {data && rows.length === 0 && <div class="empty"><Art n="empty-data" w={200} /><b>لا توجد بيانات بعد</b></div>}
       <div style="display:flex;flex-direction:column;gap:10px">
         {rows.map((x) => (
@@ -342,7 +347,7 @@ export function Report({ sid }) {
   const [tab, setTab] = useState("t");
   const [ack, setAck] = useState(false);
   if (err) return <div class="body"><Err msg={err} /></div>;
-  if (!data) return <div class="body muted">…</div>;
+  if (!data) return <div class="body"><Skeleton rows={3} /></div>;
   const res = data.session, sm = data.summary;
   const confirmed = (res.diagnostics || []).filter((d) => d.confirmed === true);
   const re = data.rereads[0];

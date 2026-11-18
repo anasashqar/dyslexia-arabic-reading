@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { Art, toast } from "./ui.jsx";
+import { Art, Btn, toast } from "./ui.jsx";
 
 // Sign in with Google (allow-listed emails), or open the demo workspace (sample data, no account).
 export default function Login({ onDone }) {
@@ -38,7 +38,7 @@ export default function Login({ onDone }) {
         <Art n="mascot-hello" w={150} />
         <h2>نبرة</h2>
         {cfg && cfg.google_client_id ? <div ref={slot} /> : cfg && <div class="muted">الدخول بحساب Google غير مفعّل بعد</div>}
-        <button class="link" onClick={demo} title="بيانات تجريبية فقط، منفصلة عن بيانات الأطفال">تجربة</button>
+        <Btn class="link" onClick={demo} title="بيانات تجريبية فقط، منفصلة عن بيانات الأطفال">تجربة</Btn>
       </div>
     </div>
   );
