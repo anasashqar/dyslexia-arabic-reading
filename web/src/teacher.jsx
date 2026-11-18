@@ -1,0 +1,382 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api, audioUrl, session } from "./api.js";
+import { Art, Fold, Icon, STAGE, ERR, Spark, fmtDate, go, toast } from "./ui.jsx";
+
+function useLoad(fn, deps = []) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [n, setN] = useState(0);
+  useEffect(() => { let live = true; setErr(""); fn().then((d) => live && setData(d)).catch((e) => live && setErr(e.message)); return () => { live = false; }; }, [...deps, n]);
+  return [data, err, () => setN(n + 1)];
+}
+const Err = ({ msg }) => (msg ? <div class="card" style="color:var(--amber)">{msg}</div> : null);
+
+/* ---------- Class ---------- */
+export function Class() {
+  const [data, err] = useLoad(() => api("/api/students"));
+  const [texts] = useLoad(() => api("/api/texts"));
+  const [starting, setStarting] = useState(null);
+  const [textId, setTextId] = useState("");
+  const rows = data ? data.students : null;
+
+  const start = async () => {
+    try {
+      const r = await api("/api/child-token", { method: "POST", body: { student_id: starting, text_id: textId ? +textId : null } });
+      session.enterChild(r);
+      go("child");
+    } catch (e) { toast(e.message, true); }
+  };
+
+  return (
+    <div class="body">
+      <div class="row"><h2>الصف</h2>{rows && rows.length > 0 && <a class="btn sp" href="#/new"><Icon n="plus" s={18} /> طالب</a>}</div>
+      <Err msg={err} />
+      {!rows && !err && <div class="muted">…</div>}
+      {rows && rows.length === 0 && (
+        <div class="empty"><Art n="empty-class" w={200} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>
+      )}
+      {starting && texts && (
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <h4>نص القراءة لـ {starting}</h4>
+          <select value={textId} onChange={(e) => setTextId(e.target.value)} aria-label="النص">
+            <option value="">اختر نصاً</option>
+            {texts.texts.map((t) => <option value={t.id}>{t.title}</option>)}
+          </select>
+          <div class="row"><button class="btn g" disabled={!textId} onClick={start}>ابدأ</button><button class="btn" onClick={() => setStarting(null)}>إلغاء</button></div>
+        </div>
+      )}
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {rows && rows.map((r) => {
+          const [label, cls] = r.latest ? (STAGE[r.latest.stage] || ["", "m"]) : ["بلا جلسات", "m"];
+          return (
+            <div class="card row" key={r.code}>
+              <a href={`#/student/${r.code}`} style="font-weight:700;font-size:1.3rem;text-decoration:none;min-width:48px">{r.code}</a>
+              {!r.consent && <span class="tag a">موافقة ناقصة</span>}
+              <a class={`tag ${cls}`} style="text-decoration:none" href={r.latest && r.latest.stage === "analyzed" ? `#/review/${r.latest.id}` : `#/student/${r.code}`}>{label}{r.latest && r.latest.pending ? ` ${r.latest.pending}` : ""}</a>
+              <button class="btn g sp" disabled={!r.consent} onClick={() => setStarting(r.code)}>ابدأ</button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- New student ---------- */
+export function NewStudent() {
+  const [age, setAge] = useState("");
+  const [grade, setGrade] = useState("");
+  const [ok, setOk] = useState(false);
+  const [research, setResearch] = useState(false);
+  const save = async () => {
+    try {
+      const r = await api("/api/students", { method: "POST", body: { age: age ? +age : null, grade, consent: true, scopes: research ? ["record", "store", "research"] : ["record", "store"] } });
+      toast(`حُفظ: ${r.student.code}`);
+      go("class");
+    } catch (e) { toast(e.message, true); }
+  };
+  return (
+    <div class="body" style="max-width:520px">
+      <h2>طالب جديد</h2>
+      <div class="grid2">
+        <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} /></label>
+        <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>
+      </div>
+      <label class="chk"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
+      <Fold label="خيارات"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>
+      <div class="row"><button class="btn g" disabled={!ok} onClick={save}>حفظ</button></div>
+    </div>
+  );
+}
+
+/* ---------- Student ---------- */
+export function Student({ code }) {
+  const [all, err, reload] = useLoad(() => api("/api/students"), [code]);
+  const [ses] = useLoad(() => api(`/api/sessions?student_id=${code}`), [code]);
+  const [skills] = useLoad(() => api(`/api/student/${code}`), [code]);
+  const [cases] = useLoad(() => api("/api/cases"), []);
+  const me = all && all.students.find((x) => x.code === code);
+  const list = ses ? ses.sessions : [];
+  const measured = list.filter((x) => x.accuracy != null);
+  const last = measured[0];
+  const speeds = list.filter((x) => x.speed_wpm != null);
+  const demo = (session.get() || {}).ws === "demo";
+
+  const sample = async (id) => {
+    try { const r = await api(`/api/cases/${id}/evaluate`, { method: "POST", body: { student_id: code, session_id: `${code}_${Date.now()}` } }); go(`review/${r.session_id}`); }
+    catch (e) { toast(e.message, true); }
+  };
+  const setConsent = async (on) => {
+    try { await api(`/api/students/${code}/consent`, { method: on ? "POST" : "DELETE", body: on ? { scopes: ["record", "store"] } : undefined }); reload(); }
+    catch (e) { toast(e.message, true); }
+  };
+
+  return (
+    <div class="body">
+      <div class="row"><h2>{code}</h2>{me && !me.consent && <span class="tag a">موافقة ناقصة</span>}</div>
+      <Err msg={err} />
+      <div class="grid2">
+        <div class="card stat"><div class="row"><h4>الدقة</h4><b class="sp">{last ? `${last.accuracy}٪` : "—"}</b></div>
+          {last ? <Spark values={measured.slice().reverse().map((x) => x.accuracy)} /> : <div class="muted">لا توجد بيانات بعد</div>}</div>
+        <div class="card stat"><div class="row"><h4>السرعة</h4><b class="sp">{speeds[0] ? `${speeds[0].speed_wpm} كلمة/د` : "—"}</b></div>
+          {speeds[0] ? <Spark values={speeds.slice().reverse().map((x) => x.speed_wpm)} /> : <div class="muted">لا توجد بيانات بعد</div>}</div>
+      </div>
+      <div class="card">
+        <h4 style="margin-bottom:6px">الجلسات</h4>
+        {list.length === 0 && <div class="muted">لا جلسات بعد</div>}
+        {list.map((x) => {
+          const [label, cls] = STAGE[x.stage] || ["", "m"];
+          const to = x.stage === "analyzed" ? `#/review/${x.id}` : `#/report/${x.id}`;
+          return (
+            <div class="row" style="padding:4px 0" key={x.id}>
+              <a href={to}>{fmtDate(x.created_at)}</a><span class={`tag ${cls}`}>{label}</span>
+              {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
+            </div>
+          );
+        })}
+      </div>
+      {demo && cases && (
+        <Fold label="عينة تجريبية">
+          <div class="row">{cases.cases.map((c) => <button class="btn sm" onClick={() => sample(c.id)}>{c.title}</button>)}</div>
+        </Fold>
+      )}
+      <Fold label="المهارات">
+        <div class="card">{skills && skills.skills.map((k) => (
+          <div class="row" style="margin:5px 0" key={k.skill_id}>
+            <span style="width:150px">{k.title_ar}</span>
+            <div style="flex:1;height:10px;border-radius:6px;background:var(--line);min-width:80px"><div style={`height:100%;border-radius:6px;background:var(--green);width:${Math.round(k.p_known * 100)}%`} /></div>
+          </div>
+        ))}<div class="muted" style="margin-top:6px">تقدير من الأخطاء المؤكَّدة فقط</div></div>
+      </Fold>
+      <Fold label="بيانات الطفل">
+        {me && (
+          <div class="row">
+            <span class="tag m">{me.age ? `${me.age} سنوات` : "العمر غير مسجل"}</span>
+            {me.consent ? <><span class="tag">موافقة موثّقة</span><button class="btn sm" onClick={() => setConsent(false)}>سحب</button></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}
+          </div>
+        )}
+      </Fold>
+    </div>
+  );
+}
+
+/* ---------- Review ---------- */
+export function Review({ sid }) {
+  const [data, err] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
+  const [dec, setDec] = useState({});
+  const [sel, setSel] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef(null);
+
+  useEffect(() => {
+    if (!data) return;
+    const d = {};
+    (data.session.diagnostics || []).forEach((x) => { if (x.confirmed != null) d[x.diag_index] = x.confirmed; });
+    setDec(d);
+  }, [data]);
+
+  if (err) return <div class="body"><Err msg={err} /></div>;
+  if (!data) return <div class="body muted">…</div>;
+  const res = data.session;
+  const diags = res.diagnostics || [];
+  const byEvent = {};
+  diags.forEach((d) => { byEvent[d.event_index] = d; });
+  const cur = diags[sel];
+  const left = diags.filter((d) => dec[d.diag_index] === undefined).length;
+
+  const play = () => {
+    if (!cur || !audio.current) return;
+    const a = audio.current;
+    a.src = audioUrl(res.audio_url);
+    a.onloadedmetadata = () => { a.currentTime = cur.play_start || 0; a.play().catch(() => toast("تعذّر تشغيل الصوت", true)); setPlaying(true); };
+    a.ontimeupdate = () => { if (a.currentTime >= (cur.play_end || 0)) { a.pause(); setPlaying(false); } };
+    a.load();
+  };
+  const next = () => {
+    const n = diags.findIndex((d, i) => i !== sel && dec[d.diag_index] === undefined);
+    setSel(n >= 0 ? n : (sel + 1) % Math.max(diags.length, 1));
+  };
+  const decide = (v) => { setDec({ ...dec, [cur.diag_index]: v }); };
+  const rest = () => { const d = { ...dec }; diags.forEach((x) => { if (d[x.diag_index] === undefined) d[x.diag_index] = true; }); setDec(d); };
+  const submit = async () => {
+    try {
+      await api("/api/confirm", { method: "POST", body: { session_id: sid, student_id: res.student_id, decisions: Object.entries(dec).map(([k, v]) => ({ diag_index: +k, confirmed: v })) } });
+      go(`assign/${sid}`);
+    } catch (e) { toast(e.message, true); }
+  };
+
+  return (
+    <div class="body">
+      <audio ref={audio} preload="none" />
+      <div class="row"><h2>مراجعة</h2>{res.student_id && <a class="tag m" href={`#/student/${res.student_id}`}>{res.student_id}</a>}
+        {data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
+        <span class={`tag ${left ? "a" : ""}`}>{left ? `قرارك ${left}` : "اكتملت"}</span></div>
+      <div class="card"><div class="row" style="gap:8px">
+        {(res.events || []).map((ev, i) => {
+          const d = byEvent[i];
+          const st = d ? (dec[d.diag_index] === undefined ? "flag" : dec[d.diag_index] ? "done" : "no") : "";
+          return <button class={`wchip ${st} ${d && diags[sel] === d ? "sel" : ""}`} onClick={() => d && setSel(diags.indexOf(d))} tabIndex={d ? 0 : -1}>{ev.word}</button>;
+        })}
+      </div></div>
+      {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
+      {cur && (
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="row"><h4 style="font-size:1.5rem">{cur.clean_word || cur.word}</h4><span class="tag a">{ERR[cur.error_type] || cur.error_type}</span>
+            {cur.dialect_alert && <span class="tag p" title={cur.dialect_note_ar}>نطق لهجي محتمل</span>}</div>
+          <div class="row"><button class="btn p" onClick={play}><Icon n="play" s={18} /> {playing ? "…" : "اسمع"}</button>
+            {cur.observed_approx && <span class="muted">قرأ: <b>{cur.observed_approx}</b></span>}</div>
+          <div class="row">
+            <button class={`btn ${dec[cur.diag_index] === true ? "sel" : ""}`} onClick={() => decide(true)}><Icon n="x" s={18} /> خطأ</button>
+            <button class={`btn ${dec[cur.diag_index] === false ? "sel" : ""}`} onClick={() => decide(false)}><Icon n="chk" s={18} /> سليم</button>
+            <button class="btn sp" onClick={next}><Icon n="next" s={18} /> التالي</button>
+          </div>
+        </div>
+      )}
+      <div class="row">
+        {diags.length > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
+        <button class="btn g sp" onClick={submit} disabled={diags.length === 0 && false}>التدريب</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Assign ---------- */
+export function Assign({ sid }) {
+  const [data, err] = useLoad(() => api(`/api/practice/${sid}`), [sid]);
+  const [pick, setPick] = useState(null);
+  if (err) return <div class="body"><Err msg={err} /></div>;
+  if (!data) return <div class="body muted">…</div>;
+  const items = data.items || [];
+  const chosen = pick || items.map((i) => i.item_id);
+  const toggle = (id) => setPick(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const send = async () => {
+    try { await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: chosen } }); toast("أُسند التدريب"); go("class"); }
+    catch (e) { toast(e.message, true); }
+  };
+  return (
+    <div class="body">
+      <div class="row"><h2>التدريب</h2><span class="tag m">من الأخطاء المؤكَّدة فقط</span></div>
+      {items.length === 0 && <div class="card muted">لا كلمات للتدريب. أكّد خطأً واحداً على الأقل.</div>}
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        {items.map((it) => (
+          <label class="chk" key={it.item_id}><input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => toggle(it.item_id)} /><b style="font-size:1.2rem">{it.target_display || it.target}</b><span class="tag m">{ERR[it.error_type] || it.error_type}</span></label>
+        ))}
+      </div>
+      <div class="row"><a class="btn" href={`#/review/${sid}`}>رجوع</a><button class="btn p sp" disabled={chosen.length === 0} onClick={send}>إسناد</button></div>
+    </div>
+  );
+}
+
+/* ---------- Library ---------- */
+export function Library() {
+  const [data, err, reload] = useLoad(() => api("/api/texts"));
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [words, setWords] = useState(null);
+  const [edit, setEdit] = useState(-1);
+
+  const tashkeel = async () => { try { setWords((await api("/api/texts/tashkeel", { method: "POST", body: { text: body } })).words); } catch (e) { toast(e.message, true); } };
+  const save = async () => {
+    try {
+      await api("/api/texts", { method: "POST", body: { title, body, tashkeel: words ? words.map((w) => w.tashkeel).join(" ") : null } });
+      setAdding(false); setTitle(""); setBody(""); setWords(null); reload();
+    } catch (e) { toast(e.message, true); }
+  };
+  const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); reload(); } catch (e) { toast(e.message, true); } };
+
+  return (
+    <div class="body">
+      <div class="row"><h2>النصوص</h2><button class="btn g sp" onClick={() => setAdding(!adding)}><Icon n="plus" s={18} /> نص</button></div>
+      <Err msg={err} />
+      {adding && (
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <input type="text" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
+          <textarea rows={3} value={body} onInput={(e) => { setBody(e.target.value); setWords(null); }} aria-label="النص" placeholder="الصق النص" />
+          <div class="row"><button class="btn p" disabled={!body.trim()} onClick={tashkeel}>تشكيل</button></div>
+          {words && (
+            <div>
+              <div class="big" style="font-size:1.6rem;line-height:2.2">
+                {words.map((w, i) => edit === i
+                  ? <input type="text" style="width:130px;font-size:1.2rem" value={w.tashkeel} autoFocus onInput={(e) => setWords(words.map((x, j) => j === i ? { ...x, tashkeel: e.target.value } : x))} onBlur={() => setEdit(-1)} />
+                  : <button class="wchip" style="margin:2px" onClick={() => setEdit(i)}>{w.tashkeel}</button>)}
+              </div>
+              <div class="muted">اضغط كلمة لتصحيح تشكيلها</div>
+            </div>
+          )}
+          <div class="row"><button class="btn g sp" disabled={!title.trim() || !body.trim()} onClick={save}>حفظ</button></div>
+        </div>
+      )}
+      <div class="card scroll"><table><tbody>
+        {data && data.texts.map((t) => (
+          <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><button class="link" onClick={() => del(t.id)}>حذف</button></td></tr>
+        ))}
+      </tbody></table></div>
+    </div>
+  );
+}
+
+/* ---------- Reports ---------- */
+export function Reports() {
+  const [data, err] = useLoad(() => api("/api/sessions"));
+  const rows = data ? data.sessions.filter((x) => x.stage !== "analyzed") : [];
+  return (
+    <div class="body">
+      <h2>التقارير</h2>
+      <Err msg={err} />
+      {data && rows.length === 0 && <div class="empty"><Art n="empty-data" w={200} /><b>لا توجد بيانات بعد</b></div>}
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {rows.map((x) => (
+          <a class="card row" style="text-decoration:none;color:inherit" href={`#/report/${x.id}`} key={x.id}>
+            <b>{x.student_id}</b><span class="muted">{fmtDate(x.created_at)}</span>
+            {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Report({ sid }) {
+  const [data, err] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
+  const [tab, setTab] = useState("t");
+  const [ack, setAck] = useState(false);
+  if (err) return <div class="body"><Err msg={err} /></div>;
+  if (!data) return <div class="body muted">…</div>;
+  const res = data.session, sm = data.summary;
+  const confirmed = (res.diagnostics || []).filter((d) => d.confirmed === true);
+  const re = data.rereads[0];
+  const after = {};
+  if (re) (re.comparisons || []).forEach((c) => { after[c.word] = c.after_status; });
+  const AFTER = { ok: "سليمة", unmeasured: "غير مقيسة" };
+  const date = new Date(sm.created_at * 1000).toLocaleDateString("ar");
+  const words = confirmed.map((d) => d.clean_word).join("، ");
+
+  return (
+    <div class="body">
+      <div class="row no-print"><h2>التقرير</h2>
+        <button class={`btn sm ${tab === "t" ? "sel" : ""}`} onClick={() => setTab("t")}>معلم</button>
+        <button class={`btn sm ${tab === "p" ? "sel" : ""}`} onClick={() => setTab("p")}>أهل</button>
+        <button class="btn sp" disabled={tab === "p" && !ack} onClick={() => window.print()}>طباعة</button></div>
+      {tab === "t" ? (
+        <div class="paper">
+          <div class="row"><b style="font-size:1.2rem">{res.student_id} · {date}</b>{data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">يرصد صعوبات القراءة ويدرّب عليها</span></div>
+          <div class="grid2">
+            <div style="border:1px solid #ddd;border-radius:10px;padding:10px"><b>الدقة</b><div style="font-size:1.6rem">{sm.accuracy != null ? `${sm.accuracy}٪` : "—"}</div>{sm.accuracy == null && <div class="muted">بانتظار قرارك على كل الكلمات</div>}</div>
+            <div style="border:1px solid #ddd;border-radius:10px;padding:10px"><b>السرعة</b><div style="font-size:1.6rem">{sm.speed_wpm != null ? `${sm.speed_wpm} كلمة/د` : "—"}</div></div>
+          </div>
+          <table><thead><tr><th>الكلمة</th><th>النوع</th><th>إعادة الجملة</th></tr></thead><tbody>
+            {confirmed.length === 0 && <tr><td colspan="3" class="muted">لا أخطاء مؤكَّدة</td></tr>}
+            {confirmed.map((d) => <tr><td>{d.clean_word}</td><td>{ERR[d.error_type] || d.error_type}</td><td>{re ? (AFTER[after[d.clean_word]] || "متعثرة") : "لم تُسجَّل"}</td></tr>)}
+          </tbody></table>
+          <div class="muted" style="font-size:.85rem">تغيّر ملحوظ لا يعني أثراً مثبتاً: إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة.</div>
+        </div>
+      ) : (
+        <div class="paper">
+          <div>قرأ الطفل اليوم جملة قصيرة.{confirmed.length ? ` اشتغلنا على ${confirmed.length === 1 ? "كلمة" : "كلمات"}: ${words}.` : " لم نحتج إلى تدريب خاص."} ننصح بقراءة قصيرة يومية معه، بلا استعجال.</div>
+          <label class="chk no-print"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>راجعه المعلم</span></label>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -25,3 +25,6 @@ tests/children_wav/
 data/real/
 data/demo/
 data/*.db
+
+# Web build tooling
+web/node_modules/

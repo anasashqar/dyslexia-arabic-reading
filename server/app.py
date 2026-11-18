@@ -955,7 +955,9 @@ def get_session(session_id: str, claims: dict = Depends(need("teacher"))) -> dic
         raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
     meta = st.session_meta(session_id) or {}
     rereads = [r for r in st.list_sessions(res["student_id"]) if r["id"].startswith(f"{session_id}_rr")]
-    return {"session": res, "meta": {k: meta.get(k) for k in ("kind", "speaker_group", "data_origin", "created_at")}, "rereads": [r["result"] for r in rereads]}
+    meta_out = {k: meta.get(k) for k in ("kind", "speaker_group", "data_origin", "created_at")}
+    summary = _summarize({"id": session_id, "result": res, **meta_out})
+    return {"session": res, "meta": meta_out, "summary": summary, "rereads": [r["result"] for r in rereads]}
 
 
 class AssignRequest(BaseModel):

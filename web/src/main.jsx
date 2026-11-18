@@ -1,0 +1,82 @@
+import { render } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
+import "@fontsource/ibm-plex-sans-arabic/700.css";
+import "@fontsource/baloo-bhaijaan-2/800.css";
+import "./styles.css";
+import { api, session, setUnauthorizedHandler } from "./api.js";
+import { Art, Icon, Toaster, go } from "./ui.jsx";
+import Login from "./login.jsx";
+import { Class, NewStudent, Student, Review, Assign, Library, Reports, Report } from "./teacher.jsx";
+import Child from "./child.jsx";
+import { AdminUsers, AdminConsent, AdminData, AdminDisclosure } from "./admin.jsx";
+
+const useRoute = () => {
+  const [h, setH] = useState(location.hash || "#/");
+  useEffect(() => {
+    const f = () => { setH(location.hash || "#/"); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  return h.replace(/^#\/?/, "").split("/");
+};
+
+function Bar({ s, here }) {
+  const [menu, setMenu] = useState(false);
+  const nav = [["class", "الصف"], ["texts", "النصوص"], ["reports", "التقارير"]];
+  const out = () => { session.clear(); go("login"); };
+  const admin = here === "admin";
+  return (
+    <div class={`bar ${admin ? "pu" : ""}`}>
+      <a class="brand" href="#/class"><Art n="logo-mark" w={22} cls="invert" />{admin ? "نبرة · إدارة" : "نبرة"}</a>
+      {s.ws === "demo" && <span class="tag a">تجريبي</span>}
+      <nav>
+        {nav.map(([k, t]) => <a href={`#/${k}`} class={here === k ? "on" : ""}>{t}</a>)}
+        <button onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon n="dots" s={18} /> المزيد</button>
+      </nav>
+      {menu && (
+        <div class="menu" onClick={() => setMenu(false)}>
+          {s.role === "admin" && <a href="#/admin/users">الإدارة</a>}
+          {s.role === "admin" && <a href="#/admin/consent">الموافقات</a>}
+          {s.role === "admin" && <a href="#/admin/data">التصدير والحذف</a>}
+          <a href="#/admin/disclosure">الإفصاح</a>
+          <button onClick={out}>خروج</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function App() {
+  const parts = useRoute();
+  const [, force] = useState(0);
+  useEffect(() => { setUnauthorizedHandler(() => { session.clear(); go("login"); force((x) => x + 1); }); }, []);
+  const s = session.get();
+  const [page, a, b] = [parts[0] || "class", parts[1], parts[2]];
+
+  if (!s) return <Shell><Login onDone={() => { go("class"); force((x) => x + 1); }} /></Shell>;
+  if (s.role === "child") return <Shell bare><Child key={s.student} s={s} onExit={() => { session.exitChild(); go("class"); force((x) => x + 1); }} /></Shell>;
+  if (page === "login") { go("class"); return null; }
+
+  let view;
+  if (page === "class") view = <Class />;
+  else if (page === "new") view = <NewStudent />;
+  else if (page === "student") view = <Student code={a} />;
+  else if (page === "review") view = <Review sid={a} />;
+  else if (page === "assign") view = <Assign sid={a} />;
+  else if (page === "texts") view = <Library />;
+  else if (page === "reports") view = <Reports />;
+  else if (page === "report") view = <Report sid={a} />;
+  else if (page === "child") view = <Class />;
+  else if (page === "admin") {
+    if (s.role !== "admin" && a !== "disclosure") view = <div class="body">غير مسموح</div>;
+    else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : <AdminUsers />;
+  } else view = <Class />;
+
+  return <Shell><Bar s={s} here={page} />{view}</Shell>;
+}
+
+const Shell = ({ children }) => <div class="shell">{children}<Toaster /></div>;
+
+render(<App />, document.getElementById("app"));

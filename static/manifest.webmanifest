@@ -1,10 +1,10 @@
 {
-  "name": "مقياس القراءة التكيفي",
-  "short_name": "القراءة",
+  "name": "نبرة",
+  "short_name": "نبرة",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F7F4EC",
-  "theme_color": "#0E5A6F",
+  "background_color": "#FBF8F1",
+  "theme_color": "#4D7C0F",
   "lang": "ar",
   "dir": "rtl"
 }

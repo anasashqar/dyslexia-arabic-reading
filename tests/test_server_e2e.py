@@ -94,7 +94,7 @@ def main() -> None:
             assert req_status("/api/analyze-live", None) in (401, 405, 422)
 
             s, html = req("/", token="")
-            assert s == 200 and "مقياس القراءة التكيفي" in html.decode("utf-8")
+            assert s == 200 and "نبرة" in html.decode("utf-8")
 
             s, cases_raw = req("/api/cases", token="")
             cases_data = json.loads(cases_raw.decode("utf-8"))
