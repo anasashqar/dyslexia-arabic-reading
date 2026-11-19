@@ -19,6 +19,22 @@ WEEK = 7 * 86400
 SKIP_KINDS = ("reread", L.SELFTEST_KIND)
 
 
+def session_wcpm(res: dict) -> Optional[float]:
+    """Single canonical WCPM formula across Students, Profile, Review, and Report.
+
+    Prefers stored `res["wcpm"]` when positive; otherwise computes from aligned event timestamps.
+    """
+    raw = res.get("wcpm")
+    if isinstance(raw, (int, float)) and raw > 0:
+        return round(float(raw), 1)
+    events = res.get("events") or []
+    total = len(events)
+    starts = [e["start"] for e in events if "start" in e]
+    ends = [e["end"] for e in events if "end" in e]
+    span = (max(ends) - min(starts)) if starts and ends else 0
+    return round(total / span * 60, 1) if total and span > 0 else None
+
+
 def _reading(item: dict) -> dict:
     """One reading session as the profile counts it: words judged correct, automatic until the teacher has reviewed it."""
     res = item["result"]
@@ -31,14 +47,11 @@ def _reading(item: dict) -> dict:
     auto = stage == "analyzed" or pending > 0
     errors = confirmed + (pending if auto else 0)
     correct = max(total - errors, 0)
-    starts = [e["start"] for e in events if "start" in e]
-    ends = [e["end"] for e in events if "end" in e]
-    span = (max(ends) - min(starts)) if starts and ends else 0
     return {
         "id": item["id"], "ts": item["created_at"], "stage": stage, "total": total, "correct": correct, "errors": errors,
         "confirmed": confirmed, "pending": pending, "auto": auto,
         "accuracy": round(100 * correct / total) if total else None,
-        "wpm": round(total / span * 60, 1) if span > 0 else None,
+        "wpm": session_wcpm(res),
         "data_origin": item["data_origin"],
     }
 

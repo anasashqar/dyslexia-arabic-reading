@@ -1,12 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { ErrorBox, Icon, Skeleton, Btn, Who, go, num, rememberNames, toast, useLoad } from "./ui.jsx";
+import { refreshDecisions } from "./decisions.jsx";
+import { ConfirmBtn, ErrorBox, Icon, Skeleton, Btn, Who, go, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
 // «تقييم جديد»: student -> type -> «سلّم للطفل». Shows text word counts & previews, and visible waiting tags for touch devices.
 const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
 
 export function Assess({ code }) {
-  const [data, err] = useLoad(() => api("/api/students"));
+  const [data, err, reload] = useLoad(() => api("/api/students"));
   const [texts] = useLoad(() => api("/api/texts"));
   const [stu, setStu] = useState(code || "");
   const [kind, setKind] = useState("");
@@ -20,6 +21,14 @@ export function Assess({ code }) {
   useEffect(() => { setKind(lettersWaiting ? "letters" : taskWaiting ? "task" : ""); setTextId(""); }, [stu, lettersWaiting, taskWaiting]);
 
   const ready = !!me && me.consent && (kind === "letters" || kind === "task" || (kind === "read" && textId));
+  const cancelPending = async () => {
+    try {
+      await api(`/api/students/${stu}/cancel-pending`, { method: "POST", body: {} });
+      ok("أُلغيت المهمة المعلّقة");
+      refreshDecisions();
+      reload();
+    } catch (e) { toast(e.message, true); }
+  };
   const deliver = async () => {
     try {
       if (kind === "letters") await api("/api/probes/letters/assign", { method: "POST", body: { student_id: stu } });
@@ -51,7 +60,12 @@ export function Assess({ code }) {
           {me && (
             <>
               <div>
-                <h3 class="sec" style="margin-bottom:8px">النوع</h3>
+                <div class="row" style="margin-bottom:8px">
+                  <h3 class="sec">النوع</h3>
+                  {(lettersWaiting || taskWaiting) && (
+                    <ConfirmBtn class="link sp" confirmLabel="تأكيد الإلغاء؟" onConfirm={cancelPending}>إلغاء المهمة المعلّقة</ConfirmBtn>
+                  )}
+                </div>
                 <div class="kinds" role="group" aria-label="النوع">
                   {cards.map(([k, t, ic]) => {
                     const off = (k === "read" && (lettersWaiting || taskWaiting));

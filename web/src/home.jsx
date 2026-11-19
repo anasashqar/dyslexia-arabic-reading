@@ -36,7 +36,6 @@ export function Home() {
         <h2>الرئيسية</h2>
         <div class="row sp">
           <a class="btn sm" href="#/new"><Icon n="plus" s={16} /> طالب</a>
-          <a class="btn p sm" href="#/assess"><Icon n="play" s={16} /> سلّم للطفل</a>
         </div>
       </div>
 

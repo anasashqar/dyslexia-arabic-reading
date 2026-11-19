@@ -15,7 +15,7 @@ import re
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from core.adapter import DAMMA, FATHA, KASRA, SHADDA, SUKUN, TANWEEN_FATH, split_base_and_marks
-from core.skills import PHONETIC_GROUPS, VISUAL_GROUPS
+from core.skills import PHONETIC_GROUPS, VISUAL_GROUPS, code_for_error_type
 
 _ALL_GROUPS: Tuple[Set[str], ...] = VISUAL_GROUPS + PHONETIC_GROUPS
 _DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
@@ -532,6 +532,7 @@ def build_practice_items(
             "real_context_options": real_choices,
             "confusion": skill_id,
             "error_type": error_type,
+            "code": err.get("code") or code_for_error_type(error_type),
             "sentence": passage_text,
             "sentence_word_index": word_idx,
             "play_start": play_start,

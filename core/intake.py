@@ -20,8 +20,8 @@ from typing import Any, Dict, List, Optional
 GRADES = ("روضة", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس")
 
 DIALECTS = {
-    "gulf": "عربية خليجية",
-    "other_arabic": "لهجة عربية أخرى",
+    "gulf": "خليجية",
+    "other_arabic": "عربية أخرى",
     "bilingual": "ثنائي اللغة",
 }
 

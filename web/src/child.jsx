@@ -103,18 +103,38 @@ function pickOptions(it, rng) {
 
 function Drill({ s, name, sid, lock, onFinish }) {
   const [pr, setPr] = useState(null);
+  const [prErr, setPrErr] = useState("");
+  const [retryN, setRetryN] = useState(0);
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState([]);
   const [okAns, setOkAns] = useState(false);
   const trials = useRef([]);
   const t0 = useRef(Date.now());
 
-  useEffect(() => { api(`/api/practice/${sid}?student_id=${s.student}`).then(setPr).catch((e) => toast(e.message, true)); }, [sid]);
+  useEffect(() => {
+    let live = true;
+    setPrErr("");
+    api(`/api/practice/${sid}?student_id=${s.student}`)
+      .then((d) => live && setPr(d))
+      .catch((e) => { if (live) setPrErr(e.message || "تعذّر تحميل التدريب"); });
+    return () => { live = false; };
+  }, [sid, retryN]);
   const items = pr ? pr.items || [] : [];
   const it = items[i];
   const cfg = useMemo(() => (it ? pickOptions(it, Math.random) : null), [it]);
   useEffect(() => { if (it) { setWrong([]); setOkAns(false); t0.current = Date.now(); speak(it.target_display || it.target); } }, [i, pr]);
 
+  if (prErr) {
+    return (
+      <ChildChrome name={name} lock={lock}>
+        <div class="calm-board" style="padding:32px 24px">
+          <h2>تعذّر تحميل التدريب</h2>
+          <div class="muted">{prErr}</div>
+          <button class="btn p lg" onClick={() => setRetryN((n) => n + 1)}>إعادة المحاولة</button>
+        </div>
+      </ChildChrome>
+    );
+  }
   if (!pr) return <ChildChrome name={name} lock={lock}><div class="calm-board muted">…</div></ChildChrome>;
   if (items.length === 0) {
     return (
@@ -189,21 +209,44 @@ function Drill({ s, name, sid, lock, onFinish }) {
 
 export default function Child({ s, onExit }) {
   const [st, setSt] = useState(null);
+  const [stErr, setStErr] = useState("");
+  const [retryN, setRetryN] = useState(0);
   const [screen, setScreen] = useState("welcome");
   const [lf, setLf] = useState(true);
   const [curLine, setCurLine] = useState(0);
   const [base, setBase] = useState(null);
   const [tries, setTries] = useState(0);
 
-  useEffect(() => { api("/api/child/state").then(setSt).catch((e) => toast(e.message, true)); }, []);
+  useEffect(() => {
+    let live = true;
+    setStErr("");
+    api("/api/child/state")
+      .then((d) => live && setSt(d))
+      .catch((e) => { if (live) setStErr(e.message || "تعذّر تحميل الجلسة"); });
+    return () => { live = false; };
+  }, [retryN]);
   useEffect(() => { setCurLine(0); }, [screen]);
 
-  if (!st) return <div class="child-shell"><div class="child-main center muted">…</div></div>;
+  const lock = <LockButton onExit={() => onExit()} />;
+
+  if (stErr) {
+    return (
+      <ChildChrome name="" lock={lock}>
+        <div class="calm-board" style="padding:32px 24px">
+          <h2>تعذّر تحميل الجلسة</h2>
+          <div class="muted">{stErr}</div>
+          <div class="row" style="justify-content:center">
+            <button class="btn p lg" onClick={() => setRetryN((n) => n + 1)}>إعادة المحاولة</button>
+          </div>
+        </div>
+      </ChildChrome>
+    );
+  }
+  if (!st) return <ChildChrome name="" lock={lock}><div class="calm-board muted">…</div></ChildChrome>;
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
   const start = () => { if (st.mode === "letters" && st.retry) setTries(1); goScreen(); };
   const goScreen = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
-  const lock = <LockButton onExit={() => onExit()} />;
 
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;

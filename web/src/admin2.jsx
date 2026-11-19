@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { playClip } from "./player.js";
 import { api } from "./api.js";
 import { Art, Btn, ErrorBox, Fold, Icon, Skeleton, Who, ok, toast, useLoad } from "./ui.jsx";
@@ -113,7 +113,6 @@ export function AdminSettings() {
 export function AdminQueue() {
   const [d, err, reload] = useLoad(() => api("/api/queue"));
   const [skip, setSkip] = useState(0);
-  const audio = useRef(null);
   const items = d ? d.items : [];
   const it = items[skip % Math.max(items.length, 1)];
   const play = () => playClip(it.audio_url, it.play_start, it.play_end).catch(() => toast("تعذّر التشغيل", true));
@@ -125,7 +124,6 @@ export function AdminQueue() {
   };
   return (
     <div class="body" style="max-width:600px">
-      <audio ref={audio} preload="none" />
       <div class="row"><h2>الوسم</h2>{d && <span class="tag m sp">{d.total} بانتظار</span>}</div>
       <ErrorBox msg={err} retry={reload} />
       {!d && !err && <Skeleton rows={2} />}
@@ -134,7 +132,7 @@ export function AdminQueue() {
         <div class="card" style="display:flex;flex-direction:column;gap:12px">
           <div class="row"><b style="font-size:1.6rem">{it.word}</b><Who code={it.student_id} size="sm" />
             {it.speaker_group === "adult" && <span class="tag p">بالغ / تجريبي</span>}<span class="tag a">{TYPE[it.error_type] || it.error_type}</span></div>
-          <div class="row"><button class="btn p" onClick={play}><Icon n="play" s={18} /> اسمع</button>{it.observed_approx && <span class="muted">قرأ: <b>{it.observed_approx}</b></span>}</div>
+          <div class="row">{it.audio_url ? <button class="btn p" onClick={play}><Icon n="play" s={18} /> اسمع</button> : <span class="muted">بدون ملف صوتي</span>}{it.observed_approx && <span class="muted">قرأ: <b>{it.observed_approx}</b></span>}</div>
           <div class="row"><Btn onClick={() => label(true)}><Icon n="x" s={18} /> خطأ</Btn><Btn onClick={() => label(false)}><Icon n="chk" s={18} /> سليم</Btn>
             <button class="btn sp" onClick={() => setSkip(skip + 1)}>تخطّي</button></div>
         </div>

@@ -6,7 +6,8 @@ import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles.css";
 import { api, session, setUnauthorizedHandler } from "./api.js";
-import { Art, Icon, Toaster, go, num, toast } from "./ui.jsx";
+import { refreshDecisions } from "./decisions.jsx";
+import { Art, ConfirmBtn, Icon, Toaster, go, num, ok, toast } from "./ui.jsx";
 import Login from "./login.jsx";
 import { Home } from "./home.jsx";
 import { Students, NewStudent } from "./students.jsx";
@@ -32,9 +33,10 @@ const useRoute = () => {
 
 const out = () => { session.clear(); go("login"); };
 
-// Teacher platform shell: full-screen workspace with a calm side navigation.
-function TeacherShell({ s, here, rk, children }) {
+// Teacher platform shell: full-screen workspace with a calm 3-item side navigation.
+function TeacherShell({ s, here, rk, onReset, children }) {
   const [pending, setPending] = useState(0);
+  const demo = s.ws === "demo";
   useEffect(() => {
     let live = true;
     const load = () => api("/api/decisions").then((d) => live && setPending(d.items.length)).catch(() => {});
@@ -49,10 +51,18 @@ function TeacherShell({ s, here, rk, children }) {
     ["home", "الرئيسية", "home"],
     ["students", "الطلاب", "user"],
     ["assess", "تقييم جديد", "play"],
-    ["texts", "النصوص", "book"],
-    ["reports", "التقارير", "file"],
   ];
-  const navKey = { student: "students", new: "students", report: "reports", review: "home", letters: "home", assign: "home" }[here] || here;
+  const navKey = { student: "students", new: "students", report: "students", reports: "students", review: "home", letters: "home", assign: "home", texts: "assess" }[here] || here;
+
+  const resetDemo = async () => {
+    try {
+      await api("/api/reset", { method: "POST", body: {} });
+      ok("أُعيد ضبط العرض");
+      refreshDecisions();
+      go("home");
+      onReset();
+    } catch (e) { toast(e.message, true); }
+  };
 
   return (
     <div class="app-shell">
@@ -62,7 +72,7 @@ function TeacherShell({ s, here, rk, children }) {
             <span class="side-logo"><Art n="logo-mark" w={20} cls="invert" /></span>
             <span>نبرة</span>
           </a>
-          {s.ws === "demo" && <span class="tag a sp">تجريبي</span>}
+          {demo && <span class="tag a sp">تجريبي</span>}
         </div>
         <nav aria-label="القائمة">
           {nav.map(([k, t, ic]) => (
@@ -74,7 +84,15 @@ function TeacherShell({ s, here, rk, children }) {
           ))}
         </nav>
         <div class="side-foot">
-          {s.role === "admin" && (
+          <a href="#/disclosure" class={`snav ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined} title="إفصاح النماذج والمكتبات">
+            <Icon n="info" s={18} /><span>إفصاح النماذج</span>
+          </a>
+          {demo && (
+            <ConfirmBtn class="snav" confirmLabel="تأكيد إعادة الضبط؟" onConfirm={resetDemo}>
+              <Icon n="next" s={18} /><span>إعادة ضبط العرض</span>
+            </ConfirmBtn>
+          )}
+          {!demo && s.role === "admin" && (
             <a href="#/admin/eval" class="snav" data-to="admin" title="الإدارة والبحث">
               <Icon n="shield" s={18} /><span>الإدارة</span>
             </a>
@@ -140,11 +158,11 @@ function AdminShell({ s, sub, rk }) {
 
 function App() {
   const parts = useRoute();
-  const [, force] = useState(0);
+  const [rev, force] = useState(0);
   useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
   const [page, a] = [parts[0] || "home", parts[1]];
-  const TITLES = { home: "الرئيسية", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم جديد", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", admin: "إدارة", child: "نبرة" };
+  const TITLES = { home: "الرئيسية", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم جديد", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "إفصاح النماذج", admin: "إدارة", child: "نبرة" };
   useEffect(() => {
     document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
     const h = document.querySelector("h2");
@@ -155,11 +173,11 @@ function App() {
   if (s.role === "child") return <div class="shell"><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /><Toaster /></div>;
   if (page === "login" || page === "decisions") { go("home"); return null; }
   if (page === "class") { go("students"); return null; }
-  if (page === "accuracy") { go(s.role === "admin" ? "admin/accuracy" : "home"); return null; }
+  if (page === "accuracy") { go(s.role === "admin" && s.ws !== "demo" ? "admin/accuracy" : "home"); return null; }
 
   if (page === "admin") {
-    if (s.role !== "admin") { go("home"); return null; }
-    if (!a || !ADMIN_VIEWS[a] || (s.ws === "demo" && a === "users")) { go("admin/eval"); return null; }
+    if (s.role !== "admin" || s.ws === "demo") { go("home"); return null; }
+    if (!a || !ADMIN_VIEWS[a]) { go("admin/eval"); return null; }
     return <AdminShell s={s} sub={a} rk={parts.join("/")} />;
   }
 
@@ -175,9 +193,10 @@ function App() {
   else if (page === "assign") view = <Assign sid={a} />;
   else if (page === "reports") view = <Reports />;
   else if (page === "report") view = <Report sid={a} />;
+  else if (page === "disclosure") view = <AdminDisclosure />;
   else view = <Home />;
 
-  return <TeacherShell s={s} here={page} rk={parts.join("/")}>{view}</TeacherShell>;
+  return <TeacherShell s={s} here={page} rk={`${parts.join("/")}:${rev}`} onReset={() => force((x) => x + 1)}>{view}</TeacherShell>;
 }
 
 render(<App />, document.getElementById("app"));

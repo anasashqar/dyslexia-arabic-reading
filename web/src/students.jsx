@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api } from "./api.js";
+import { api, session } from "./api.js";
 import { EMPTY_INTAKE, GRADES, IntakeFields, PriorityTag } from "./intake.jsx";
 import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, fmtDate, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
@@ -91,10 +91,8 @@ export function NewStudent() {
   const [agreed, setOk] = useState(false);
   const [research, setResearch] = useState(false);
   const [intake, setIntake] = useState(EMPTY_INTAKE);
-  const [touchedIntake, setTouchedIntake] = useState(false);
   const bad = age !== "" && (+age < 4 || +age > 16);
-
-  const onIntake = (next) => { setIntake(next); setTouchedIntake(true); };
+  const isDemo = (session.get() || {}).ws === "demo";
 
   const save = async () => {
     try {
@@ -104,7 +102,7 @@ export function NewStudent() {
         grade,
         consent: true,
         scopes: research ? ["record", "store", "research"] : ["record", "store"],
-        ...(touchedIntake ? { intake } : {}),
+        intake,
       };
       const r = await api("/api/students", { method: "POST", body });
       rememberNames(r.students);
@@ -128,7 +126,7 @@ export function NewStudent() {
           </label>
         </div>
         <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
-        <Fold label="خيارات البحث"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث وتدريب النماذج</span></label></Fold>
+        {!isDemo && <Fold label="خيارات البحث"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث وتدريب النماذج</span></label></Fold>}
       </div>
 
       <div class="card" style="display:flex;flex-direction:column;gap:12px">
@@ -136,7 +134,7 @@ export function NewStudent() {
           <h3 class="sec">2. بطاقة البداية (لأول مرة)</h3>
           <span class="muted" style="font-size:0.84rem">تساعد على تفسير التقييم والكشف المبكر</span>
         </div>
-        <IntakeFields value={intake} onChange={onIntake} />
+        <IntakeFields value={intake} onChange={setIntake} />
       </div>
 
       <div class="row">

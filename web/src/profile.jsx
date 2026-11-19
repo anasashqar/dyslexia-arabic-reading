@@ -91,9 +91,9 @@ export function Profile({ code }) {
           {d.demo && <span class="tag p">بالغ / تجريبي</span>}
           <div class="row sp">
             {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={16} /> تقرير</a>}
-            {me.consent
+            {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
               ? <a class="btn p sm" href={`#/assess/${code}`}><Icon n="play" s={16} /> تقييم جديد</a>
-              : <button class="btn p sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /> تقييم جديد</button>}
+              : <button class="btn p sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /> تقييم جديد</button>)}
           </div>
         </div>
         <div class="row" style="gap:12px">
@@ -148,9 +148,9 @@ export function Profile({ code }) {
               <span class="muted">المهارة المستهدفة:</span>
               <b title={skillTip}>{skillId ? (SKILL[skillId] || skillId) : "—"}</b>
               {plan.active && <span class={`tag ${plan.active.status === "practiced" ? "p" : ""}`} title={plan.active.words.join("، ")}>{plan.active.status === "practiced" ? "يتدرب" : "مسند"} · {num(plan.active.items)}</span>}
-              {plan.assign_sid
-                ? <a class="btn p sm sp" href={`#/assign/${plan.assign_sid}`} data-act="assign">إسناد تدريب</a>
-                : <button class="btn p sm sp" disabled title="لا أخطاء مؤكَّدة">إسناد تدريب</button>}
+              {!plan.active && plan.assign_sid && (!stg.act || stg.act.href !== `#/assign/${plan.assign_sid}`) && (
+                <a class="btn p sm sp" href={`#/assign/${plan.assign_sid}`} data-act="assign">إسناد تدريب</a>
+              )}
             </div>
             <Fold label="المزيد">
               <div style="display:flex;flex-direction:column;gap:12px">
@@ -223,7 +223,7 @@ export function Profile({ code }) {
             {pr.rereads.length === 0 && <div class="muted" style="margin-top:4px">لا إعادة قراءة بعد</div>}
             {pr.rereads.slice().reverse().map((r) => (
               <div class="row" style="padding:4px 0" key={r.id} data-re={r.session_id}>
-                <a href={`#/review/${r.session_id}`}>{fmtDate(r.ts)}</a>
+                <a href={`#/report/${r.session_id}`}>{fmtDate(r.ts)}</a>
                 <span class="tag m">قبل {num(r.before)}</span><Icon n="next" s={16} /><span class={`tag ${r.after < r.before ? "" : "a"}`}>بعد {num(r.after)}</span>
                 <span class="muted" style="font-size:.85rem">متعثرة</span>
                 {r.decision && <span class="tag p">{DECISION[r.decision]}</span>}

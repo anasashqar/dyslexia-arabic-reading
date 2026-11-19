@@ -58,7 +58,6 @@ export default function Login({ onDone }) {
               <Icon n="play" s={20} /> تجربة
             </Btn>
           </div>
-          {cfg && !hasGoogle && <div class="muted" style="font-size:0.86rem">الدخول بحساب Google غير مفعّل بعد</div>}
         </div>
 
         <div class="loop-strip" aria-label="خطوات العمل">

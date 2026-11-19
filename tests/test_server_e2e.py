@@ -123,7 +123,7 @@ def post_audio(path: str, data: bytes, token: str, fields: dict | None = None) -
 def main() -> None:
     fake = ThreadingHTTPServer(("127.0.0.1", FAKE_PORT), FakeAligner)
     threading.Thread(target=fake.serve_forever, daemon=True).start()
-    with tempfile.TemporaryDirectory() as tmp_data_dir:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_data_dir:
         env = {
             **os.environ,
             "MODAL_ANALYZE_URL": f"http://127.0.0.1:{FAKE_PORT}",
@@ -255,15 +255,19 @@ def main() -> None:
             demo = json.loads(demo_raw.decode("utf-8"))
             assert demo["demo"] is True and demo["speaker_group"] == "adult" and demo["items"], demo
 
-            # Undecided errors are pending: never confirmed, no label, no BKT, no practice
+            # Undecided errors are pending: never confirmed, no label, no BKT, no practice, and stage stays analyzed
             s, ev_p_raw = req("/api/cases/reading_01_errors/evaluate", {"student_id": "c2", "session_id": "sp"})
             s, conf_p_raw = req("/api/confirm", {"session_id": "sp", "student_id": "c2", "decisions": []})
             conf_p = json.loads(conf_p_raw.decode("utf-8"))
             assert conf_p["confirmed_count"] == 0 and conf_p["pending_count"] == 3, conf_p
             assert conf_p["practice"]["items"] == [], conf_p["practice"]
             assert all(sk["attempts"] == 0 for sk in conf_p["skills"]), "BKT updated without any teacher decision!"
+            sp_sess = json.loads(req("/api/sessions/sp")[1].decode("utf-8"))["session"]
+            assert sp_sess["stage"] == "analyzed", "partial/empty confirm must not leave analyzed stage"
             s, lbl_p_raw = req("/api/labels", token=TOKENS["admin"])
             assert json.loads(lbl_p_raw.decode("utf-8"))["count"] == 3, "pending decisions must not create labels"
+            # Verify practice item carries unified 8-way error code
+            assert all(it.get("code") in ERROR_CODES for it in prac["items"]), prac["items"]
 
             # 4. Evaluate reading_03 (hesitation & gap phoneme self-correction)
             s, eval3_raw = req("/api/cases/reading_03_hesitation_repeat/evaluate", {"student_id": "c1", "session_id": "s2"})
@@ -609,8 +613,11 @@ def main() -> None:
             assert rv2["summary"]["pending"] == 0
             assert find(inbox(), "letters", lsid) is None, "decided letters leave the inbox"
 
-            # confirming the reading resolves the review item
-            req("/api/confirm", {"session_id": "sx", "student_id": "c2", "decisions": [{"diag_index": i, "confirmed": True} for i in range(3)]})
+            # confirming only 1 of 3 keeps sx in stage=analyzed and inside the inbox
+            req("/api/confirm", {"session_id": "sx", "student_id": "c2", "decisions": [{"diag_index": 0, "confirmed": True}]})
+            assert find(inbox(), "review", "sx") is not None and find(inbox(), "review", "sx")["count"] == 2, "partial review must stay in inbox"
+            # confirming the remaining errors resolves the review item
+            req("/api/confirm", {"session_id": "sx", "student_id": "c2", "decisions": [{"diag_index": i, "confirmed": True} for i in range(1, 3)]})
             assert find(inbox(), "review", "sx") is None, "reviewed readings leave the inbox"
 
             # a finished re-reading appears as a result until the teacher opens the report
@@ -665,6 +672,24 @@ def main() -> None:
             assert all(x_["data_origin"] == "demo" for x_ in dsm["sessions"]) and dsm["plan"]["assign_sid"] == "c2_h2"
             assert req_status(f"/api/practice/{dsm['plan']['assign_sid']}", token=demo_token) == 200
             assert len(jget("/api/students/c4/summary", demo_token)["progress"]["rereads"]) >= 2, "demo has coherent re-reading history"
+            # Phase 1 checks: demo tier balance (3 attention, 1 normal c4), distinct consistent WCPM, coherent historical reread comparisons
+            demo_list = {r_["code"]: r_ for r_ in jget("/api/students", demo_token)["students"]}
+            assert demo_list["c4"]["screening"]["tier"] == "normal" and demo_list["c4"]["flags"]["attention"] is False, demo_list["c4"]["screening"]
+            assert sum(1 for r_ in demo_list.values() if r_["flags"]["attention"]) == 3, {k: v["screening"] for k, v in demo_list.items()}
+            demo_wpms = [demo_list[c]["level"]["wpm"] for c in ("c1", "c2", "c3", "c4")]
+            assert len(set(demo_wpms)) == 4, f"demo students must have distinct WCPM: {demo_wpms}"
+            c4_sess = jget("/api/sessions/c4_inbox", demo_token)
+            assert c4_sess["summary"]["speed_wpm"] == c4_sess["rereads"][0]["wcpm_before"] == demo_list["c4"]["level"]["wpm"], (c4_sess["summary"], c4_sess["rereads"][0])
+            c1_h2 = jget("/api/sessions/c1_h2", demo_token)
+            assert len(c1_h2["rereads"][0]["comparisons"]) == 2 and sum(1 for x in c1_h2["rereads"][0]["comparisons"] if x["improved"]) == 1, c1_h2["rereads"][0]
+            # Cancel pending task unblocks new reading for c3, then demo reset restores clean demo state
+            cp_res = json.loads(req("/api/students/c3/cancel-pending", {}, token=demo_token)[1].decode("utf-8"))
+            assert cp_res["cancelled"] >= 1, cp_res
+            assert jget("/api/students/c3/summary", demo_token)["plan"]["active"] is None
+            assert req_status("/api/reset", {}, token=TOKENS["teacher"]) == 403, "real workspace cannot call demo reset"
+            rst_res = json.loads(req("/api/reset", {}, token=demo_token)[1].decode("utf-8"))
+            assert rst_res["workspace"] == "demo" and len(jget("/api/students", demo_token)["students"]) == 4, rst_res
+            assert jget("/api/students/c3/summary", demo_token)["plan"]["active"]["status"] == "assigned"
 
             # ---------------- re-reading decision (continue / change / refer), stored on the reading
             assert req_status("/api/sessions/sx/reread-decision", {"decision": "bogus"}) == 400

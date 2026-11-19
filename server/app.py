@@ -711,7 +711,11 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
     )
     practice_payload["status"] = "draft"  # the child sees nothing until the teacher assigns it
     st.put_practice(body.session_id, practice_payload)
-    session["stage"] = "reviewed"
+    # Only transition from analyzed -> reviewed once zero suggestions remain pending.
+    if pending_count == 0:
+        session["stage"] = "reviewed"
+    else:
+        session["stage"] = session.get("stage") or "analyzed"
     session["drill"] = practice_payload
     session["skills"] = _tracker_snapshot(tracker)
     _resave(st, body.session_id, session)
@@ -908,12 +912,14 @@ def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
     st.save_tracker(body.student_id)
     session["stage"] = "done"
     _resave(st, body.session_id, session)
+    wcpm_before = summary_mod.session_wcpm(session)
+    wcpm_after = round(float(reread_wcpm), 1)
     st.append_history({
         "kind": "reread",
         "session_id": body.session_id,
         "student_id": body.student_id,
-        "wcpm_before": session["wcpm"],
-        "wcpm_after": reread_wcpm,
+        "wcpm_before": wcpm_before,
+        "wcpm_after": wcpm_after,
         "improved_count": improved_count,
         "unmeasured_count": unmeasured_count,
         "total_confirmed": len(comparisons),
@@ -922,9 +928,9 @@ def compare_reread(st: Store, body: RereadCompareRequest) -> dict:
         "session_id": body.session_id,
         "student_id": body.student_id,
         "reference_text": session["reference_text"],
-        "wcpm_before": session["wcpm"],
-        "wcpm_after": reread_wcpm,
-        "wcpm_delta": round(reread_wcpm - session["wcpm"], 1),
+        "wcpm_before": wcpm_before,
+        "wcpm_after": wcpm_after,
+        "wcpm_delta": round(wcpm_after - (wcpm_before or 0.0), 1),
         "improved_count": improved_count,
         "unmeasured_count": unmeasured_count,
         "total_confirmed": len(comparisons),
@@ -1044,33 +1050,38 @@ def _ensure_demo_seed(st: Store) -> None:
             claims = {"role": "teacher", "ws": "demo"}
             cases = {c["id"]: c for c in DEMO_DATA["cases"]}
 
-            def analyse(code: str, case_id: str) -> str:
+            def analyse(code: str, case_id: str, wcpm: Optional[float] = None) -> str:
                 sid, case = f"{code}_inbox", cases[case_id]
                 if st.get_session(sid) is None and st.get_student(code):
-                    _evaluate_pipeline(st, student_id=code, session_id=sid, events=case["events"], wcpm=case["wcpm"],
+                    _evaluate_pipeline(st, student_id=code, session_id=sid, events=case["events"],
+                                       wcpm=wcpm if wcpm is not None else case["wcpm"],
                                        reference_text=case["reference_text"], next_passage=case["next_passage"],
                                        audio_url=f"/api/cases/{case_id}/audio", update_bkt=False,
                                        meta={"kind": "sample", "speaker_group": "adult", "data_origin": "demo"})
                     return sid
                 return ""
 
-            def confirm_all(code: str, sid: str) -> None:
+            def confirm_diags(code: str, sid: str, confirm_count: Optional[int] = None) -> None:
                 n = len(st.get_session(sid)["diagnostics"])
-                confirm_diagnostics(ConfirmRequest(session_id=sid, student_id=code,
-                                                   decisions=[ConfirmDecision(diag_index=i, confirmed=True) for i in range(n)]), claims)
+                limit = n if confirm_count is None else confirm_count
+                confirm_diagnostics(ConfirmRequest(
+                    session_id=sid, student_id=code,
+                    decisions=[ConfirmDecision(diag_index=i, confirmed=(i < limit)) for i in range(n)],
+                ), claims)
 
-            analyse("c1", "reading_01_errors")
-            sid = analyse("c3", "reading_01_errors")
+            analyse("c1", "reading_01_errors", wcpm=54.0)
+            sid = analyse("c3", "reading_01_errors", wcpm=61.5)
             if sid:
-                confirm_all("c3", sid)
+                confirm_diags("c3", sid)
                 assign_practice(sid, AssignRequest(item_ids=None), claims)
-            sid = analyse("c4", "reading_03_hesitation_repeat")
+            # c4 (عمر): normal-tier student (82% accuracy >= 80%, 1/2 confirmed words improved on reread).
+            sid = analyse("c4", "reading_03_hesitation_repeat", wcpm=72.4)
             if sid:
-                confirm_all("c4", sid)
+                confirm_diags("c4", sid, confirm_count=2)
                 assign_practice(sid, AssignRequest(item_ids=None), claims)
-                words = [d["clean_word"] for d in st.get_session(sid)["diagnostics"] if d.get("clean_word")]
-                events = [{"word": w, "status": "ok" if i % 2 == 0 else "mismatch_or_disfluent"} for i, w in enumerate(dict.fromkeys(words))]
-                res = compare_reread(st, RereadCompareRequest(session_id=sid, student_id="c4", reread_events=events, reread_wcpm=48.0))
+                words = [d["clean_word"] for d in st.get_session(sid)["diagnostics"] if d.get("confirmed") and d.get("clean_word")]
+                events = [{"word": w, "status": "ok" if i == 0 else "mismatch_or_disfluent"} for i, w in enumerate(dict.fromkeys(words))]
+                res = compare_reread(st, RereadCompareRequest(session_id=sid, student_id="c4", reread_events=events, reread_wcpm=78.5))
                 rid = f"{sid}_rr{int(time.time() * 1000)}"
                 res["reread_session_id"] = rid
                 st.put_session(rid, "c4", res, kind="reread", speaker_group="adult", data_origin="demo")
@@ -1107,14 +1118,11 @@ def _seed_demo_history(st: Store) -> None:
                                                       reference_text=c["reference_text"], next_passage=c["next_passage"], persist=False)
                 return tpl[case_id]
 
-            def reading(code: str, sid: str, days: float, case_id: str, confirmed: int, slow: float, decision: Optional[str] = None,
+            def reading(code: str, sid: str, days: float, case_id: str, confirmed: int, wcpm: float, decision: Optional[str] = None,
                         reread: Optional[tuple] = None, draft: bool = False) -> None:
                 res = copy.deepcopy(template(case_id))
-                res.update(student_id=code, session_id=sid, audio_url="", review_complete=True, stage="done" if reread else "reviewed")
-                for ev in res["events"]:  # a slower or faster reader: the same words, other timing
-                    for k in ("start", "end", "ph_start", "ph_end", "play_start", "play_end"):
-                        if ev.get(k) is not None:
-                            ev[k] = round(ev[k] * slow, 3)
+                res.update(student_id=code, session_id=sid, audio_url="", wcpm=round(wcpm, 1), review_complete=True,
+                           stage="done" if reread else "reviewed")
                 tr = st.tracker(code)
                 for i, d in enumerate(res["diagnostics"]):
                     d["confirmed"] = i < confirmed
@@ -1126,9 +1134,9 @@ def _seed_demo_history(st: Store) -> None:
                     res["reread_decision"] = {"decision": decision, "ts": now - int((days - 1) * day)}
                 ts = now - int(days * day)
                 payload = None
+                confirmed_list = [d for d in res["diagnostics"] if d["confirmed"]]
                 if draft:  # the profile's «إسناد تدريب» opens a real draft
-                    payload = _build_practice_payload(sid, code, res["primary_skill"], [d for d in res["diagnostics"] if d["confirmed"]],
-                                                      res["reference_text"])
+                    payload = _build_practice_payload(sid, code, res["primary_skill"], confirmed_list, res["reference_text"])
                     payload["status"] = "draft"
                     res["drill"] = payload
                 st.put_session(sid, code, res, kind="sample", speaker_group="adult", data_origin="demo", created_at=ts)
@@ -1136,28 +1144,40 @@ def _seed_demo_history(st: Store) -> None:
                     st.put_practice(sid, payload)
                 if reread:
                     improved, total = reread
-                    rr = {"session_id": sid, "student_id": code, "wcpm_before": 40.0, "wcpm_after": 46.0, "wcpm_delta": 6.0,
-                          "improved_count": improved, "unmeasured_count": 0, "total_confirmed": total, "comparisons": [],
-                          "seen": True, "reread_session_id": f"{sid}_rr1"}
+                    comps = []
+                    for i, d in enumerate(confirmed_list[:total]):
+                        is_ok = i < improved
+                        comps.append({
+                            "word": d["clean_word"],
+                            "skill_id": d["skill_id"],
+                            "skill_title": d["skill_title"],
+                            "before_error_type": d["error_type"],
+                            "after_status": "ok" if is_ok else "mismatch_or_disfluent",
+                            "improved": is_ok,
+                        })
+                    wcpm_after = round(wcpm + (4.5 if improved > 0 else 1.8), 1)
+                    rr = {"session_id": sid, "student_id": code, "wcpm_before": round(wcpm, 1), "wcpm_after": wcpm_after,
+                          "wcpm_delta": round(wcpm_after - wcpm, 1), "improved_count": improved, "unmeasured_count": 0,
+                          "total_confirmed": len(comps), "comparisons": comps, "seen": True, "reread_session_id": f"{sid}_rr1"}
                     st.put_session(f"{sid}_rr1", code, rr, kind="reread", speaker_group="adult", data_origin="demo", created_at=ts + 3600)
 
             def probe(code: str, sid: str, days: float, wrong: List[str]) -> None:
                 st.put_session(sid, code, letters.demo_history_result(code, sid, wrong), kind=letters.PROBE_KIND, speaker_group="adult",
                                data_origin="demo", created_at=now - int(days * day))
 
-            reading("c1", "c1_h1", 24, "reading_01_errors", 3, 1.25)
-            reading("c1", "c1_h2", 12, "reading_01_errors", 2, 1.1, decision="continue", reread=(1, 2), draft=True)
+            reading("c1", "c1_h1", 24, "reading_01_errors", 3, 46.5)
+            reading("c1", "c1_h2", 12, "reading_01_errors", 2, 51.2, decision="continue", reread=(1, 2), draft=True)
             probe("c1", "c1_hl1", 21, ["ب", "ث", "ص", "ض", "ج", "خ", "ق"])
             probe("c1", "c1_hl2", 9, ["ث", "ص", "ض", "خ", "ق"])
-            reading("c2", "c2_h1", 18, "reading_03_hesitation_repeat", 2, 1.2)
-            reading("c2", "c2_h2", 6, "reading_01_errors", 2, 1.0, decision="change", reread=(1, 2), draft=True)
+            reading("c2", "c2_h1", 18, "reading_03_hesitation_repeat", 2, 58.0)
+            reading("c2", "c2_h2", 6, "reading_01_errors", 2, 64.5, decision="change", reread=(1, 2), draft=True)
             probe("c2", "c2_hl1", 20, ["ب", "ت", "ث", "ص", "ض", "ج", "خ", "ق"])
             probe("c2", "c2_hl2", 8, ["ب", "ث", "ص", "ض", "ق", "ع"])
-            reading("c3", "c3_h1", 15, "reading_03_hesitation_repeat", 2, 1.15, decision="change", reread=(0, 2))
+            reading("c3", "c3_h1", 15, "reading_03_hesitation_repeat", 2, 53.0, decision="change", reread=(0, 2))
             probe("c3", "c3_hl1", 14, ["ب", "ث", "ص", "ض", "ج", "ق"])
             probe("c3", "c3_hl2", 5, ["ث", "ص", "ض", "ق"])
-            reading("c4", "c4_h1", 20, "reading_01_errors", 3, 1.3)
-            reading("c4", "c4_h2", 10, "reading_03_hesitation_repeat", 1, 1.05, decision="continue", reread=(1, 1))
+            reading("c4", "c4_h1", 20, "reading_01_errors", 2, 63.0)
+            reading("c4", "c4_h2", 10, "reading_03_hesitation_repeat", 1, 68.4, decision="continue", reread=(1, 1))
             probe("c4", "c4_hl1", 16, ["ث", "ص", "ض", "خ", "ق"])
             probe("c4", "c4_hl2", 4, ["ص", "ض", "ق"])
             # no seeded self-tests: an accuracy number must come from a real recording, never from demo data
@@ -1245,6 +1265,40 @@ def revoke_consent(code: str, claims: dict = Depends(need("teacher"))) -> dict:
     return {"student": st.revoke_consent(code)}
 
 
+@app.post("/api/students/{code}/cancel-pending")
+def cancel_pending_tasks(code: str, claims: dict = Depends(need("teacher"))) -> dict:
+    """Release any open child assignment (assigned drill/reread or unrecorded letter grid) so a new reading is never blocked."""
+    st = _store(claims)
+    _require_student(st, code)
+    cancelled = 0
+    for item in st.list_sessions(code):
+        res = item["result"]
+        stage = res.get("stage")
+        if item["kind"] == letters.PROBE_KIND:
+            if stage == "assigned":
+                with st.lock:
+                    st.db.execute("DELETE FROM sessions WHERE id=?", (item["id"],))
+                    st._commit()
+                cancelled += 1
+            elif stage == "recorded" and res.get("incomplete") and int(res.get("attempt") or 1) <= letters.MAX_RETRIES:
+                res["attempt"] = letters.MAX_RETRIES + 1
+                st.put_session(item["id"], code, res, kind=item["kind"], speaker_group=item["speaker_group"],
+                               data_origin=item["data_origin"])
+                cancelled += 1
+        elif item["kind"] not in ("reread", letters.SELFTEST_KIND) and stage in ("assigned", "practiced"):
+            res["stage"] = "reviewed"
+            draft = st.get_practice(item["id"])
+            if draft is not None:
+                draft = {**draft, "status": "draft"}
+                st.put_practice(item["id"], draft)
+                res["drill"] = draft
+            _resave(st, item["id"], res)
+            cancelled += 1
+    if cancelled:
+        st.append_history({"kind": "cancel_pending", "student_id": code, "cancelled": cancelled})
+    return {"student_id": code, "cancelled": cancelled}
+
+
 @app.delete("/api/students/{code}")
 def delete_student(code: str, claims: dict = Depends(need("admin"))) -> dict:
     """Erase all data of one child (recordings, sessions, labels, history, consent). Admin only."""
@@ -1290,9 +1344,6 @@ def _summarize(item: dict) -> dict:
     total = len(events)
     confirmed = sum(1 for d in diags if d.get("confirmed") is True)
     pending = sum(1 for d in diags if d.get("confirmed") is None)
-    starts = [e["start"] for e in events if "start" in e]
-    ends = [e["end"] for e in events if "end" in e]
-    span = (max(ends) - min(starts)) if starts and ends else 0
     return {
         "id": item["id"],
         "kind": item["kind"],
@@ -1304,7 +1355,7 @@ def _summarize(item: dict) -> dict:
         "confirmed_errors": confirmed,
         "pending": pending,
         "accuracy": round(100 * (total - confirmed) / total) if total and pending == 0 and res.get("stage") != "analyzed" else None,
-        "speed_wpm": round(total / span * 60, 1) if span > 0 else None,
+        "speed_wpm": summary_mod.session_wcpm(res),
         "reference_text": res.get("reference_text", ""),
     }
 
@@ -1561,6 +1612,17 @@ def get_session_audio(session_id: str, claims: dict = Depends(need("teacher"))) 
 def admin_stats(claims: dict = Depends(need("admin"))) -> dict:
     """Training/calibration dataset readiness counters for the active workspace."""
     return _store(claims).dataset_stats()
+
+
+@app.post("/api/reset")
+def reset_demo_workspace(claims: dict = Depends(need("teacher"))) -> dict:
+    """One-click clean reset for the demo workspace (re-seeds fresh presentation state)."""
+    if claims.get("ws") != "demo":
+        raise HTTPException(status_code=403, detail="متاح في العرض التجريبي فقط")
+    st = _store(claims)
+    counts = st.reset_workspace(claims["role"])
+    _ensure_demo_seed(st)
+    return {"workspace": st.ws, "cleared": counts, "stats": st.dataset_stats()}
 
 
 @app.post("/api/admin/reset-workspace")
