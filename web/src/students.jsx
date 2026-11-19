@@ -1,14 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { EMPTY_INTAKE, GRADES, IntakeFields, PriorityTag } from "./intake.jsx";
-import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, fmtDate, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
-// «الطلاب»: simple, familiar class table with early-attention filter and quick search.
+// «الطلاب»: clean 5-column overview table with 3 focused filters and quick search.
 export const FILTERS = [
   ["all", "الكل"],
   ["attention", "يحتاج متابعة"],
-  ["week", "قُيّموا هذا الأسبوع"],
-  ["training", "يتدربون"],
   ["waiting", "بانتظار الطفل"],
 ];
 
@@ -30,46 +28,51 @@ export function Students({ filter = "all" }) {
       </div>
       <ErrorBox msg={err} retry={reload} />
       {!rows && !err && <Skeleton rows={3} />}
-      {rows && rows.length === 0 && <div class="empty"><Art n="empty-class" w={180} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
+      {rows && rows.length === 0 && <div class="empty"><Art n="empty-class" w={160} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
       {rows && rows.length > 0 && (
         <>
           <div class="row" role="group" aria-label="تصفية">
             {FILTERS.map(([k, t]) => (
               <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>{t} <span class="tag m">{num(rows.filter((r) => pass(r, k)).length)}</span></a>
             ))}
-            <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث..." aria-label="بحث عن طالب" style="width:170px;min-height:36px;padding:4px 12px;margin-inline-start:auto" />
+            <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث..." aria-label="بحث عن طالب" style="width:170px;min-height:34px;padding:4px 12px;margin-inline-start:auto" />
           </div>
           {list.length === 0 ? (
             <div class="empty"><b>لا طلاب هنا</b><a class="btn sm" href="#/students/all" onClick={() => setQ("")}>الكل</a></div>
           ) : (
-            <div class="card scroll" style="padding:6px 12px">
+            <div class="card scroll" style="padding:4px 12px">
               <table class="stu">
                 <thead><tr>
-                  <th>الطالب</th><th>الصف</th><th>المتابعة</th><th>الحروف</th><th title="الكلمات الصحيحة بعد مراجعتك">دقة القراءة</th><th title="كلمة في الدقيقة">السرعة</th>
-                  <th>المهارة</th><th>آخر تقييم</th><th><span class="sr">تقييم</span></th>
+                  <th>الطالب</th><th>الحالة</th><th title="دقة القراءة والسرعة (كلمة في الدقيقة)">القراءة</th><th>المهارة</th><th><span class="sr">تقييم</span></th>
                 </tr></thead>
                 <tbody>
                   {list.map((r) => {
                     const lv = r.level || {};
-                    const L = lv.letters, A = lv.accuracy;
+                    const A = lv.accuracy;
                     const scr = r.screening;
                     return (
                       <tr key={r.code} data-code={r.code} onClick={(e) => { if (!e.target.closest("a,button")) go(`student/${r.code}`); }}>
-                        <td><Who code={r.code} name={r.name} href={`#/student/${r.code}`} />{!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}</td>
-                        <td>{r.grade || <span class="muted">—</span>}</td>
                         <td>
-                          <PriorityTag screening={scr} />
-                          {scr && scr.sensory_alert && <span class="tag a" title="تحقق من فحص السمع والبصر">سمع/بصر</span>}
+                          <div class="stu-id">
+                            <Who code={r.code} name={r.name} href={`#/student/${r.code}`} />
+                            {r.grade && <span class="stu-sub">الصف {r.grade}</span>}
+                            {!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}
+                          </div>
                         </td>
-                        <td>{!L ? <span class="muted">—</span> : L.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span>
-                          : <><b>{num(L.correct)}/{num(L.read)}</b>{L.incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}{L.auto && !L.incomplete && <span class="tag a" title="بلا مراجعتك">آلي</span>}</>}</td>
-                        <td>{A ? <><b>{num(A.value)}٪</b>{A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}</> : <span class="muted">—</span>}</td>
-                        <td>{lv.wpm != null ? <b>{num(lv.wpm)}</b> : <span class="muted">—</span>}</td>
+                        <td><PriorityTag screening={scr} /></td>
+                        <td>
+                          {A || lv.wpm != null ? (
+                            <span class="read-metric">
+                              {A && <b>{num(A.value)}٪</b>}
+                              {A && A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}
+                              {lv.wpm != null && <span class="muted">{num(lv.wpm)} ك/د</span>}
+                            </span>
+                          ) : <span class="muted">—</span>}
+                        </td>
                         <td>{lv.skill_id ? <span class="tag p">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
-                        <td>{lv.last_ts ? fmtDate(lv.last_ts) : <span class="muted">—</span>}</td>
-                        <td>{r.consent
-                          ? <a class="btn sm ico" href={`#/assess/${r.code}`} aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="تقييم جديد"><Icon n="play" s={16} /></a>
-                          : <button class="btn sm ico" disabled aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /></button>}</td>
+                        <td style="text-align:end">{r.consent
+                          ? <a class="btn sm ico" href={`#/assess/${r.code}`} aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="تقييم جديد"><Icon n="play" s={15} /></a>
+                          : <button class="btn sm ico" disabled aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={15} /></button>}</td>
                       </tr>
                     );
                   })}

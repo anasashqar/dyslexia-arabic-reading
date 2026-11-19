@@ -72,6 +72,8 @@ export default function Login({ onDone }) {
 
       <footer class="land-foot">
         أداة تعليمية مساعدة لقراءة العربية — المعلم صاحب القرار دائماً، بلا ادعاء تشخيصي.
+        {" · "}
+        <a href="#/disclosure" class="muted" style="text-decoration:underline;font-size:0.8rem">إفصاح تقني</a>
       </footer>
     </div>
   );

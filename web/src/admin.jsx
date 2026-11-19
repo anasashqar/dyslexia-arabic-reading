@@ -124,14 +124,67 @@ export function AdminData() {
   );
 }
 
+const PLAIN_DISCLOSURE = [
+  {
+    match: "ctc-forced-aligner",
+    title: "تحديد توقيت الكلمات في الصوت",
+    desc: "يطابق تسجيل الطفل مع نص القراءة ليحدد موضع كل كلمة ويلتقط الكلمات المتعثَّر فيها، ويبقى القرار النهائي للمعلم دائماً.",
+  },
+  {
+    match: "Silero",
+    title: "عزل فترات الصمت والتردد",
+    desc: "يميّز بين التوقف الصامت والكلام أثناء القراءة لرصد التردد أو المحاولات المتكررة وعرضها للمعلم للاستماع والتأكيد.",
+  },
+  {
+    match: "wav2vec2",
+    title: "التعرّف على أصوات الحروف العربية",
+    desc: "يحلّل المقاطع المشتبه بها صوتياً لتقريب ما نطقه الطفل ومساعدة المعلم على مراجعته بسرعة، دون إصدار حكم تلقائي.",
+  },
+  {
+    match: "arabic-diacritizer",
+    title: "تشكيل النص وتيسير القراءة",
+    desc: "يضيف التشكيل المناسب على الكلمات الصعبة لتسهيل التدريب، مع إمكانية تعديل التشكيل يدوياً من قِبل المعلم.",
+  },
+  {
+    match: "CAMeL",
+    title: "تحليل بنية الكلمة العربية",
+    desc: "يستعين بقواعد اللغة العربية لتمييز التشابه في النقاط أو الحركات أو الصرف وتوليد تدريبات من كلمات الطفل نفسه.",
+  },
+  {
+    match: "BKT",
+    title: "تتبع تقدّم المهارات",
+    desc: "يقدّر مستوى إتقان كل مهارة قرائية اعتماداً على الأخطاء التي يؤكدها المعلم فقط، وليس على تنبؤات النظام الآلية.",
+  },
+  {
+    match: "ffmpeg",
+    title: "تجهيز الصوت وتوحيد جودته",
+    desc: "يحوّل تسجيل الميكروفون من المتصفح إلى صيغة صوتية واضحة وموحدة لتسهيل الاستماع والتحليل.",
+  },
+];
+
 export function AdminDisclosure() {
   const [data] = useLoad(() => api("/api/disclosure"));
+  const items = (data && data.models_and_libraries ? data.models_and_libraries : []).map((m) => {
+    const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
+    return {
+      title: plain ? plain.title : m.role,
+      desc: plain ? plain.desc : `${m.role} — القرار النهائي للمعلم دائماً.`,
+      tech: m.name,
+    };
+  });
   return (
-    <div class="body">
-      <h2>الإفصاح</h2>
-      <div class="card">
-        {data && data.models_and_libraries.map((m) => (
-          <details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-weight:600">{m.name}</summary><div class="muted" style="padding:6px 4px">{m.role}</div></details>
+    <div class="body" style="max-width:860px">
+      <div class="row">
+        <h2>إفصاح تقني</h2>
+        <span class="muted sp" style="font-size:0.84rem">أدوات مساعدة للمعلم — بلا ادعاء تشخيصي أو علاجي</span>
+      </div>
+      <div class="disc-list">
+        {items.map((it) => (
+          <div class="card disc-item" key={it.tech}>
+            <b>{it.title}</b>
+            <p>{it.desc}</p>
+            <span class="disc-tech" dir="ltr">{it.tech}</span>
+          </div>
         ))}
       </div>
     </div>

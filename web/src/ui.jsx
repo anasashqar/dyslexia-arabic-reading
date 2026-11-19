@@ -136,11 +136,26 @@ export function Btn({ onClick, children, class: cls = "", disabled, ...rest }) {
   return <button {...rest} class={`btn ${cls}`} disabled={disabled || busy} aria-busy={busy} onClick={click}>{busy && <span class="spin" aria-hidden="true" />}{children}</button>;
 }
 
-// Destructive action: first press asks, second press (within 3s) does it.
+// Destructive action: first press asks (with explicit × cancel + Escape), second press confirms.
 export function ConfirmBtn({ onConfirm, children, confirmLabel = "تأكيد؟", class: cls = "link" }) {
   const [ask, setAsk] = useState(false);
-  useEffect(() => { if (!ask) return; const t = setTimeout(() => setAsk(false), 3000); return () => clearTimeout(t); }, [ask]);
-  return <button class={cls} style={ask ? "color:var(--amber);font-weight:700" : ""} onClick={() => (ask ? (setAsk(false), onConfirm()) : setAsk(true))}>{ask ? confirmLabel : children}</button>;
+  const label = String(confirmLabel).replace(/\?/g, "؟");
+  useEffect(() => {
+    if (!ask) return undefined;
+    const t = setTimeout(() => setAsk(false), 5000);
+    const onKey = (e) => { if (e.key === "Escape") setAsk(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { clearTimeout(t); window.removeEventListener("keydown", onKey); };
+  }, [ask]);
+  if (!ask) {
+    return <button type="button" class={cls} onClick={() => setAsk(true)}>{children}</button>;
+  }
+  return (
+    <span class="confirm-pair">
+      <button type="button" class={`${cls} confirm-go`} onClick={() => { setAsk(false); onConfirm(); }}>{label}</button>
+      <button type="button" class="confirm-x" aria-label="إلغاء" title="إلغاء" onClick={() => setAsk(false)}>×</button>
+    </span>
+  );
 }
 
 export function useLoad(fn, deps = []) {

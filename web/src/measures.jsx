@@ -31,14 +31,14 @@ export function MeasureTable({ pr }) {
   return (
     <>
       <table class="tbl" data-sec="measures">
-        <thead><tr><th>المقياس</th><th title={AUTO_TIP}>آخر قياس</th><th>السابق</th><th>التغيّر</th><th>التاريخ</th></tr></thead>
+        <thead><tr><th>المقياس</th><th title={AUTO_TIP}>آخر قياس</th><th>التغيّر</th></tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} data-m={r.id}><td><b>{r.label}</b></td><td data-c="last">{r.last}</td><td>{r.from}</td><td><bdi dir="ltr">{r.change}</bdi></td><td>{r.ts ? fmtDate(r.ts) : "—"}</td></tr>
+            <tr key={r.id} data-m={r.id}><td><b>{r.label}</b></td><td data-c="last">{r.last}</td><td><bdi dir="ltr">{r.change}</bdi></td></tr>
           ))}
         </tbody>
       </table>
-      {anyAuto && <div class="muted" style="font-size:.82rem;margin-top:6px">{AUTO_TIP}</div>}
+      {anyAuto && <div class="muted" style="font-size:.8rem;margin-top:4px">{AUTO_TIP}</div>}
     </>
   );
 }

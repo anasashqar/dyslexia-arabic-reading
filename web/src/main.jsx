@@ -84,9 +84,6 @@ function TeacherShell({ s, here, rk, onReset, children }) {
           ))}
         </nav>
         <div class="side-foot">
-          <a href="#/disclosure" class={`snav ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined} title="إفصاح النماذج والمكتبات">
-            <Icon n="info" s={18} /><span>إفصاح النماذج</span>
-          </a>
           {demo && (
             <ConfirmBtn class="snav" confirmLabel="تأكيد إعادة الضبط؟" onConfirm={resetDemo}>
               <Icon n="next" s={18} /><span>إعادة ضبط العرض</span>
@@ -100,6 +97,9 @@ function TeacherShell({ s, here, rk, onReset, children }) {
           <button class="snav" onClick={out} title="خروج" aria-label="خروج">
             <Icon n="out" s={18} /><span>خروج</span>
           </button>
+          <a href="#/disclosure" class={`side-meta ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined}>
+            إفصاح تقني
+          </a>
         </div>
       </aside>
       <main class="main-col">
@@ -169,7 +169,20 @@ function App() {
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }, [parts.join("/")]);
 
-  if (!s) return <div class="shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
+  if (!s) {
+    if (page === "disclosure") {
+      return (
+        <div class="shell">
+          <div class="body" style="max-width:860px">
+            <div class="row"><a class="btn sm" href="#/login">رجوع</a></div>
+            <AdminDisclosure />
+          </div>
+          <Toaster />
+        </div>
+      );
+    }
+    return <div class="shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
+  }
   if (s.role === "child") return <div class="shell"><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /><Toaster /></div>;
   if (page === "login" || page === "decisions") { go("home"); return null; }
   if (page === "class") { go("students"); return null; }

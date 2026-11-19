@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { LineChart, Legend, SkillRadar } from "./charts.jsx";
-import { EMPTY_INTAKE, IntakeFields, PriorityTag, dialectLabel, sensoryLabel } from "./intake.jsx";
+import { EMPTY_INTAKE, IntakeFields, PriorityTag } from "./intake.jsx";
 import { MeasureTable } from "./measures.jsx";
 import { Btn, CODE, ConfirmBtn, ErrorBox, Fold, Icon, KIND, SKILL, Skeleton, DECISION, Who, fmtDate, go, num, ok, rememberNames, rowStatus, toast, useLoad } from "./ui.jsx";
 
@@ -83,20 +83,19 @@ export function Profile({ code }) {
 
   return (
     <div class="body">
-      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="row">
           <h2><Who code={code} name={me.name || ""} size="lg" /></h2>
           {me.grade && <span class="tag m">الصف {me.grade}</span>}
-          {me.consent ? <span class="tag">موافقة موثّقة</span> : <span class="tag a">موافقة ناقصة</span>}
-          {d.demo && <span class="tag p">بالغ / تجريبي</span>}
+          {!me.consent && <span class="tag a">موافقة ناقصة</span>}
           <div class="row sp">
-            {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={16} /> تقرير</a>}
+            {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={15} /> تقرير</a>}
             {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
-              ? <a class="btn p sm" href={`#/assess/${code}`}><Icon n="play" s={16} /> تقييم جديد</a>
-              : <button class="btn p sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /> تقييم جديد</button>)}
+              ? <a class="btn sm" href={`#/assess/${code}`}><Icon n="play" s={15} /> تقييم جديد</a>
+              : <button class="btn sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={15} /> تقييم جديد</button>)}
           </div>
         </div>
-        <div class="row" style="gap:12px">
+        <div class="row" style="gap:10px">
           <div class="stepper" style="flex:1;min-width:260px" aria-label="المرحلة الحالية">
             {CYCLE.map((l, i) => (
               <>
@@ -117,61 +116,57 @@ export function Profile({ code }) {
       </div>
 
       {tab === "sum" && (
-        <div class="cols w" data-sec="summary" role="tabpanel">
-          <div class="card" style="display:flex;flex-direction:column;gap:14px">
-            <div class="row" data-sec="screening" style="padding-bottom:10px;border-bottom:1px solid var(--line)">
-              <span class="muted">المتابعة المبكرة:</span>
+        <div class="cols w profile-sum" data-sec="summary" role="tabpanel">
+          <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="row" data-sec="screening" style="padding-bottom:8px;border-bottom:1px solid var(--line)">
+              <span class="muted">المتابعة:</span>
               <PriorityTag screening={scr} />
-              {scr.sensory_alert && <span class="tag a">تحقق من السمع والبصر</span>}
-              {!scr.completed && <span class="tag m">بطاقة البداية ناقصة</span>}
-              <button class="link sp" onClick={() => setEditIntake(!editIntake)}>{editIntake ? "إغلاق البطاقة" : "بطاقة البداية"}</button>
+              {scr.sensory_alert
+                ? <span class="tag a">تحقق من السمع والبصر</span>
+                : !scr.completed ? <span class="tag m">بطاقة البداية ناقصة</span> : null}
+              <button class="link sp" onClick={() => setEditIntake(!editIntake)}>{editIntake ? "إغلاق" : "بطاقة البداية"}</button>
             </div>
-            {(scr.reasons || []).length > 0 && !editIntake && (
-              <div class="row" style="gap:6px;margin-top:-6px">
-                {scr.reasons.map((r) => <span class="tag m" key={r}>{r}</span>)}
-                {d.intake && d.intake.home_dialect && <span class="tag m">{dialectLabel(d.intake.home_dialect)}</span>}
-                {d.intake && <span class="tag m">سمع/بصر: {sensoryLabel(d.intake.vision_hearing)}</span>}
-              </div>
-            )}
             {editIntake && (
               <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
                 <IntakeFields value={draftIntake || d.intake || EMPTY_INTAKE()} onChange={setDraftIntake} />
                 <div class="row">
                   <Btn class="g sm" onClick={saveIntake}>حفظ البطاقة</Btn>
                   <button class="btn sm" onClick={() => { setDraftIntake(d.intake); setEditIntake(false); }}>إلغاء</button>
-                  <span class="muted" style="font-size:0.8rem">{scr.disclaimer}</span>
                 </div>
               </div>
             )}
             <div class="scroll"><MeasureTable pr={pr} /></div>
-            <div class="row" data-sec="plan" style="padding-top:10px;border-top:1px solid var(--line)">
-              <span class="muted">المهارة المستهدفة:</span>
-              <b title={skillTip}>{skillId ? (SKILL[skillId] || skillId) : "—"}</b>
-              {plan.active && <span class={`tag ${plan.active.status === "practiced" ? "p" : ""}`} title={plan.active.words.join("، ")}>{plan.active.status === "practiced" ? "يتدرب" : "مسند"} · {num(plan.active.items)}</span>}
-              {!plan.active && plan.assign_sid && (!stg.act || stg.act.href !== `#/assign/${plan.assign_sid}`) && (
-                <a class="btn p sm sp" href={`#/assign/${plan.assign_sid}`} data-act="assign">إسناد تدريب</a>
-              )}
+            <div style="margin-top:auto">
+              <Fold label="المزيد">
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <div class="row">
+                    <label class="row" style="gap:8px">الاسم<input type="text" style="width:180px" maxLength={30} value={nm ?? me.name ?? ""} onInput={(e) => setNm(e.target.value)} data-f="name" autoComplete="off" /></label>
+                    <Btn class="sm" disabled={nm === null || nm.trim() === (me.name || "")} onClick={rename}>حفظ الاسم</Btn>
+                    <span class="tag m" title="الرمز المجهول للتصدير والبحث" data-sec="code">الرمز {code}</span>
+                  </div>
+                  <div class="row">
+                    <span class="tag m">{me.age ? `${num(me.age)} سنوات` : "العمر غير مسجل"}</span>
+                    {me.consent ? <><span class="tag">موافقة موثّقة</span><ConfirmBtn class="btn sm" onConfirm={() => setConsent(false)}>سحب</ConfirmBtn></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}
+                  </div>
+                  {cases && <div class="row"><span class="muted">عينة تجريبية</span>{cases.cases.map((c) => <button class="btn sm" key={c.id} onClick={() => sample(c.id)}>{c.title}</button>)}</div>}
+                </div>
+              </Fold>
             </div>
-            <Fold label="المزيد">
-              <div style="display:flex;flex-direction:column;gap:12px">
-                <div class="row">
-                  <label class="row" style="gap:8px">الاسم<input type="text" style="width:200px" maxLength={30} value={nm ?? me.name ?? ""} onInput={(e) => setNm(e.target.value)} data-f="name" autoComplete="off" /></label>
-                  <Btn class="sm" disabled={nm === null || nm.trim() === (me.name || "")} onClick={rename}>حفظ الاسم</Btn>
-                  <span class="tag m" title="الرمز المجهول للتصدير والبحث" data-sec="code">الرمز {code}</span>
-                </div>
-                <div class="row">
-                  <span class="tag m">{me.age ? `${num(me.age)} سنوات` : "العمر غير مسجل"}</span>
-                  {me.consent ? <><span class="tag">موافقة موثّقة</span><ConfirmBtn class="btn sm" onConfirm={() => setConsent(false)}>سحب</ConfirmBtn></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}
-                </div>
-                {cases && <div class="row"><span class="muted">عينة تجريبية</span>{cases.cases.map((c) => <button class="btn sm" key={c.id} onClick={() => sample(c.id)}>{c.title}</button>)}</div>}
-              </div>
-            </Fold>
           </div>
 
-          <div class="card" style="display:flex;flex-direction:column;gap:8px">
-            <h3 class="sec">خريطة المهارات</h3>
-            {skills ? <SkillRadar skills={skills.skills} /> : <Skeleton rows={2} />}
-            <div class="muted" style="font-size:.82rem;text-align:center">تقدير من الأخطاء المؤكَّدة فقط</div>
+          <div class="card radar-card">
+            <div class="row"><h3 class="sec">خريطة المهارات</h3><span class="muted sp" style="font-size:.78rem">من الأخطاء المؤكَّدة</span></div>
+            <div class="radar-wrap">
+              {skills ? <SkillRadar skills={skills.skills} /> : <Skeleton rows={2} />}
+            </div>
+            <div class="row" data-sec="plan" style="padding-top:8px;border-top:1px solid var(--line);margin-top:auto">
+              <span class="muted">المهارة المستهدفة:</span>
+              <b title={skillTip}>{skillId ? (SKILL[skillId] || skillId) : "—"}</b>
+              {plan.active && <span class={`tag sp ${plan.active.status === "practiced" ? "p" : ""}`} title={plan.active.words.join("، ")}>{plan.active.status === "practiced" ? "يتدرب" : "مسند"} · {num(plan.active.items)}</span>}
+              {!plan.active && plan.assign_sid && (!stg.act || stg.act.href !== `#/assign/${plan.assign_sid}`) && (
+                <a class="btn sm sp" href={`#/assign/${plan.assign_sid}`} data-act="assign">إسناد تدريب</a>
+              )}
+            </div>
           </div>
         </div>
       )}
