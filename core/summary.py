@@ -106,15 +106,17 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float, i
     target = min(touched, key=lambda s: s["p_known"]) if touched else None
     target_skill = {"skill_id": target["skill_id"], "title_ar": target["title_ar"], "p_known": target["p_known"]} if target else None
 
-    # ---- error patterns: confirmed errors count, the system's unreviewed flags count too but are marked
-    agg: Dict[str, Dict[str, int]] = {}
+    # ---- error patterns: confirmed errors count, plus up to 4 unique confirmed words per code
+    agg: Dict[str, dict] = {}
 
     def add(c: str, auto: bool, word: str = "", ts: float = 0.0) -> None:
-        a = agg.setdefault(c, {"count": 0, "auto_count": 0, "last_word": "", "_ts": -1.0})
+        a = agg.setdefault(c, {"count": 0, "auto_count": 0, "last_word": "", "_ts": -1.0, "_confirmed_words": []})
         a["count"] += 1
         a["auto_count"] += 1 if auto else 0
         if word and ts > a["_ts"]:  # the word of the newest session
             a["last_word"], a["_ts"] = word, ts
+        if word and not auto:
+            a["_confirmed_words"].append((ts, word))
 
     for x in mine:
         for d in (x["result"].get("diagnostics") or []):
@@ -128,8 +130,30 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float, i
                 continue
             if L.final_error(it):
                 add(L.final_code(it) or "unclear", not (it.get("teacher") and it["teacher"].get("error") is not None), it.get("vocalized") or "", x["created_at"])
-    errors = sorted(({"code": c, "count": v["count"], "auto_count": v["auto_count"], "last_word": v["last_word"]} for c, v in agg.items()),
-                    key=lambda e: (-e["count"], e["code"]))
+
+    def _top_words(pairs: list) -> List[str]:
+        seen_w: List[str] = []
+        for _, w in sorted(pairs, key=lambda p: -p[0]):
+            if w and w not in seen_w:
+                seen_w.append(w)
+                if len(seen_w) >= 4:
+                    break
+        return seen_w
+
+    errors = sorted(
+        (
+            {
+                "code": c,
+                "count": v["count"],
+                "auto_count": v["auto_count"],
+                "confirmed_count": v["count"] - v["auto_count"],
+                "last_word": v["last_word"],
+                "words": _top_words(v["_confirmed_words"]),
+            }
+            for c, v in agg.items()
+        ),
+        key=lambda e: (-e["confirmed_count"], -e["count"], e["code"]),
+    )
 
     # ---- plan: what the child is doing now (the newest reading decides, as in the child's own screen)
     active = None

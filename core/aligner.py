@@ -9,9 +9,90 @@ features suitable for training a fusion classifier on child reading data.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.adapter import strip_diacritics
+
+
+def snap_word_play_windows(
+    events: List[Dict[str, Any]],
+    vad_segments: Optional[Sequence[Tuple[float, float]]] = None,
+    pad_start: float = 0.04,
+    pad_end: float = 0.12,
+    audio_duration: Optional[float] = None,
+) -> List[Tuple[float, float]]:
+    """Compute accurate, strictly non-overlapping `[play_start, play_end]` clips for aligned words.
+
+    1. Snaps raw CTC word spans to overlapping Silero VAD speech energy bounds so word endings
+       are never cut off and onsets never drift into preceding silence/speech.
+    2. Applies safe padding (`-pad_start`, `+pad_end`), strictly clamped at adjacent word midpoints
+       so `word[i].play_end <= word[i+1].play_start` (zero bleed into neighbours).
+    3. Mutates each event dict with `play_start`, `play_end`, and `has_vad_speech` (when VAD is given).
+    """
+    n = len(events)
+    if n == 0:
+        return []
+
+    segs = [(float(a), float(b)) for a, b in vad_segments] if vad_segments else []
+
+    # Step 1: establish base span per word (union of MMS and phoneme bounds, kept ordered)
+    raw_spans: List[Tuple[float, float]] = []
+    for ev in events:
+        s0 = float(ev.get("start", 0.0))
+        s1 = max(s0, float(ev.get("end", s0)))
+        p0, p1 = ev.get("ph_start"), ev.get("ph_end")
+        a = min(s0, float(p0)) if p0 is not None else s0
+        b = max(s1, float(p1)) if p1 is not None else s1
+        raw_spans.append((max(0.0, a), max(a, b)))
+
+    # Step 2: compute midpoint guardrails between adjacent words
+    left_bounds: List[float] = [0.0] * n
+    right_bounds: List[float] = [float("inf")] * n
+    for i in range(n - 1):
+        prev_end = raw_spans[i][1]
+        next_start = raw_spans[i + 1][0]
+        mid = 0.5 * (prev_end + next_start) if next_start >= prev_end else prev_end
+        right_bounds[i] = mid
+        left_bounds[i + 1] = mid
+    if audio_duration is not None and audio_duration > 0:
+        right_bounds[-1] = float(audio_duration)
+
+    # Step 3: snap to VAD speech bounds inside the word's own corridor, then apply clamped padding
+    windows: List[Tuple[float, float]] = []
+    for i, (a, b) in enumerate(raw_spans):
+        lb = left_bounds[i]
+        rb = right_bounds[i]
+        has_vad = False
+        snapped_a, snapped_b = a, b
+        if segs:
+            # VAD segments overlapping this word (within its corridor [lb, rb])
+            matching = []
+            for vs, ve in segs:
+                ov = min(b + 0.08, ve) - max(a - 0.08, vs)
+                if ov > 0.02:
+                    matching.append((vs, ve))
+            if matching:
+                has_vad = True
+                # Expand to capture the word's own VAD onset/tail, strictly inside [lb, rb]
+                vad_s = max(lb, min(vs for vs, _ in matching))
+                vad_e = min(rb, max(ve for _, ve in matching))
+                snapped_a = min(a, vad_s) if vad_s <= b else a
+                snapped_b = max(b, vad_e) if vad_e >= a else b
+            events[i]["has_vad_speech"] = has_vad
+
+        ps = max(0.0, lb, snapped_a - pad_start)
+        pe = min(rb, snapped_b + pad_end)
+        if windows and ps < windows[-1][1]:
+            ps = windows[-1][1]
+        if pe <= ps:
+            pe = min(rb, max(b, ps + 0.05))
+            if pe < ps:
+                pe = ps
+        ps_r, pe_r = round(ps, 3), round(pe, 3)
+        events[i]["play_start"] = ps_r
+        events[i]["play_end"] = pe_r
+        windows.append((ps_r, pe_r))
+    return windows
 
 
 @dataclass
@@ -289,8 +370,28 @@ class ReadingAligner:
             )
 
         ev_dicts = [asdict(e) for e in events]
+
+        # Extract Silero VAD speech segments on original timeline (used for reading word snapping & letters coverage)
+        speech_segments = None
+        vad_pairs: Optional[List[Tuple[float, float]]] = None
+        try:
+            vad_kwargs: Dict[str, Any] = {"return_seconds": True}
+            if strict:
+                from core.letters import LETTER_VAD
+
+                vad_kwargs.update(LETTER_VAD)
+            segs = self._get_speech_timestamps(torch.from_numpy(raw_np), self._vad_model, sampling_rate=sr, **vad_kwargs)
+            vad_pairs = [(round(float(g["start"]), 3), round(float(g["end"]), 3)) for g in segs]
+            if strict:
+                speech_segments = [[a, b] for a, b in vad_pairs]
+        except Exception as exc:
+            print(f"[aligner] speech segments unavailable: {exc}")
+
+        if not strict:
+            snap_word_play_windows(ev_dicts, vad_pairs, audio_duration=len(raw_np) / sr)
+
         refined: Dict[str, Any] = {}
-        if not strict:  # recording-level rules (speaker pattern, adaptive pause, short words): reading only
+        if not strict:  # recording-level rules (speaker pattern, adaptive pause, phoneme-clean guard): reading only
             from core.refine import refine_events
 
             refined = refine_events(ev_dicts, base_gap=self.gap_threshold)
@@ -298,17 +399,6 @@ class ReadingAligner:
         total_time = max((words[-1]["end"] - words[0]["start"]), 0.1) if words else 0.1
         correct_words = sum(1 for e in ev_dicts if e["status"] == "ok")
         wcpm = round((correct_words / total_time) * 60.0, 1)
-
-        speech_segments = None
-        if strict:  # letters: real speech segments (original timeline, seconds) so the server can tell which letters were read
-            from core.letters import LETTER_VAD
-
-            try:
-                segs = self._get_speech_timestamps(torch.from_numpy(raw_np), self._vad_model, sampling_rate=sr,
-                                                   return_seconds=True, **LETTER_VAD)
-                speech_segments = [[round(float(g["start"]), 3), round(float(g["end"]), 3)] for g in segs]
-            except Exception as exc:
-                print(f"[aligner] speech segments unavailable: {exc}")
 
         return {
             **({"speech_segments": speech_segments} if speech_segments is not None else {}),

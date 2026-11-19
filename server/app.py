@@ -98,21 +98,29 @@ def _span(ev: dict) -> tuple:
     return (min(s0, p0) if p0 is not None else s0, max(s1, p1) if p1 is not None else s1)
 
 
-def _play_window(events: List[dict], idx: int, pad: float = 0.10) -> tuple:
-    """Seconds to play for one word: its own span plus a short pad, never reaching into the neighbours' speech.
-    A hesitation with speech in the gap plays the gap too (the teacher must hear it)."""
+def _play_window(events: List[dict], idx: int, pad_start: float = 0.04, pad_end: float = 0.12) -> tuple:
+    """Strictly non-overlapping clip bounds for one word: respects VAD-snapped aligner bounds when present,
+    otherwise clamps padding at adjacent word midpoints so playback never bleeds into neighbours."""
     ev = events[idx]
+    ps_pre, pe_pre = ev.get("play_start"), ev.get("play_end")
+    if isinstance(ps_pre, (int, float)) and isinstance(pe_pre, (int, float)) and pe_pre > ps_pre:
+        return round(float(ps_pre), 3), round(float(pe_pre), 3)
+
     a, b = _span(ev)
-    start, end = a - pad, b + pad
+    left_mid = 0.0
     if idx > 0:
-        start = max(start, _span(events[idx - 1])[1] - 0.02)
+        prev_end = _span(events[idx - 1])[1]
+        left_mid = 0.5 * (prev_end + a) if a >= prev_end else prev_end
+    right_mid = float("inf")
     if idx + 1 < len(events):
-        end = min(end, _span(events[idx + 1])[0] + 0.02)
-    if ev.get("pre_gap", 0.0) > 0.30 and ev.get("pre_gap_has_speech") and idx > 0:
-        start = min(start, _span(events[idx - 1])[1])
-    start = max(0.0, min(start, a))
-    end = max(end, b)
-    return round(start, 3), round(end, 3)
+        next_start = _span(events[idx + 1])[0]
+        right_mid = 0.5 * (b + next_start) if next_start >= b else b
+
+    start = max(0.0, left_mid, a - pad_start)
+    end = min(right_mid, b + pad_end)
+    if end <= start:
+        end = min(right_mid, max(b, start + 0.05))
+    return round(start, 3), round(max(end, start), 3)
 
 
 def _teacher_or_service(request: Request) -> dict:

@@ -19,7 +19,17 @@ export function measureRows(pr, mode = "prev") {
     const a = m.pts(pr);
     const last = a.length ? a[a.length - 1] : null;
     const from = a.length > 1 ? (mode === "first" ? a[0] : a[a.length - 2]) : null;
-    return { id: m.id, label: m.label, last: cell(m, last), from: cell(m, from), change: last && from ? m.change(from, last) : "—", ts: last ? last.ts : null, fromTs: from ? from.ts : null };
+    return {
+      id: m.id,
+      label: m.label,
+      last: cell(m, last),
+      lastClean: last ? m.show(last) : "—",
+      lastAuto: Boolean(last && last.auto),
+      from: cell(m, from),
+      change: last && from ? m.change(from, last) : "—",
+      ts: last ? last.ts : null,
+      fromTs: from ? from.ts : null,
+    };
   });
 }
 
@@ -27,18 +37,21 @@ export const AUTO_TIP = "* بلا مراجعتك بعد";
 
 export function MeasureTable({ pr }) {
   const rows = measureRows(pr);
-  const anyAuto = rows.some((r) => r.last.endsWith("*") || r.from.endsWith("*"));
   return (
-    <>
-      <table class="tbl" data-sec="measures">
-        <thead><tr><th>المقياس</th><th title={AUTO_TIP}>آخر قياس</th><th>التغيّر</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} data-m={r.id}><td><b>{r.label}</b></td><td data-c="last">{r.last}</td><td><bdi dir="ltr">{r.change}</bdi></td></tr>
-          ))}
-        </tbody>
-      </table>
-      {anyAuto && <div class="muted" style="font-size:.8rem;margin-top:4px">{AUTO_TIP}</div>}
-    </>
+    <table class="tbl" data-sec="measures">
+      <thead><tr><th>المقياس</th><th>آخر قياس</th><th>التغيّر</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} data-m={r.id}>
+            <td><b>{r.label}</b></td>
+            <td data-c="last">
+              <span>{r.lastClean}</span>
+              {r.lastAuto && <span class="tag m" style="margin-inline-start:6px" title="بانتظار مراجعتك">آلي</span>}
+            </td>
+            <td><bdi dir="ltr">{r.change}</bdi></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

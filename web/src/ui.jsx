@@ -20,6 +20,7 @@ const PATHS = {
   out: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/>',
   shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
 };
 export const Icon = ({ n, s = 20 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PATHS[n] }} />
@@ -93,7 +94,7 @@ export const SKILL = {
   morphological_structure: "الصرف", omission_tracking: "الحذف والإضافة", fluency_hesitation: "الطلاقة",
 };
 export const KIND = { reading: "قراءة نص", letters: "الحروف" };
-export const DECISION = { continue: "استمر", change: "غيّر", refer: "أحِل لمختص" };
+export const DECISION = { continue: "استمر بالتدريب", change: "عدّل الخطة", refer: "إحالة لمختص" };
 
 export const rowStatus = (r) => {
   if (r.type === "letters") {

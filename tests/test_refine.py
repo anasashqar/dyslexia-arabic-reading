@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from core.aligner import snap_word_play_windows  # noqa: E402
 from core.refine import refine_events  # noqa: E402
 
 
@@ -44,7 +45,59 @@ def main():
     events.append(ev(2, "رسم", exp="r a s a m"))
     info = refine_events(events)
     assert not info["speaker_patterns"] and all(e["status"] != "ok" for e in events[:2])
-    print("[PASS] refine: speaker pattern, one-off error kept, short word, adaptive pause, no pattern below 3 words")
+
+    # 3. Slow clear reader (~15-20 WCPM, 1.5s-2.5s gaps, stretched words, 1 real substitution):
+    #    - VAD snapping produces strictly non-overlapping play_start/play_end covering word tails
+    #    - Clean slow words are NOT flooded as false-alarm errors; only the 1 real error stays flagged
+    slow_words = ["ذهب", "سالم", "إلى", "المدرسة", "صباحا", "وحمل", "معه", "كتاب", "العلوم", "وقلما", "أزرق"]
+    slow_events = []
+    vad_segs = []
+    t = 0.5
+    for idx, w in enumerate(slow_words):
+        gap = 1.8 if idx > 0 else 0.0
+        if idx > 0:
+            t += gap
+        # Raw CTC spikes often end early (0.35s) while actual VAD speech finishes at +0.25s tail
+        raw_s, raw_e = round(t, 3), round(t + 0.35, 3)
+        vad_s, vad_e = round(t - 0.05, 3), round(t + 0.60, 3)
+        vad_segs.append((vad_s, vad_e))
+        is_real_err = (w == "المدرسة")
+        e = {
+            "index": idx,
+            "word": w,
+            "start": raw_s,
+            "end": raw_e,
+            "pre_gap": gap,
+            "score": -0.78 if (is_real_err or idx in (1, 4, 6, 8)) else -0.25,
+            "status": "mismatch_or_disfluent" if (is_real_err or idx in (1, 4, 6, 8)) else ("hesitation_or_repeat" if idx > 0 else "ok"),
+            "flags": ["low_alignment_score"] if (is_real_err or idx in (1, 4, 6, 8)) else (["pre_gap_silence"] if idx > 0 else []),
+            "ph": {
+                "kind": "consonant" if is_real_err else "ok",
+                "expected": "a l m a d r a s a" if is_real_err else "b a",
+                "ops": [{"op": "sub", "kind": "consonant", "exp_idx": 6, "exp": "s", "obs": "S"}] if is_real_err else [],
+                "band": "high",
+            },
+        }
+        slow_events.append(e)
+        t = vad_e
+
+    wins = snap_word_play_windows(slow_events, vad_segs, audio_duration=t + 1.0)
+    assert len(wins) == len(slow_words)
+    for idx in range(len(slow_events)):
+        ps, pe = slow_events[idx]["play_start"], slow_events[idx]["play_end"]
+        assert ps < pe, (idx, ps, pe)
+        # VAD snapping must cover the full spoken tail (not clipped at raw_e)
+        assert pe >= vad_segs[idx][1] - 0.01, (idx, pe, vad_segs[idx])
+        if idx > 0:
+            prev_pe = slow_events[idx - 1]["play_end"]
+            assert ps >= prev_pe, f"adjacent clips overlapped at word {idx}: {prev_pe} > {ps}"
+
+    slow_info = refine_events(slow_events)
+    assert slow_info["gap_threshold"] >= 3.5, f"slow-reader pause threshold must scale with median gap: {slow_info}"
+    flagged = [e["word"] for e in slow_events if e["status"] != "ok"]
+    assert flagged == ["المدرسة"], f"slow clear words flooded as false alarms: {flagged}"
+
+    print("[PASS] refine: speaker pattern, one-off error kept, short word, adaptive pause, slow-speech non-overlap & false-alarm guard")
 
 
 if __name__ == "__main__":

@@ -1,16 +1,17 @@
 """Recording-level refinement of word events (reading task only).
 
-Word-by-word rules flag too much on a fluent reader. Three recording-level rules remove false alarms:
+Word-by-word rules flag too much on fluent or naturally slow clear readers. Recording-level rules remove false alarms:
 
 1. Speaker pattern: the same consonant substitution (e.g. r -> l) in >= 3 different words, covering most
    occurrences of that phoneme, is a stable trait of this speaker or of the phoneme model on this voice,
-   not a decoding error (decoding errors are word-specific). Those ops are set aside and reported once.
-2. Adaptive pause: a pause counts as hesitation only beyond max(base, 2 x this reader's median pause)
-   (capped), and never right after punctuation.
-3. Short words: a 1-2 letter word with only a low alignment score while the phoneme check is clean
-   (band "high", no ops) is accepted: MMS scores short function words poorly.
+   not a decoding error.
+2. Adaptive relative pause: a pause counts as hesitation only when it is a true outlier relative to
+   this reader's own pace (`max(0.85, 2.2 * median_gap)`), with NO hard low cap that would penalize
+   slow clear readers (~10-25 WCPM — slowness belongs in WCPM, not as 8 word errors).
+3. Phoneme-clean slow/short word guard: when `phonetics` confirms no non-dialect phoneme error ops
+   and the word has clear speech energy (not omitted), suppress MMS low-score / stretched-duration false alarms.
 
-Pure functions over event dicts, so they run on stored results too. Uncalibrated (adult recordings only).
+Pure functions over event dicts, so they run on stored results too.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ from typing import Any, Dict, List, Tuple
 
 PATTERN_MIN_WORDS = 3
 PATTERN_MIN_SHARE = 0.8
-GAP_CAP = 0.60
+MIN_PAUSE_THRESHOLD = 0.85
+PAUSE_MEDIAN_MULT = 2.2
+OMIT_SCORE_FLOOR = -1.50
 PUNCT = "،,.؟?!؛;:"
 
 
@@ -33,6 +36,14 @@ def _tokens(v: Any) -> List[str]:
 
 def _pair_ops(ph: Dict[str, Any]) -> List[Tuple[str, str]]:
     return [(o["exp"], o["obs"]) for o in ph.get("ops", []) if o.get("op") == "sub" and o.get("kind") in ("consonant", "dialect")]
+
+
+def _has_phoneme_error(ph: Dict[str, Any]) -> bool:
+    """True when phoneme analysis found at least one non-dialect edit op (sub/del/ins/swap/vowel)."""
+    if not ph:
+        return False
+    ops = ph.get("ops") or []
+    return any(o.get("kind") != "dialect" for o in ops)
 
 
 def speaker_patterns(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -57,9 +68,10 @@ def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[
     patterns = speaker_patterns(events)
     pat = {(p["exp"], p["obs"]) for p in patterns}
 
-    gaps = [e.get("pre_gap", 0.0) for e in events[1:]]
+    gaps = [max(0.0, float(e.get("pre_gap", 0.0))) for e in events[1:]]
     med = statistics.median(gaps) if gaps else 0.0
-    gap_thr = min(max(base_gap, 2.0 * med), GAP_CAP)
+    # Relative outlier pause threshold (no low cap): slow steady readers are measured by WCPM, not error floods.
+    gap_thr = max(base_gap, MIN_PAUSE_THRESHOLD, PAUSE_MEDIAN_MULT * med)
 
     for i, e in enumerate(events):
         ph = e.get("ph") or {}
@@ -71,18 +83,29 @@ def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[
                 ph["pattern_ops"] = [o for o in ops if o not in rest]
                 ph["ops"] = rest
                 flags.append("speaker_pattern")
-                if not rest and e["status"] == "mismatch_or_disfluent" and e.get("score", 0) > -1.5:
+                if not rest and e["status"] == "mismatch_or_disfluent" and e.get("score", 0) > OMIT_SCORE_FLOOR:
                     e["status"] = "ok"
-        if (e["status"] == "mismatch_or_disfluent" and flags[:1] == ["low_alignment_score"] and ph
-                and not ph.get("ops") and ph.get("band") == "high" and len(e.get("word", "").strip(PUNCT)) <= 2):
+
+        # Suppress MMS low-score or stretched-duration false alarms when phonemes are confirmed clean and speech is present
+        ph_clean = bool(ph) and not _has_phoneme_error(ph) and ph.get("kind", "ok") in ("ok", "dialect", "")
+        has_vad = e.get("has_vad_speech", True)
+        if (
+            e["status"] in ("mismatch_or_disfluent", "hesitation_or_repeat")
+            and any(f in flags for f in ("low_alignment_score", "prolonged_or_stuttered"))
+            and ph_clean
+            and has_vad
+            and float(e.get("score", 0.0)) > OMIT_SCORE_FLOOR
+        ):
             e["status"] = "ok"
-            flags.append("short_word_ok")
+            flags.append("short_word_ok" if len(e.get("word", "").strip(PUNCT)) <= 2 else "phoneme_clean_ok")
+
         if e["status"] == "hesitation_or_repeat" and any(f in flags for f in ("pre_gap_speech", "pre_gap_silence")):
             prev = events[i - 1]["word"] if i > 0 else ""
-            after_punct = bool(prev) and prev[-1] in PUNCT and e.get("pre_gap", 0) < 1.0
+            after_punct = bool(prev) and prev[-1] in PUNCT and e.get("pre_gap", 0) < max(1.0, gap_thr)
             if e.get("pre_gap", 0) <= gap_thr or after_punct:
                 e["status"] = "ok"
                 flags.append("normal_pause")
+
         strong_rest = [o for o in ph.get("ops", []) or [] if o.get("kind") != "dialect"]
         if e["status"] == "ok" and "normal_pause" in flags and strong_rest and ph.get("band") == "high":
             e["status"] = "mismatch_or_disfluent"  # a cleared pause must not hide strong phoneme evidence
