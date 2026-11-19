@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { ErrorBox, Icon, Skeleton, Btn, go, toast, useLoad } from "./ui.jsx";
+import { ErrorBox, Icon, Skeleton, Btn, Who, go, rememberNames, toast, useLoad } from "./ui.jsx";
 
 // «تقييم جديد»: student -> type -> «سلّم للطفل». The task is assigned and the device handed over in one step.
 const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
@@ -12,6 +12,7 @@ export function Assess({ code }) {
   const [kind, setKind] = useState("");
   const [textId, setTextId] = useState("");
   const rows = data ? data.students : null;
+  useEffect(() => { if (rows) rememberNames(rows); }, [data]);
   const me = rows && rows.find((r) => r.code === stu);
 
   // a task already waiting for the child decides what can be started (the child's own screen follows the newest task)
@@ -39,10 +40,10 @@ export function Assess({ code }) {
         <>
           <h3 class="sec">الطالب</h3>
           {rows.length === 0 && <div class="empty"><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
-          <div class="row" role="group" aria-label="الطالب">
+          <div class="row pick" role="group" aria-label="الطالب">
             {rows.map((r) => (
               <button class={`btn ${stu === r.code ? "sel" : ""}`} key={r.code} disabled={!r.consent} aria-pressed={stu === r.code}
-                title={r.consent ? "" : "موافقة ولي الأمر مطلوبة"} onClick={() => setStu(r.code)}>{r.code}</button>
+                title={r.consent ? "" : "موافقة ولي الأمر مطلوبة"} onClick={() => setStu(r.code)}><Who code={r.code} name={r.name} size="sm" /></button>
             ))}
           </div>
           {me && (

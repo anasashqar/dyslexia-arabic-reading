@@ -1,6 +1,7 @@
+import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { Bars, LineChart, Legend } from "./charts.jsx";
-import { ConfirmBtn, ErrorBox, Fold, Icon, KIND, SKILL, Skeleton, Spark, DECISION, fmtDate, go, ok, rowStatus, toast, useLoad } from "./ui.jsx";
+import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, KIND, SKILL, Skeleton, Spark, DECISION, Who, fmtDate, go, ok, rememberNames, rowStatus, toast, useLoad } from "./ui.jsx";
 
 // «ملف الطالب»: how is this child and what do I do. Everything comes from GET /api/students/{code}/summary.
 const TIP = "وصفي، بلا معايير عمرية";
@@ -21,6 +22,8 @@ export function Profile({ code }) {
   const [d, err, reload] = useLoad(() => api(`/api/students/${code}/summary`), [code]);
   const [cases] = useLoad(() => (session.get() || {}).ws === "demo" ? api("/api/cases") : Promise.resolve(null), [code]);
   const [skills] = useLoad(() => api(`/api/student/${code}`), [code]);
+  const [nm, setNm] = useState(null);  // the rename field under «المزيد» (null = untouched)
+  useEffect(() => { if (d) rememberNames([d.student]); }, [d]);
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!d) return <div class="body"><Skeleton rows={3} /></div>;
 
@@ -30,6 +33,12 @@ export function Profile({ code }) {
   const sample = async (id) => {
     try { const r = await api(`/api/cases/${id}/evaluate`, { method: "POST", body: { student_id: code, session_id: `${code}_${Date.now()}` } }); go(`review/${r.session_id}`); }
     catch (e) { toast(e.message, true); }
+  };
+  const rename = async () => {
+    try {
+      const r = await api(`/api/students/${code}/name`, { method: "POST", body: { name: (nm ?? me.name ?? "").trim() } });
+      rememberNames([r.student]); setNm(null); ok("حُفظ الاسم"); reload();
+    } catch (e) { toast(e.message, true); }
   };
   const setConsent = async (on) => {
     try { await api(`/api/students/${code}/consent`, { method: on ? "POST" : "DELETE", body: on ? { scopes: ["record", "store"] } : undefined }); ok(on ? "سُجّلت الموافقة" : "سُحبت الموافقة"); reload(); }
@@ -43,7 +52,7 @@ export function Profile({ code }) {
   return (
     <div class="body">
       <div class="row">
-        <h2>{code}</h2>
+        <h2><Who code={code} name={me.name || ""} size="lg" /></h2>
         {me.grade && <span class="tag m">الصف {me.grade}</span>}
         {me.consent ? <span class="tag">موافقة موثّقة</span> : <span class="tag a">موافقة ناقصة</span>}
         {d.demo && <span class="tag p">بالغ / تجريبي</span>}
@@ -55,7 +64,7 @@ export function Profile({ code }) {
         </div>
       </div>
 
-      <h3 class="sec">المستوى</h3>
+      <h3 class="sec sr-only-h">المستوى</h3>
       <div class="grid3">
         <Metric id="letters" title="الحروف" auto={L && L.auto} ts={lv.letters && lv.letters.ts} values={vals(pr.letters)}
           value={L ? `${L.correct}/${L.read}` : "—"}
@@ -67,7 +76,7 @@ export function Profile({ code }) {
           value={lv.speed ? lv.speed.value : "—"} unit={lv.speed ? "ك/د" : ""} sub={lv.speed ? "كلمة في الدقيقة" : "بلا قياس"} />
       </div>
 
-      <div class="grid2">
+      <div class="prof">
         <div class="card" data-sec="errors">
           <h3 class="sec" style="margin-bottom:8px">الأخطاء</h3>
           {d.errors.length === 0 ? <div class="muted">لا أخطاء بعد</div> : <Bars rows={d.errors} />}
@@ -90,44 +99,55 @@ export function Profile({ code }) {
               : <button class="btn p" disabled title="لا أخطاء مؤكَّدة">إسناد تدريب</button>}
           </div>
         </div>
-      </div>
-
-      <h3 class="sec">التقدم</h3>
-      <div class="card" data-sec="progress" style="display:flex;flex-direction:column;gap:10px">
-        <Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash }))} hollow="آلي" />
-        <LineChart series={series} label="تقدم الحروف ودقة القراءة عبر الجلسات" />
-        <div class="row" style="gap:6px"><h4>إعادة القراءة</h4><span class="ico-tip" tabIndex={0} aria-label="إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة" title="تغيّر ملحوظ لا يعني أثراً مثبتاً: إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة"><Icon n="info" s={16} /></span></div>
-        {pr.rereads.length === 0 && <div class="muted">لا إعادة قراءة بعد</div>}
-        {pr.rereads.slice().reverse().map((r) => (
-          <div class="row" style="padding:2px 0" key={r.id} data-re={r.session_id}>
-            <a href={`#/review/${r.session_id}`}>{fmtDate(r.ts)}</a>
-            <span class="tag m">قبل {r.before}</span><Icon n="next" s={16} /><span class={`tag ${r.after < r.before ? "" : "a"}`}>بعد {r.after}</span>
-            <span class="muted" style="font-size:.85rem">متعثرة</span>
-            {r.decision && <span class="tag p">{DECISION[r.decision]}</span>}
+        <div class="card" data-sec="sessions">
+          <h3 class="sec" style="margin-bottom:4px">الجلسات</h3>
+          <div class="scroll-in">
+            {d.sessions.length === 0 && <div class="muted">لا جلسات بعد</div>}
+            {d.sessions.map((x) => {
+              const [label, cls] = rowStatus(x);
+              return (
+                <a class="row srow" href={x.target} key={x.id} data-type={x.type}>
+                  <Icon n={x.type === "letters" ? "grid" : "lines"} s={18} />
+                  <b>{KIND[x.type]}</b><span class="muted">{fmtDate(x.ts)}</span>
+                  {x.score && <span class="tag m">{x.score}</span>}
+                  <span class={`tag ${cls}`}>{label}</span>
+                  {x.data_origin === "demo" && !d.demo && <span class="tag p">بالغ / تجريبي</span>}
+                </a>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </div>
 
-      <h3 class="sec">الجلسات</h3>
-      <div class="card" data-sec="sessions">
-        {d.sessions.length === 0 && <div class="muted">لا جلسات بعد</div>}
-        {d.sessions.map((x) => {
-          const [label, cls] = rowStatus(x);
-          return (
-            <a class="row srow" href={x.target} key={x.id} data-type={x.type}>
-              <Icon n={x.type === "letters" ? "grid" : "lines"} s={18} />
-              <b>{KIND[x.type]}</b><span class="muted">{fmtDate(x.ts)}</span>
-              {x.score && <span class="tag m">{x.score}</span>}
-              <span class={`tag ${cls}`}>{label}</span>
-              {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
-              <span class="sp"><Icon n="next" s={18} /></span>
-            </a>
-          );
-        })}
+        <div class="card wide" data-sec="progress">
+          <div class="cols w" style="gap:16px">
+            <div class="pane">
+              <div class="row" style="gap:14px"><h3 class="sec">التقدم</h3>
+                <Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash }))} hollow="آلي" /></div>
+              <LineChart series={series} label="تقدم الحروف ودقة القراءة عبر الجلسات" />
+            </div>
+            <div class="pane" style="gap:4px">
+              <div class="row" style="gap:6px"><h4>إعادة القراءة</h4><span class="ico-tip" tabIndex={0} aria-label="إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة" title="تغيّر ملحوظ لا يعني أثراً مثبتاً: إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة"><Icon n="info" s={16} /></span></div>
+              {pr.rereads.length === 0 && <div class="muted">لا إعادة قراءة بعد</div>}
+              {pr.rereads.slice().reverse().map((r) => (
+                <div class="row" style="padding:2px 0" key={r.id} data-re={r.session_id}>
+                  <a href={`#/review/${r.session_id}`}>{fmtDate(r.ts)}</a>
+                  <span class="tag m">قبل {r.before}</span><Icon n="next" s={16} /><span class={`tag ${r.after < r.before ? "" : "a"}`}>بعد {r.after}</span>
+                  <span class="muted" style="font-size:.85rem">متعثرة</span>
+                  {r.decision && <span class="tag p">{DECISION[r.decision]}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
       <Fold label="المزيد">
         <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="row">
+            <label class="row" style="gap:8px">الاسم<input type="text" style="width:200px" maxLength={30} value={nm ?? me.name ?? ""} onInput={(e) => setNm(e.target.value)} data-f="name" autoComplete="off" /></label>
+            <Btn class="sm" disabled={nm === null || nm.trim() === (me.name || "")} onClick={rename}>حفظ الاسم</Btn>
+            <span class="tag m" title="الرمز المجهول للتصدير والبحث" data-sec="code">الرمز {code}</span>
+          </div>
           <div class="row">
             <span class="tag m">{me.age ? `${me.age} سنوات` : "العمر غير مسجل"}</span>
             {me.consent ? <><span class="tag">موافقة موثّقة</span><ConfirmBtn class="btn sm" onConfirm={() => setConsent(false)}>سحب</ConfirmBtn></> : <button class="btn sm" onClick={() => setConsent(true)}>تسجيل موافقة</button>}

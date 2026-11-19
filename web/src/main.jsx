@@ -109,7 +109,7 @@ function App() {
     else view = a === "consent" ? <AdminConsent /> : a === "data" ? <AdminData /> : a === "disclosure" ? <AdminDisclosure /> : a === "eval" ? <AdminEval /> : a === "settings" ? <AdminSettings /> : a === "queue" ? <AdminQueue /> : a === "upload" ? <AdminUpload /> : <AdminUsers />;
   } else view = <Home />;
 
-  return <Shell><Bar s={s} here={page} sub={a} rk={parts.join("/")} /><div class="view" key={parts.join("/")} style="display:flex;flex-direction:column;flex:1">{view}</div></Shell>;
+  return <Shell><Bar s={s} here={page} sub={a} rk={parts.join("/")} /><div class="view" key={parts.join("/")}>{view}</div></Shell>;
 }
 
 const Shell = ({ children }) => <div class="shell">{children}<Toaster /></div>;

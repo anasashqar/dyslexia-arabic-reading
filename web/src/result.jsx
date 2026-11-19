@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, audioUrl } from "./api.js";
 import { NextBar, refreshDecisions } from "./decisions.jsx";
-import { Art, BAND, Btn, CODE, CODES, DECISION, ERR, ErrorBox, Fold, Icon, KIND, Skeleton, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, ok, opsText, toast, useLoad } from "./ui.jsx";
+import { Art, BAND, Btn, CODE, CODES, DECISION, ERR, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, ok, opsText, toast, useLoad } from "./ui.jsx";
 
 // «النتيجة»: one layout for every assessment. summary line -> text chips or letter grid -> selected item -> «الخلاصة».
 
@@ -21,7 +21,7 @@ function usePlayer() {
 }
 
 const Head = ({ code, demo, ts }) => (
-  <div class="row"><h2>النتيجة</h2>{code && <a class="tag m" href={`#/student/${code}`}>{code}</a>}
+  <div class="row"><h2>النتيجة</h2>{code && <Who code={code} size="sm" href={`#/student/${code}`} />}
     {ts ? <span class="muted">{fmtDate(ts)}</span> : null}{demo && <span class="tag p">بالغ / تجريبي</span>}</div>
 );
 
@@ -183,7 +183,8 @@ export function Review({ sid }) {
       <Head code={res.student_id} demo={data.meta.data_origin === "demo"} ts={data.meta.created_at} />
       <SummaryLine type="reading" score={`${total - wrong}/${total}`} speed={data.summary.speed_wpm} left={left} />
       {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
-      <div class="card"><div class="row" style="gap:8px">
+      <div class="cols w">
+      <div class="pane"><div class="card"><div class="row" style="gap:8px">
         {(res.events || []).map((ev, i) => {
           const d = byEvent[i];
           const st = d ? (dec[d.diag_index] === undefined ? "flag" : dec[d.diag_index] ? "done" : "no") : "";
@@ -191,7 +192,8 @@ export function Review({ sid }) {
           const click = () => (d ? setSel(diags.indexOf(d)) : mm ? setMissed(isMissed ? missed.filter((x) => x !== i) : [...missed, i]) : null);
           return <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm ? 0 : -1}>{ev.word}</button>;
         })}
-      </div></div>
+      </div></div></div>
+      <div class="pane">
       {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
       {cur && (
         <ItemPanel big={cur.clean_word || cur.word} code={CODE[curCode]}
@@ -211,6 +213,8 @@ export function Review({ sid }) {
       <div class="row">
         {left > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
         <Btn class="sp" onClick={saveOnly}>حفظ</Btn>
+      </div>
+      </div>
       </div>
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}
@@ -283,6 +287,8 @@ export function Letters({ sid }) {
           <SummaryLine type="letters" score={`${sm.correct}/${sm.read != null ? sm.read : sm.total}`} left={sm.pending} incomplete={sm.incomplete} sets={sm.error_sets}>
             {sm.incomplete && <Btn class="sm sp" onClick={redo}><Icon n="next" s={16} /> إعادة</Btn>}
           </SummaryLine>
+          <div class="cols w">
+          <div class="pane">
           <div class="lgrid" role="group" aria-label="الحروف">
             {items.map((x) => (
               <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterUnread(x) ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
@@ -290,6 +296,8 @@ export function Letters({ sid }) {
                 aria-label={`${x.vocalized} ${letterUnread(x) ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
             ))}
           </div>
+          </div>
+          <div class="pane">
           {it && letterUnread(it) && (
             <div class="card row"><b class="item-big">{it.vocalized}</b><span class="tag m">لم يُقرأ</span></div>
           )}
@@ -301,6 +309,8 @@ export function Letters({ sid }) {
               onNext={() => { const n = pendingAfter(items, it.index); setSel(n != null ? n : (it.index + 1) % items.length); }}
               more={<CodePicker value={letterErr(it) ? letterCode(it) : ""} onPick={(c) => decide(it.index, letterErr(it) ? { code: c } : { code: c, error: true })} />} />
           )}
+          </div>
+          </div>
           {done && (
             <Khulasa line={line}
               primary={plan && plan.assign_sid && sm.correct !== sm.read
@@ -328,10 +338,10 @@ export function Reports() {
       <ErrorBox msg={err} />
       {!data && !err && <Skeleton rows={3} />}
       {data && rows.length === 0 && <div class="empty"><Art n="empty-data" w={200} /><b>لا توجد بيانات بعد</b></div>}
-      <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="fit" style="display:flex;flex-direction:column;gap:10px">
         {rows.map((x) => (
           <a class="card row" style="text-decoration:none;color:inherit" href={`#/report/${x.id}`} key={x.id}>
-            <b>{x.student_id}</b><span class="muted">{fmtDate(x.created_at)}</span>
+            <Who code={x.student_id} name={x.name} /><span class="muted">{fmtDate(x.created_at)}</span>
             {x.accuracy != null && <span class="tag m">{x.accuracy}٪</span>}
             {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
             <span class="sp"><Icon n="next" s={18} /></span>
@@ -367,14 +377,14 @@ export function Report({ sid }) {
   return (
     <div class="body">
       <div class="row no-print"><h2>التقرير</h2>
-        <a class="tag m" href={`#/student/${res.student_id}`}>{res.student_id}</a>
+        <Who code={res.student_id} size="sm" href={`#/student/${res.student_id}`} />
         <button class={`btn sm ${tab === "t" ? "sel" : ""}`} onClick={() => setTab("t")}>معلم</button>
         <button class={`btn sm ${tab === "p" ? "sel" : ""}`} onClick={() => setTab("p")}>أهل</button>
         <button class="btn sp" disabled={tab === "p" && !ack} onClick={() => window.print()}>طباعة</button></div>
       {data.rereads.length > 0 && <div class="no-print"><RereadCard sid={sid} session={res} rereads={data.rereads} /></div>}
       {tab === "t" ? (
         <div class="paper">
-          <div class="row"><b style="font-size:1.2rem">{res.student_id}</b><span class="muted">{date}</span>{data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">يرصد صعوبات القراءة ويدرّب عليها</span></div>
+          <div class="row"><b style="font-size:1.2rem"><Who code={res.student_id} /></b><span class="muted">{date}</span>{data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">يرصد صعوبات القراءة ويدرّب عليها</span></div>
           <div class="grid3">
             <div style={cell}><b>الحروف</b><div style="font-size:1.6rem">{L ? `${L.correct}/${L.read}` : "—"}</div>{L && L.auto && <div class="muted">آلي</div>}</div>
             <div style={cell}><b>دقة القراءة</b><div style="font-size:1.6rem">{sm.accuracy != null ? `${sm.accuracy}٪` : "—"}</div>{sm.accuracy == null && <div class="muted">بانتظار قرارك</div>}</div>

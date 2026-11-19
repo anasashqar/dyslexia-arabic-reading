@@ -72,7 +72,7 @@ export function Library() {
           <div class="row"><Btn class="g sp" disabled={!title.trim() || !body.trim()} title={title.trim() ? "" : "اكتب عنواناً"} onClick={save}>حفظ</Btn></div>
         </div>
       )}
-      <div class="card scroll"><table><tbody>
+      <div class="card scroll fit"><table><tbody>
         {data && data.texts.map((t) => (
           <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td></tr>
         ))}

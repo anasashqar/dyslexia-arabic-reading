@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { api } from "./api.js";
-import { Btn, ConfirmBtn, Fold, ok, toast, useLoad } from "./ui.jsx";
+import { Btn, ConfirmBtn, Fold, Who, nameOf, ok, toast, useLoad } from "./ui.jsx";
 
 export function AdminUsers() {
   const [data, , reload] = useLoad(() => api("/api/users"));
@@ -11,7 +11,7 @@ export function AdminUsers() {
     <div class="body" style="max-width:560px">
       <h2>الحسابات</h2>
       <div class="row"><input type="email" dir="ltr" placeholder="إيميل المعلم" value={email} onInput={(e) => setEmail(e.target.value)} aria-label="الإيميل" style="flex:1" /><Btn class="g" disabled={!email.includes("@")} onClick={add}>إضافة</Btn></div>
-      <div class="card">
+      <div class="card fit">
         {data && data.admins.map((m) => <div class="row" style="padding:4px 0"><span dir="ltr">{m}</span><span class="tag p">مدير</span></div>)}
         {data && data.teachers.map((u) => <div class="row" style="padding:4px 0"><span dir="ltr">{u.email}</span><span class="tag">معلم</span><span class="sp"><ConfirmBtn onConfirm={() => del(u.email)}>حذف</ConfirmBtn></span></div>)}
         {data && data.teachers.length === 0 && <div class="muted">لا معلمين بعد</div>}
@@ -28,9 +28,9 @@ export function AdminConsent() {
   return (
     <div class="body">
       <h2>الموافقات</h2>
-      <div class="card scroll"><table><thead><tr><th>الرمز</th><th>النطاق</th><th>التاريخ</th><th /></tr></thead><tbody>
+      <div class="card scroll"><table><thead><tr><th>الطالب</th><th>النطاق</th><th>التاريخ</th><th /></tr></thead><tbody>
         {data && data.students.map((r) => (
-          <tr><td>{r.code}</td>
+          <tr><td><Who code={r.code} name={r.name} size="sm" /></td>
             <td>{r.consent ? r.consent_scopes.map((x) => <span class="tag" style="margin-inline-end:4px">{SC[x] || x}</span>) : <span class="tag a">ناقصة</span>}</td>
             <td>{r.consent_ts ? new Date(r.consent_ts * 1000).toLocaleDateString("ar") : "—"}</td>
             <td>{r.consent ? <ConfirmBtn class="btn sm" onConfirm={() => revoke(r.code)}>سحب</ConfirmBtn> : <button class="btn sm" onClick={() => grant(r.code)}>إكمال</button>}</td></tr>
@@ -64,7 +64,7 @@ export function AdminData() {
       <h2>التصدير والحذف</h2>
       <div class="row"><Btn onClick={backup}>نسخة احتياطية</Btn></div>
       <Fold label="حذف بيانات طفل">
-        {step === 0 && <div class="row"><select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الرمز" style="width:auto"><option value="">اختر</option>{data && data.students.map((r) => <option>{r.code}</option>)}</select><button class="btn" disabled={!code} onClick={() => setStep(1)}>متابعة</button></div>}
+        {step === 0 && <div class="row"><select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الرمز" style="width:auto"><option value="">اختر</option>{data && data.students.map((r) => <option value={r.code}>{nameOf(r.code, r.name)} · {r.code}</option>)}</select><button class="btn" disabled={!code} onClick={() => setStep(1)}>متابعة</button></div>}
         {step === 1 && <div class="row"><input type="text" style="width:140px" placeholder={`اكتب ${code}`} value={typed} onInput={(e) => setTyped(e.target.value)} aria-label="تأكيد" /><Btn disabled={typed !== code} title="اكتب الرمز للتأكيد" onClick={wipe}>حذف نهائي</Btn><button class="btn" onClick={() => setStep(0)}>إلغاء</button></div>}
       </Fold>
     </div>

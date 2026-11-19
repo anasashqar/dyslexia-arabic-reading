@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { api, session } from "./api.js";
 
 const PATHS = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>',
@@ -164,3 +165,45 @@ export const Skeleton = ({ rows = 3 }) => (
 export const ErrorBox = ({ msg, retry }) => (msg ? (
   <div class="card row" style="color:var(--amber);border-color:var(--amber)" role="alert"><span>{msg}</span>{retry && <button class="link sp" onClick={retry}>إعادة المحاولة</button>}</div>
 ) : null);
+
+// ---------- Student names: the name (with a coloured initial) is what the teacher sees; the code is only a tooltip ----------
+let NAMES = {};
+let OWNER = null;  // the login the cache belongs to: another login (teacher, demo) starts empty
+const subs = new Set();
+let namesReq = null;
+const owner = () => { const t = (session.get() || {}).token || null; if (t !== OWNER) { OWNER = t; NAMES = {}; namesReq = null; } };
+export function rememberNames(rows) {
+  owner();
+  let changed = false;
+  (rows || []).forEach((r) => { const n = r.name || ""; if (NAMES[r.code] !== n) { NAMES[r.code] = n; changed = true; } });
+  if (changed) subs.forEach((f) => f());
+}
+const loadNames = () => {
+  owner();
+  if (!namesReq) namesReq = api("/api/students").then((d) => rememberNames(d.students)).catch(() => { namesReq = null; });
+  return namesReq;
+};
+export function useNames() {
+  const [, force] = useState(0);
+  useEffect(() => { const f = () => force((x) => x + 1); subs.add(f); return () => subs.delete(f); }, []);
+  return NAMES;
+}
+const codeNo = (code) => { const m = /(\d+)/.exec(code || ""); return m ? Number(m[1]) : null; };
+// the name, or «طالب N» (N from the code) when none was given
+export const nameOf = (code, name) => { owner(); return name || NAMES[code] || (codeNo(code) != null ? `طالب ${num(codeNo(code))}` : code || ""); };
+
+export function Who({ code, name, size = "", href }) {
+  useNames();
+  useEffect(() => {
+    const s = session.get();
+    if (!(code in NAMES) && name === undefined && s && s.role !== "child") loadNames();
+  }, [code]);
+  const label = nameOf(code, name);
+  const named = !!(name || NAMES[code]);
+  const ini = named ? [...label][0] : (codeNo(code) != null ? num(codeNo(code)) : "؟");
+  const hue = (codeNo(code) != null ? codeNo(code) : [...(code || "")].reduce((a, c) => a + c.charCodeAt(0), 0)) % 6;
+  const inner = <><i class="av" data-c={hue} aria-hidden="true">{ini}</i><span class="wn">{label}</span></>;
+  return href
+    ? <a class={`who ${size}`} href={href} title={`الرمز ${code}`}>{inner}</a>
+    : <span class={`who ${size}`} title={`الرمز ${code}`}>{inner}</span>;
+}

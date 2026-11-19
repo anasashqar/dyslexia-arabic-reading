@@ -393,9 +393,23 @@ def main() -> None:
             except urllib.error.HTTPError as exc:
                 assert exc.code == 400
 
-            s, created_raw = req("/api/students", {"age": 8, "grade": "الثالث", "consent": True})
+            s, created_raw = req("/api/students", {"age": 8, "grade": "الثالث", "consent": True, "name": "  هدى   الأحمد  " + "ا" * 40})
             created = json.loads(created_raw.decode("utf-8"))
             assert created["student"]["code"] == "c5" and created["student"]["consent"] is True
+            # Names: optional, trimmed, whitespace collapsed, 30 chars max; rename by the teacher; never in the anonymised export
+            assert created["student"]["name"].startswith("هدى الأحمد") and len(created["student"]["name"]) == 30, created["student"]["name"]
+            assert all("name" in r for r in st_data["students"]) and st_data["students"][0]["name"] == "", "real workspace: no name until given"
+            s, rn = req("/api/students/c5/name", {"name": "  هدى  "})
+            assert json.loads(rn.decode("utf-8"))["student"]["name"] == "هدى"
+            assert json.loads(req("/api/students")[1].decode("utf-8"))["students"][4]["name"] == "هدى", "the list carries the name"
+            assert json.loads(req("/api/students/c5/summary")[1].decode("utf-8"))["student"]["name"] == "هدى", "the profile carries the name"
+            assert req_status("/api/students/c9/name", {"name": "x"}) == 404, "unknown student"
+            assert req_status("/api/students/c5/name", {"name": "x"}, token=child) == 403, "a child cannot rename"
+            assert req_status("/api/students/c5/name", {"name": "x"}, token="") == 401
+            assert json.loads(req("/api/students/c5/name", {"name": ""})[1].decode("utf-8"))["student"]["name"] == "", "a name can be cleared"
+            req("/api/students/c5/name", {"name": "هدى"})
+            exp_all = req("/api/export", token=TOKENS["admin"])[1].decode("utf-8")
+            assert "هدى" not in exp_all and '"name"' not in exp_all, "the anonymised export carries codes only"
 
             s, hist_raw = req("/api/history?student_id=c1")
             hist = json.loads(hist_raw.decode("utf-8"))
@@ -414,6 +428,7 @@ def main() -> None:
             s, demo_st_raw = req("/api/students", token=demo_token)
             demo_students = json.loads(demo_st_raw.decode("utf-8"))["students"]
             assert [r["code"] for r in demo_students] == ["c1", "c2", "c3", "c4"] and demo_students[0]["consent_scopes"] == ["demo"]
+            assert [r["name"] for r in demo_students] == ["سلمى", "يوسف", "ليان", "عمر"], "demo children have fictional first names"
             assert req_status("/api/history?student_id=c1", token=demo_token) == 200
             s, demo_hist_raw = req("/api/history?student_id=c1", token=demo_token)
             assert json.loads(demo_hist_raw.decode("utf-8"))["count"] == 0, "real history leaked into demo"
@@ -613,6 +628,8 @@ def main() -> None:
             assert all(i["data_origin"] == "demo" for i in dbox["items"]), dbox
             assert not any(i["session_id"].endswith("_inbox") for i in inbox()["items"]), "seed stays in the demo workspace"
             assert len(json.loads(req("/api/students", token=demo_token)[1].decode("utf-8"))["students"]) == 4
+            newd = json.loads(req("/api/students", {"consent": True, "name": "رنا"}, token=demo_token)[1].decode("utf-8"))["student"]
+            assert newd["code"] == "c5" and newd["name"] == "رنا", "a new demo student does not collide with the seeded c1..c4"
 
 
             # ---------------- profile summary: derived on read from the stored sessions, never stored twice

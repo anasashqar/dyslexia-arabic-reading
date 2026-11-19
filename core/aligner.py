@@ -288,8 +288,15 @@ class ReadingAligner:
                 )
             )
 
+        ev_dicts = [asdict(e) for e in events]
+        refined: Dict[str, Any] = {}
+        if not strict:  # recording-level rules (speaker pattern, adaptive pause, short words): reading only
+            from core.refine import refine_events
+
+            refined = refine_events(ev_dicts, base_gap=self.gap_threshold)
+
         total_time = max((words[-1]["end"] - words[0]["start"]), 0.1) if words else 0.1
-        correct_words = sum(1 for e in events if e.status == "ok")
+        correct_words = sum(1 for e in ev_dicts if e["status"] == "ok")
         wcpm = round((correct_words / total_time) * 60.0, 1)
 
         speech_segments = None
@@ -313,7 +320,8 @@ class ReadingAligner:
             "tashkeel_source": tashkeel_source,
             "phoneme_analysis": ph_lp is not None,
             "task": task,
-            "events": [asdict(e) for e in events],
+            **refined,
+            "events": ev_dicts,
         }
 
     @staticmethod

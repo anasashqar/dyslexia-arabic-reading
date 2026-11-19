@@ -1,6 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import { api, audioUrl } from "./api.js";
-import { Art, Btn, ErrorBox, Fold, Icon, Skeleton, ok, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ErrorBox, Fold, Icon, Skeleton, Who, ok, toast, useLoad } from "./ui.jsx";
 
 // Evaluation, settings (thresholds), labeling queue and batch upload. Numbers appear only with enough data.
 const pct = (c) => (c && c.value != null ? `${Math.round(c.value * 100)}٪` : null);
@@ -49,7 +49,7 @@ export function AdminEval() {
             {!d.loco.enough ? <span class="muted">لا توجد بيانات كافية ({d.loco.children} من 3 أطفال)</span> : (
               <table><thead><tr><th>الطفل</th><th>العتبة</th><th>دقة</th><th>استدعاء</th><th>إنذار كاذب</th></tr></thead><tbody>
                 {d.loco.folds.map((f) => (
-                  <tr><td>{f.child}</td><td dir="ltr">{f.threshold}</td>
+                  <tr><td><Who code={f.child} size="sm" /></td><td dir="ltr">{f.threshold}</td>
                     <td>{f.precision != null ? `${Math.round(f.precision * 100)}٪` : "—"}</td>
                     <td>{f.recall != null ? `${Math.round(f.recall * 100)}٪` : "—"}</td>
                     <td>{f.false_alarm != null ? `${Math.round(f.false_alarm * 100)}٪` : "—"}</td></tr>
@@ -137,7 +137,7 @@ export function AdminQueue() {
       {d && !it && <div class="empty"><Art n="empty-data" w={200} /><b>لا شيء بانتظار الوسم</b></div>}
       {it && (
         <div class="card" style="display:flex;flex-direction:column;gap:12px">
-          <div class="row"><b style="font-size:1.6rem">{it.word}</b><span class="tag m">{it.student_id}</span>
+          <div class="row"><b style="font-size:1.6rem">{it.word}</b><Who code={it.student_id} size="sm" />
             {it.speaker_group === "adult" && <span class="tag p">بالغ / تجريبي</span>}<span class="tag a">{TYPE[it.error_type] || it.error_type}</span></div>
           <div class="row"><button class="btn p" onClick={play}><Icon n="play" s={18} /> اسمع</button>{it.observed_approx && <span class="muted">قرأ: <b>{it.observed_approx}</b></span>}</div>
           <div class="row"><Btn onClick={() => label(true)}><Icon n="x" s={18} /> خطأ</Btn><Btn onClick={() => label(false)}><Icon n="chk" s={18} /> سليم</Btn>
@@ -185,7 +185,7 @@ export function AdminUpload() {
           <div class="card scroll"><table><thead><tr><th>الملف</th><th>الطفل</th><th>النص</th><th>المجموعة</th><th /></tr></thead><tbody>
             {rows.map((r, i) => (
               <tr><td dir="ltr">{r.f.name}</td>
-                <td>{r.code || <input type="text" style="width:70px" placeholder="c1" onInput={(e) => upd(i, "code", e.target.value)} aria-label="الرمز" />}
+                <td>{r.code ? <Who code={r.code} size="sm" /> : <input type="text" style="width:70px" placeholder="c1" onInput={(e) => upd(i, "code", e.target.value)} aria-label="الرمز" />}
                   {r.code && !(known(r.code) && known(r.code).consent) && <span class="tag a">لا موافقة</span>}</td>
                 <td><select value={r.text} onChange={(e) => upd(i, "text", e.target.value)} aria-label="النص" style="width:auto"><option value="">اختر</option>{texts && texts.texts.map((t) => <option value={t.id}>{t.title}</option>)}</select></td>
                 <td><select value={r.group} onChange={(e) => upd(i, "group", e.target.value)} aria-label="المجموعة" style="width:auto"><option value="child">طفل</option><option value="adult">بالغ</option></select></td>

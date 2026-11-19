@@ -397,8 +397,13 @@ class ChildTokenRequest(BaseModel):
 class StudentRegisterRequest(BaseModel):
     age: Optional[int] = None
     grade: str = ""
+    name: str = ""
     consent: bool = False
     scopes: List[str] = ["record", "store"]
+
+
+class StudentNameRequest(BaseModel):
+    name: str = ""
 
 
 class ConsentRequest(BaseModel):
@@ -903,20 +908,20 @@ def _decision_items(st: Store) -> tuple:
             res = x["result"]
             if res.get("stage", "analyzed") == "analyzed":
                 pending = sum(1 for d in (res.get("diagnostics") or []) if d.get("confirmed") is None)
-                items.append({"type": "review", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
+                items.append({"type": "review", "student_id": code, "name": stu["name"], "session_id": x["id"], "count": pending, "ts": x["created_at"],
                               "target": f"#/review/{x['id']}", "data_origin": x["data_origin"]})
         for x in probes:
             res = _up(st, x["id"], x["result"])
             pending = (res.get("summary") or {}).get("pending", 0)
             if res.get("stage") == "recorded" and pending > 0:
-                items.append({"type": "letters", "student_id": code, "session_id": x["id"], "count": pending, "ts": x["created_at"],
+                items.append({"type": "letters", "student_id": code, "name": stu["name"], "session_id": x["id"], "count": pending, "ts": x["created_at"],
                               "target": f"#/letters/{x['id']}", "data_origin": x["data_origin"]})
         fresh: Dict[str, dict] = {}
         for x in sorted((y for y in every if y["kind"] == "reread"), key=lambda y: y["created_at"]):
             res = x["result"]
             base = res.get("session_id")
             if base and not res.get("seen") and base not in fresh:
-                fresh[base] = {"type": "result", "student_id": code, "session_id": base, "count": res.get("improved_count", 0),
+                fresh[base] = {"type": "result", "student_id": code, "name": stu["name"], "session_id": base, "count": res.get("improved_count", 0),
                                "total": res.get("total_confirmed", 0), "ts": x["created_at"], "target": f"#/report/{base}",
                                "data_origin": x["data_origin"]}
         items += list(fresh.values())
@@ -1155,10 +1160,18 @@ def student_summary(code: str, claims: dict = Depends(need("teacher"))) -> dict:
 def create_student(body: StudentRegisterRequest, claims: dict = Depends(need("teacher"))) -> dict:
     st = _store(claims)
     try:
-        row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"])
+        row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"], name=body.name)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"student": row, "students": st.students()}
+
+
+@app.post("/api/students/{code}/name")
+def rename_student(code: str, body: StudentNameRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """Display name of a child (optional, trimmed, 30 chars). Kept out of the anonymised export."""
+    st = _store(claims)
+    _require_student(st, code)
+    return {"student": st.set_name(code, body.name)}
 
 
 @app.post("/api/students/{code}/consent")
@@ -1288,7 +1301,14 @@ def assign_practice(session_id: str, body: AssignRequest, claims: dict = Depends
 
 @app.get("/api/child/state")
 def child_state(claims: dict = Depends(need("child"))) -> dict:
-    """What the child screen shows next: read, practice (assigned by the teacher), or reread."""
+    """What the child screen shows next: read, practice (assigned by the teacher), or reread (+ the child's first name for the greeting)."""
+    out = _child_state_core(claims)
+    stu = _store(claims).get_student(claims.get("student"))
+    out["name"] = (stu or {}).get("name", "")
+    return out
+
+
+def _child_state_core(claims: dict) -> dict:
     st = _store(claims)
     student = claims.get("student")
     seen_probe = False

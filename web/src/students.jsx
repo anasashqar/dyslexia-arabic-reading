@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { api } from "./api.js";
-import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, fmtDate, go, ok, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, fmtDate, go, nameOf, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
 // «الطلاب»: one row per child with the level in numbers. Filters match the tiles of «الرئيسية».
 export const FILTERS = [["all", "الكل"], ["week", "قُيّموا هذا الأسبوع"], ["training", "يتدربون"], ["waiting", "بانتظار الطفل"]];
@@ -9,6 +9,7 @@ export function Students({ filter = "all" }) {
   const [data, err, reload] = useLoad(() => api("/api/students"));
   const f = FILTERS.some(([k]) => k === filter) ? filter : "all";
   const rows = data ? data.students : null;
+  useEffect(() => { if (rows) rememberNames(rows); }, [data]);
   const pass = (r, k) => (k === "all" ? true : !!(r.flags && r.flags[k]));
   const list = rows ? rows.filter((r) => pass(r, f)) : null;
 
@@ -28,10 +29,10 @@ export function Students({ filter = "all" }) {
           {list.length === 0 ? (
             <div class="empty"><b>لا طلاب هنا</b><a class="btn" href="#/students/all">الكل</a></div>
           ) : (
-            <div class="card scroll">
+            <div class="card scroll fit">
               <table class="stu">
                 <thead><tr>
-                  <th>الرمز</th><th>الصف</th><th>الحروف</th><th title="الكلمات الصحيحة بعد مراجعتك">دقة القراءة</th><th title="كلمة في الدقيقة">السرعة</th>
+                  <th>الطالب</th><th>الصف</th><th>الحروف</th><th title="الكلمات الصحيحة بعد مراجعتك">دقة القراءة</th><th title="كلمة في الدقيقة">السرعة</th>
                   <th>المهارة</th><th>آخر تقييم</th><th><span class="sr">تقييم</span></th>
                 </tr></thead>
                 <tbody>
@@ -40,7 +41,7 @@ export function Students({ filter = "all" }) {
                     const L = lv.letters, A = lv.accuracy;
                     return (
                       <tr key={r.code} data-code={r.code} onClick={(e) => { if (!e.target.closest("a,button")) go(`student/${r.code}`); }}>
-                        <td><a href={`#/student/${r.code}`} class="code">{r.code}</a>{!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}</td>
+                        <td><Who code={r.code} name={r.name} href={`#/student/${r.code}`} />{!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}</td>
                         <td>{r.grade || <span class="muted">—</span>}</td>
                         <td>{!L ? <span class="muted">—</span> : L.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span>
                           : <><b>{L.correct}/{L.read}</b>{L.incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}{L.auto && !L.incomplete && <span class="tag a" title="بلا مراجعتك">آلي</span>}</>}</td>
@@ -49,8 +50,8 @@ export function Students({ filter = "all" }) {
                         <td>{lv.skill_id ? <span class="tag p">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
                         <td>{lv.last_ts ? fmtDate(lv.last_ts) : <span class="muted">—</span>}</td>
                         <td>{r.consent
-                          ? <a class="btn sm ico" href={`#/assess/${r.code}`} aria-label={`تقييم ${r.code}`} title="تقييم جديد"><Icon n="play" s={16} /></a>
-                          : <button class="btn sm ico" disabled aria-label={`تقييم ${r.code}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /></button>}</td>
+                          ? <a class="btn sm ico" href={`#/assess/${r.code}`} aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="تقييم جديد"><Icon n="play" s={16} /></a>
+                          : <button class="btn sm ico" disabled aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={16} /></button>}</td>
                       </tr>
                     );
                   })}
@@ -66,6 +67,7 @@ export function Students({ filter = "all" }) {
 
 /* ---------- New student ---------- */
 export function NewStudent() {
+  const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [grade, setGrade] = useState("");
   const [agreed, setOk] = useState(false);
@@ -73,14 +75,16 @@ export function NewStudent() {
   const bad = age !== "" && (+age < 4 || +age > 16);
   const save = async () => {
     try {
-      const r = await api("/api/students", { method: "POST", body: { age: age ? +age : null, grade, consent: true, scopes: research ? ["record", "store", "research"] : ["record", "store"] } });
-      ok(`حُفظ: ${r.student.code}`);
+      const r = await api("/api/students", { method: "POST", body: { name: name.trim(), age: age ? +age : null, grade, consent: true, scopes: research ? ["record", "store", "research"] : ["record", "store"] } });
+      rememberNames(r.students);
+      ok(`حُفظ: ${nameOf(r.student.code, r.student.name)}`);
       go(`student/${r.student.code}`);
     } catch (e) { toast(e.message, true); }
   };
   return (
     <div class="body" style="max-width:520px">
       <h2>طالب جديد</h2>
+      <label>الاسم<input type="text" value={name} maxLength={30} autoComplete="off" onInput={(e) => setName(e.target.value)} /></label>
       <div class="grid2">
         <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />{bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}</label>
         <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>

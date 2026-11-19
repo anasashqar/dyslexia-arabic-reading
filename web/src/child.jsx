@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "./api.js";
 import { Art, Icon, speak, toast } from "./ui.jsx";
+import { Analysing, LevelMeter, useRecorder } from "./rec.jsx";
 
 // Child mode: one action per screen, no timer, no red errors, calm reward.
-const MIMES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
 const SAFE = ["اليوم", "هنا", "جميل"];
 
 // Teacher exit: visible, but needs a 1.2s hold so a child does not leave by accident.
@@ -21,44 +21,23 @@ function LockButton({ onExit, big = false }) {
 }
 
 function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/api/analyze-live" }) {
-  const [rec, setRec] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const mr = useRef(null);
-  const chunks = useRef([]);
+  const r = useRecorder(async (blob, ext) => {
+    const form = new FormData();
+    form.append("audio", blob, `rec.${ext}`);
+    if (text) form.append("reference_text", text);
+    Object.entries(extra).forEach(([k, v]) => form.append(k, v));
+    onDone(await api(url, { method: "POST", form }));
+  }, { keepBusy: true });
+  const rec = r.phase === "rec";
 
-  const begin = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MIMES.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
-      mr.current = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-      chunks.current = [];
-      mr.current.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
-      mr.current.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const type = mr.current.mimeType || "audio/webm";
-        const blob = new Blob(chunks.current, { type });
-        const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
-        const form = new FormData();
-        form.append("audio", blob, `rec.${ext}`);
-        if (text) form.append("reference_text", text);
-        Object.entries(extra).forEach(([k, v]) => form.append(k, v));
-        setBusy(true);
-        try { onDone(await api(url, { method: "POST", form })); }
-        catch (e) { toast(e.message, true); setBusy(false); }
-      };
-      mr.current.start();
-      setRec(true);
-    } catch { toast("لم نتمكن من استخدام الميكروفون", true); }
-  };
-  const stop = () => { setRec(false); mr.current && mr.current.state !== "inactive" && mr.current.stop(); };
-
-  if (busy) return <div class="center" style="display:flex;flex-direction:column;gap:10px;align-items:center"><Art n="mic-rings" w={160} /><div class="muted">لحظة…</div></div>;
+  if (r.phase === "busy") return <div class="center" style="display:flex;flex-direction:column;align-items:center;margin-top:auto"><Analysing /></div>;
   return (
     <>
-      <div class="center" style="display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:auto">
-        <button class={`btn p lg rec ${rec ? "on" : ""}`} onClick={rec ? undefined : begin} aria-label="سجّل" disabled={rec}><Icon n="mic" s={34} /></button>
+      <div class="rec-zone">
+        <LevelMeter stream={r.stream} />
+        <button class={`btn p lg rec ${rec ? "on" : ""}`} onClick={rec ? undefined : r.start} aria-label="سجّل" disabled={rec}><Icon n="mic" s={34} /></button>
       </div>
-      <div class="dock"><button class="btn g lg" disabled={!rec} onClick={stop}>{label}</button></div>
+      <div class="dock"><button class="btn g lg" disabled={!rec} onClick={r.stop}>{label}</button></div>
     </>
   );
 }
@@ -166,7 +145,7 @@ export default function Child({ s, onExit }) {
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;
     return (
-      <div class="body center pat" style="justify-content:center;gap:18px">{lock}<Art n="mascot-hello" w={230} /><h2 style="font-size:2.4rem">مرحباً</h2>
+      <div class="body center pat" style="justify-content:center;gap:18px">{lock}<Art n="mascot-hello" w={230} /><h2 style="font-size:2.4rem">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
         {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={start}>ابدأ</button>}</div>
     );
   }
@@ -178,7 +157,7 @@ export default function Child({ s, onExit }) {
         <div class="body" style="gap:14px">
           <div class="row"><LockButton onExit={() => onExit()} /><button class={`btn ico ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-label="تركيز السطر" title="تركيز السطر"><Icon n="lines" /></button></div>
           {re && <h2 class="center">اقرأ الجملة مرة ثانية</h2>}
-          <div class="card" style="padding:18px"><div class={`big ${lf ? "lf" : ""}`}>{words.map((w) => <span class="word">{w} </span>)}</div></div>
+          <div class="card fit" style="padding:18px"><div class={`big ${lf ? "lf" : ""}`}>{words.map((w) => <span class="word">{w} </span>)}</div></div>
         </div>
         <Recorder text={text} extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
           onDone={(r) => { if (!re) setBase(r.session_id); setScreen(re ? "done" : "thanks"); }} />

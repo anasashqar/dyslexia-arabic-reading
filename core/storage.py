@@ -25,11 +25,13 @@ PERSIST_HOOK: Optional[Callable[[], None]] = None
 CONSENT_VERSION = "v1"
 WORKSPACES = ("real", "demo")
 DEMO_STUDENTS = ("c1", "c2", "c3", "c4")
+DEMO_NAMES = {"c1": "سلمى", "c2": "يوسف", "c3": "ليان", "c4": "عمر"}  # demo workspace only (fictional first names)
+NAME_MAX = 30
 _CODE_RE = re.compile(r"^c\d{1,4}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL, name TEXT);
 CREATE TABLE IF NOT EXISTS consents(id INTEGER PRIMARY KEY AUTOINCREMENT, student TEXT NOT NULL, version TEXT NOT NULL,
   scopes TEXT NOT NULL, by_role TEXT NOT NULL, ts INTEGER NOT NULL, revoked_ts INTEGER);
 CREATE TABLE IF NOT EXISTS trackers(student TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -84,6 +86,10 @@ class Store:
                 self.db.execute(f"ALTER TABLE labels ADD COLUMN {col}")
             except sqlite3.OperationalError:
                 pass
+        try:  # older databases: the optional display name of a student
+            self.db.execute("ALTER TABLE students ADD COLUMN name TEXT")
+        except sqlite3.OperationalError:
+            pass
         self.db.commit()
         self._trackers: Dict[str, SkillTracker] = {}
         self._seen: Dict[str, set] = {}
@@ -93,6 +99,9 @@ class Store:
             for code in DEMO_STUDENTS:
                 self._insert_student(code, None, "", ["demo"], "system")
         if ws == "demo":
+            for code, nm in DEMO_NAMES.items():  # only fills a missing name; never overwrites a rename
+                self.db.execute("UPDATE students SET name=? WHERE code=? AND name IS NULL", (nm, code))
+            self.db.commit()
             self._seed_demo_probe()
 
     # ---- internals ----
@@ -228,6 +237,7 @@ class Store:
             "code": row["code"],
             "age": row["age"],
             "grade": row["grade"],
+            "name": row["name"] or "",
             "created_at": row["created_at"],
             "consent": c is not None,
             "consent_scopes": json.loads(c["scopes"]) if c else [],
@@ -252,14 +262,20 @@ class Store:
     def _next_code(self) -> str:
         row = self.db.execute("SELECT v FROM meta WHERE k='next_code'").fetchone()
         n = int(row["v"]) if row else 1
+        while self.db.execute("SELECT 1 FROM students WHERE code=?", (f"c{n}",)).fetchone():  # the demo workspace seeds c1..c4 itself
+            n += 1
         self.db.execute("INSERT INTO meta(k, v) VALUES('next_code', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (str(n + 1),))
         return f"c{n}"  # codes are never reused, even after a deletion
 
-    def _insert_student(self, code: Optional[str], age: Optional[int], grade: str, scopes: List[str], by: str) -> dict:
+    @staticmethod
+    def clean_name(name: Optional[str]) -> str:
+        return " ".join((name or "").split())[:NAME_MAX]
+
+    def _insert_student(self, code: Optional[str], age: Optional[int], grade: str, scopes: List[str], by: str, name: str = "") -> dict:
         code = code or self._next_code()
         now = int(time.time())
         self.db.execute(
-            "INSERT INTO students(code, age, grade, created_at) VALUES(?, ?, ?, ?)", (code, age, grade, now)
+            "INSERT INTO students(code, age, grade, created_at, name) VALUES(?, ?, ?, ?, ?)", (code, age, grade, now, self.clean_name(name) or None)
         )
         self.db.execute(
             "INSERT INTO consents(student, version, scopes, by_role, ts) VALUES(?, ?, ?, ?, ?)",
@@ -268,7 +284,7 @@ class Store:
         self._commit()
         return self.get_student(code)  # type: ignore[return-value]
 
-    def register_student(self, age: Optional[int], grade: str, consent: bool, scopes: Optional[List[str]], by: str) -> dict:
+    def register_student(self, age: Optional[int], grade: str, consent: bool, scopes: Optional[List[str]], by: str, name: str = "") -> dict:
         """Create the next child code. Parental consent must be explicitly confirmed and is recorded."""
         if not consent:
             raise ValueError("يجب تأكيد موافقة ولي الأمر قبل تسجيل الطالب")
@@ -276,9 +292,17 @@ class Store:
         if "record" not in scopes:
             scopes.insert(0, "record")
         with self.lock:
-            row = self._insert_student(None, age, (grade or "").strip()[:20], scopes, by)
+            row = self._insert_student(None, age, (grade or "").strip()[:20], scopes, by, name)
             self.save_tracker(row["code"])
             return row
+
+    def set_name(self, code: str, name: str) -> dict:
+        with self.lock:
+            if self.get_student(code) is None:
+                raise KeyError(code)
+            self.db.execute("UPDATE students SET name=? WHERE code=?", (self.clean_name(name) or None, code))
+            self._commit()
+            return self.get_student(code)  # type: ignore[return-value]
 
     def set_consent(self, code: str, scopes: List[str], by: str) -> dict:
         with self.lock:
