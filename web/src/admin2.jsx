@@ -1,5 +1,6 @@
 import { useRef, useState } from "preact/hooks";
-import { api, audioUrl } from "./api.js";
+import { playClip } from "./player.js";
+import { api } from "./api.js";
 import { Art, Btn, ErrorBox, Fold, Icon, Skeleton, Who, ok, toast, useLoad } from "./ui.jsx";
 
 // Evaluation, settings (thresholds), labeling queue and batch upload. Numbers appear only with enough data.
@@ -115,13 +116,7 @@ export function AdminQueue() {
   const audio = useRef(null);
   const items = d ? d.items : [];
   const it = items[skip % Math.max(items.length, 1)];
-  const play = () => {
-    const a = audio.current;
-    a.src = audioUrl(it.audio_url);
-    a.onloadedmetadata = () => { a.currentTime = it.play_start || 0; a.play().catch(() => toast("تعذّر التشغيل", true)); };
-    a.ontimeupdate = () => { if (a.currentTime >= (it.play_end || 0)) a.pause(); };
-    a.load();
-  };
+  const play = () => playClip(it.audio_url, it.play_start, it.play_end).catch(() => toast("تعذّر التشغيل", true));
   const label = async (v) => {
     try {
       await api("/api/confirm", { method: "POST", body: { session_id: it.session_id, student_id: it.student_id, decisions: [{ diag_index: it.diag_index, confirmed: v }] } });

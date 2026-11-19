@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, audioUrl } from "./api.js";
+import { api } from "./api.js";
+import { playClip, stopClip } from "./player.js";
 import { NextBar, refreshDecisions } from "./decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ERR, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, ok, opsText, toast, useLoad } from "./ui.jsx";
 
 // «النتيجة»: one layout for every assessment. summary line -> text chips or letter grid -> selected item -> «الخلاصة».
 
 function usePlayer() {
-  const ref = useRef(null);
+  const ref = useRef(null); // kept for the existing <audio> slots; playback goes through player.js
   const [playing, setPlaying] = useState(false);
+  useEffect(() => stopClip, []);
   const play = (url, start, end) => {
-    const a = ref.current;
-    if (!a) return;
-    a.src = audioUrl(url);
-    a.onloadedmetadata = () => { a.currentTime = start || 0; a.play().then(() => setPlaying(true)).catch(() => toast("تعذّر تشغيل الصوت", true)); };
-    a.ontimeupdate = () => { if (a.currentTime >= (end || 0)) { a.pause(); setPlaying(false); } };
-    a.onerror = () => { setPlaying(false); toast("لا يوجد تسجيل", true); };
-    a.load();
+    setPlaying(true);
+    playClip(url, start, end).then(() => setPlaying(false))
+      .catch(() => { setPlaying(false); toast("لا يوجد تسجيل", true); });
   };
   return [ref, playing, play];
 }
@@ -200,7 +198,7 @@ export function Review({ sid }) {
           tags={<>{ERR[cur.error_type] && ERR[cur.error_type] !== CODE[curCode] && <span class="tag m">{ERR[cur.error_type]}</span>}
             {cur.dialect_alert && <span class="tag p" title={cur.dialect_note_ar}>نطق لهجي محتمل</span>}</>}
           band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-          canPlay onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
+          canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
           verdict={dec[cur.diag_index]} onDecide={decide} onNext={next}
           more={<div style="display:flex;flex-direction:column;gap:8px">
             <CodePicker value={curCode} onPick={(c) => setCodes({ ...codes, [cur.diag_index]: c })} />
@@ -303,7 +301,7 @@ export function Letters({ sid }) {
           )}
           {it && !letterUnread(it) && (
             <ItemPanel big={it.vocalized} code={letterErr(it) ? CODE[letterCode(it)] : null} band={it.band}
-              heard={it.heard} canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
+              heard={it.heard} canPlay={!!res.audio_url && it.play_end > it.play_start} onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
               verdict={it.teacher && it.teacher.error != null ? it.teacher.error : undefined}
               onDecide={(v) => decide(it.index, { error: v }, true)}
               onNext={() => { const n = pendingAfter(items, it.index); setSel(n != null ? n : (it.index + 1) % items.length); }}

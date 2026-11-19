@@ -85,6 +85,30 @@ def need(*roles: str):
     return dep
 
 
+def _span(ev: dict) -> tuple:
+    """Word span = union of MMS and phoneme-model boundaries (MMS onsets run ~0.1-0.2 s late)."""
+    s0, s1 = ev.get("start", 0.0), ev.get("end", 0.0)
+    p0, p1 = ev.get("ph_start"), ev.get("ph_end")
+    return (min(s0, p0) if p0 is not None else s0, max(s1, p1) if p1 is not None else s1)
+
+
+def _play_window(events: List[dict], idx: int, pad: float = 0.10) -> tuple:
+    """Seconds to play for one word: its own span plus a short pad, never reaching into the neighbours' speech.
+    A hesitation with speech in the gap plays the gap too (the teacher must hear it)."""
+    ev = events[idx]
+    a, b = _span(ev)
+    start, end = a - pad, b + pad
+    if idx > 0:
+        start = max(start, _span(events[idx - 1])[1] - 0.02)
+    if idx + 1 < len(events):
+        end = min(end, _span(events[idx + 1])[0] + 0.02)
+    if ev.get("pre_gap", 0.0) > 0.30 and ev.get("pre_gap_has_speech") and idx > 0:
+        start = min(start, _span(events[idx - 1])[1])
+    start = max(0.0, min(start, a))
+    end = max(end, b)
+    return round(start, 3), round(end, 3)
+
+
 def _teacher_or_service(request: Request) -> dict:
     """`/analyze` accepts a teacher token, or the server-to-server key when a local server forwards audio to Modal."""
     key = os.environ.get("NABRAH_SERVICE_KEY", "").strip()
@@ -218,10 +242,7 @@ def _evaluate_pipeline(
     annotated_events: List[dict] = []
 
     for idx, ev in enumerate(events):
-        play_start = ev["start"]
-        if ev.get("pre_gap", 0.0) > 0.30 and ev.get("pre_gap_has_speech"):
-            play_start = max(0.0, round(ev["start"] - ev["pre_gap"] - 0.05, 3))
-        play_end = round(ev["end"] + 0.08, 3)
+        play_start, play_end = _play_window(events, idx)
 
         prev_word = events[idx - 1]["word"] if idx > 0 else None
         ev_copy = {**ev, "play_start": play_start, "play_end": play_end}
@@ -594,7 +615,7 @@ def confirm_diagnostics(body: ConfirmRequest, claims: dict = Depends(need("teach
                 "clean_word": clean_target_word(ev["word"]), "error_type": "decoding_substitution",
                 "skill_id": "fluency_hesitation", "skill_title": inter.title_ar, "strategy_ar": inter.strategy_ar,
                 "observed_approx": "", "confused_pairs": [], "focus_letters": [], "dialect_alert": False,
-                "code": "unclear", "dialect_note_ar": "", "play_start": ev.get("start", 0.0), "play_end": round(ev.get("end", 0.0) + 0.08, 3),
+                "code": "unclear", "dialect_note_ar": "", "play_start": _play_window(events, ev_idx)[0], "play_end": _play_window(events, ev_idx)[1],
                 "confirmed": True, "kind": "missed",
             })
             have.add(ev_idx)
