@@ -146,11 +146,6 @@ const PLAIN_DISCLOSURE = [
     desc: "يضيف التشكيل المناسب على الكلمات الصعبة لتسهيل التدريب، مع إمكانية تعديل التشكيل يدوياً من قِبل المعلم.",
   },
   {
-    match: "CAMeL",
-    title: "تحليل بنية الكلمة العربية",
-    desc: "يستعين بقواعد اللغة العربية لتمييز التشابه في النقاط أو الحركات أو الصرف وتوليد تدريبات من كلمات الطفل نفسه.",
-  },
-  {
     match: "BKT",
     title: "تتبع تقدّم المهارات",
     desc: "يقدّر مستوى إتقان كل مهارة قرائية اعتماداً على الأخطاء التي يؤكدها المعلم فقط، وليس على تنبؤات النظام الآلية.",
@@ -164,14 +159,16 @@ const PLAIN_DISCLOSURE = [
 
 export function AdminDisclosure() {
   const [data] = useLoad(() => api("/api/disclosure"));
-  const items = (data && data.models_and_libraries ? data.models_and_libraries : []).map((m) => {
-    const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
-    return {
-      title: plain ? plain.title : m.role,
-      desc: plain ? plain.desc : `${m.role} — القرار النهائي للمعلم دائماً.`,
-      tech: m.name,
-    };
-  });
+  const items = (data && data.models_and_libraries ? data.models_and_libraries : [])
+    .filter((m) => !/camel|areta/i.test(m.name || ""))
+    .map((m) => {
+      const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
+      return {
+        title: plain ? plain.title : m.role,
+        desc: plain ? plain.desc : `${m.role} — القرار النهائي للمعلم دائماً.`,
+        tech: m.name,
+      };
+    });
   return (
     <div class="body" style="max-width:860px">
       <div class="row">

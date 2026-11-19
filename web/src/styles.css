@@ -774,6 +774,65 @@ a.dec .who { font-size: 1.08rem; min-width: 108px; }
 .read-box.lf .rline { opacity: 0.34; }
 .read-box.lf .rline.cur { opacity: 1; background: var(--mint); border-inline-start: 4px solid var(--green); }
 
+/* Adaptive & color-coded diacritics on Child Reading Board */
+.read-tools { gap: 8px; }
+.diac-seg {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  padding: 2px;
+  gap: 2px;
+}
+.dseg {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 3px 10px;
+  min-height: 28px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.dseg:hover:not(.on) { background: var(--mint); color: var(--ink); }
+.dseg.on { background: var(--green); color: #fff; }
+.rtok.faded-w { cursor: pointer; border-radius: 6px; transition: background-color 0.14s ease; }
+.rtok.faded-w:hover { background: var(--purple-soft); }
+.rtok.faded-w.peek { background: var(--amber-soft); padding-inline: 3px; }
+.mk-fatha { color: #c2410c; }
+.mk-damma { color: #1d4ed8; }
+.mk-kasra { color: #15803d; }
+.mk-sukun { color: #475569; }
+.mk-shadda { color: #7e22ce; }
+@media (prefers-color-scheme: dark) {
+  .mk-fatha { color: #fb923c; }
+  .mk-damma { color: #60a5fa; }
+  .mk-kasra { color: #4ade80; }
+  .mk-sukun { color: #94a3b8; }
+  .mk-shadda { color: #c084fc; }
+}
+.mark-legend { width: 100%; justify-content: flex-start; gap: 12px; font-size: 0.8rem; font-weight: 600; }
+.mk-dot { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Unseen 3-word skill transfer check */
+.transfer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+@media (max-width: 720px) { .transfer-grid { grid-template-columns: minmax(0, 1fr); } }
+.transfer-card {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.transfer-card.ok { border-color: var(--green); background: var(--mint); }
+.transfer-card.err { border-color: var(--amber); background: var(--amber-soft); }
+.transfer-word { font-size: 2rem; line-height: 1.5; font-weight: 700; }
+
 /* Drill word (connected Arabic, soft gap pill — NO underline) */
 .drill-word {
   font-size: 3rem;

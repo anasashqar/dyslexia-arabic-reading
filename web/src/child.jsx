@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "./api.js";
-import { Art, Icon, speak, toast } from "./ui.jsx";
+import { Art, Btn, Icon, num, speak, toast } from "./ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "./rec.jsx";
 
 // Child mode: purple doodle header + calm solid paper board inside. No timer, no red errors, no teacher nav.
 const SAFE = ["اليوم", "هنا", "جميل"];
+const DIAC_MODES = [["full", "كامل"], ["adaptive", "تكيّفي"], ["none", "بدون تشكيل"]];
+const MARK_LEGEND = [
+  ["fatha", "فتحة"],
+  ["damma", "ضمة"],
+  ["kasra", "كسرة"],
+  ["sukun", "سكون"],
+  ["shadda", "شدة"],
+];
 
 // Split Arabic reading text into short readable lines for the real line-focus ruler.
 function splitLines(text) {
@@ -18,6 +26,52 @@ function splitLines(text) {
     for (let i = 0; i < ws.length; i += 6) out.push(ws.slice(i, i + 6).join(" "));
   });
   return out;
+}
+
+// Split adaptive reading token objects into calm lines (preserving global index for click-to-peek).
+function splitTokenLines(tokens) {
+  if (!tokens || !tokens.length) return [];
+  const out = [];
+  let cur = [];
+  tokens.forEach((tok, idx) => {
+    cur.push({ tok, idx });
+    const endPunct = /[.،؟!]$/.test(tok.raw || "");
+    if ((endPunct && cur.length >= 3) || cur.length >= 6) {
+      out.push(cur);
+      cur = [];
+    }
+  });
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+function RenderToken({ tok, idx, diacMode, colorMarks, peeking, onPeek }) {
+  const isFaded = diacMode === "adaptive" && tok.level === "faded";
+  const showFull = diacMode === "full" || (isFaded && peeking);
+  const showNone = diacMode === "none";
+  const text = showNone ? tok.raw : showFull ? tok.full : tok.adapted;
+  const segs = showNone ? null : showFull ? tok.segments_full : tok.segments_adapted;
+
+  const content = colorMarks && segs && segs.length
+    ? segs.map((sg, k) => (
+      <span key={k} class={sg.mark_kind && sg.mark_kind !== "none" ? `mk mk-${sg.mark_kind}` : undefined}>
+        {sg.base}{sg.marks}
+      </span>
+    ))
+    : text;
+
+  if (isFaded) {
+    return (
+      <span
+        class={`rtok faded-w ${peeking ? "peek" : ""}`}
+        title="اضغط لإظهار التشكيل"
+        onClick={(e) => { e.stopPropagation(); onPeek(idx); }}
+      >
+        {content}
+      </span>
+    );
+  }
+  return <span class="rtok">{content}</span>;
 }
 
 // Teacher exit: visible in every child screen, needs a 1.2s hold so a child does not leave by accident.
@@ -89,16 +143,80 @@ function LetterGrid({ st, onDone, lock, again }) {
 function pickOptions(it, rng) {
   const mode = it.practice_mode;
   const vc = it.vowel_contrast;
-  let kind = "word", opts = [], answer = it.target, stem = null;
-  if (mode === "vowel_contrast" && vc && (vc.options || []).length >= 2) { kind = "vowel"; opts = [...vc.options]; answer = vc.target_option; stem = [vc.prefix_display, vc.suffix_display]; }
-  else if ((mode === "letter_cloze" || mode === "position_match") && (it.letter_options || []).length >= 2) { kind = "letter"; opts = [...it.letter_options]; answer = it.target_letter; stem = [it.prefix_display, it.suffix_display]; }
-  else {
+  let kind = "word", opts = [], answer = it.target, stem = null, prompt = "";
+  if ((mode === "letter_contrast" || mode === "letter_vowel") && (it.letter_options || []).length >= 2) {
+    kind = "letter_probe";
+    opts = [...it.letter_options];
+    answer = it.target_letter || it.target_display || it.target;
+    prompt = it.prompt_ar || "اختر الحرف الصحيح";
+  } else if (mode === "vowel_contrast" && vc && (vc.options || []).length >= 2) {
+    kind = "vowel"; opts = [...vc.options]; answer = vc.target_option; stem = [vc.prefix_display, vc.suffix_display];
+  } else if ((mode === "letter_cloze" || mode === "position_match") && (it.letter_options || []).length >= 2) {
+    kind = "letter"; opts = [...it.letter_options]; answer = it.target_letter; stem = [it.prefix_display, it.suffix_display];
+  } else {
     opts = [...(it.real_context_options || [])];
     if (!opts.includes(it.target)) opts.push(it.target);
     for (const w of SAFE) { if (opts.length >= 3) break; if (!opts.includes(w)) opts.push(w); }
   }
   if (!opts.includes(answer)) opts.push(answer);
-  return { kind, opts: opts.sort(() => rng() - 0.5), answer, stem };
+  return { kind, opts: opts.sort(() => rng() - 0.5), answer, stem, prompt };
+}
+
+function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
+  const [marks, setMarks] = useState({});
+  const allMarked = words.length > 0 && words.every((w) => marks[w.word_id] !== undefined);
+  const submit = async () => {
+    try {
+      await api("/api/transfer/submit", {
+        method: "POST",
+        body: {
+          student_id: s.student,
+          session_id: sid,
+          results: words.map((w) => ({
+            word_id: w.word_id,
+            target: w.target,
+            display: w.display,
+            correct: !!marks[w.word_id],
+            skill_id: w.skill_id,
+          })),
+        },
+      });
+      onDone();
+    } catch (e) { toast(e.message, true); }
+  };
+
+  return (
+    <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← كلمات جديدة ← القراءة"}>
+      <div class="calm-board" data-sec="transfer-check">
+        <h2 class="center">تحدي 3 كلمات جديدة</h2>
+        <div class="muted" style="font-size:0.9rem;text-align:center">يقرأ الطفل الكلمات الجديدة، ويؤشّر المعلم بنقرة واحدة</div>
+        <div class="transfer-grid">
+          {words.map((w) => {
+            const v = marks[w.word_id];
+            return (
+              <div class={`transfer-card ${v === true ? "ok" : v === false ? "err" : ""}`} key={w.word_id} data-word={w.target}>
+                <div class="row" style="justify-content:center;gap:8px">
+                  <b class="transfer-word">{w.display}</b>
+                  <button type="button" class="btn sm ico" onClick={() => speak(w.display)} aria-label={`اسمع ${w.display}`} title="اسمع">
+                    <Icon n="spk" s={16} />
+                  </button>
+                </div>
+                <div class="row" style="justify-content:center;gap:8px">
+                  <button type="button" class={`btn sm ${v === true ? "g sel" : ""}`} aria-pressed={v === true} onClick={() => setMarks({ ...marks, [w.word_id]: true })}>
+                    <Icon n="chk" s={15} /> قرأها صح
+                  </button>
+                  <button type="button" class={`btn sm ${v === false ? "a sel" : ""}`} aria-pressed={v === false} onClick={() => setMarks({ ...marks, [w.word_id]: false })}>
+                    <Icon n="x" s={15} /> تعثّر
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <Btn class="g lg" disabled={!allMarked} onClick={submit}>متابعة</Btn>
+      </div>
+    </ChildChrome>
+  );
 }
 
 function Drill({ s, name, sid, lock, onFinish }) {
@@ -167,7 +285,7 @@ function Drill({ s, name, sid, lock, onFinish }) {
   const gap = it.sentence_word_index;
 
   return (
-    <ChildChrome name={name} lock={lock} steps="التدريب ← القراءة">
+    <ChildChrome name={name} lock={lock} steps={pr.kind === "letter_drill" ? "تدريب الحروف ← كلمات جديدة" : "التدريب ← كلمات جديدة ← القراءة"}>
       <div class="calm-board">
         <div class="dots" aria-hidden="true">{items.map((_, k) => <i class={k <= i ? "on" : ""} />)}</div>
         {wrong.length > 0 && !okAns && <Art n="mascot-help" w={92} />}
@@ -175,7 +293,11 @@ function Drill({ s, name, sid, lock, onFinish }) {
           <Icon n="spk" s={24} /> اسمع
         </button>
 
-        {cfg.stem ? (
+        {cfg.kind === "letter_probe" ? (
+          <div class={`drill-word ${okAns ? "solved" : ""}`}>
+            {okAns ? (it.target_display || it.target) : <span class="muted" style="font-size:1.35rem">{cfg.prompt}</span>}
+          </div>
+        ) : cfg.stem ? (
           <div class={`drill-word ${okAns ? "solved" : ""}`}>
             {okAns ? (it.target_display || it.target) : <>{cfg.stem[0]}<span class="gap-pill">؟</span>{cfg.stem[1]}</>}
           </div>
@@ -198,6 +320,14 @@ function Drill({ s, name, sid, lock, onFinish }) {
           {okAns ? "أحسنت" : wrong.length ? "مرة ثانية" : ""}
         </div>
 
+        {okAns && cfg.kind === "letter_probe" && (it.unseen_words || []).length > 0 && (
+          <div class="row" style="justify-content:center;gap:10px">
+            <span class="muted">أمثلة:</span>
+            {it.unseen_words.map((w) => (
+              <button type="button" key={w} class="btn sm" onClick={() => speak(w)}>{w}</button>
+            ))}
+          </div>
+        )}
         {okAns && it.sentence && cfg.stem && (
           <div class="card paper-bg" style="padding:10px 16px">{it.sentence}</div>
         )}
@@ -214,6 +344,11 @@ export default function Child({ s, onExit }) {
   const [screen, setScreen] = useState("welcome");
   const [lf, setLf] = useState(true);
   const [curLine, setCurLine] = useState(0);
+  const [colorMarks, setColorMarks] = useState(false);
+  const [diacMode, setDiacMode] = useState("adaptive");
+  const [peeking, setPeeking] = useState({});
+  const [transferWords, setTransferWords] = useState([]);
+  const [isLetterDrill, setIsLetterDrill] = useState(false);
   const [base, setBase] = useState(null);
   const [tries, setTries] = useState(0);
 
@@ -225,7 +360,7 @@ export default function Child({ s, onExit }) {
       .catch((e) => { if (live) setStErr(e.message || "تعذّر تحميل الجلسة"); });
     return () => { live = false; };
   }, [retryN]);
-  useEffect(() => { setCurLine(0); }, [screen]);
+  useEffect(() => { setCurLine(0); setPeeking({}); }, [screen]);
 
   const lock = <LockButton onExit={() => onExit()} />;
 
@@ -246,12 +381,17 @@ export default function Child({ s, onExit }) {
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
   const start = () => { if (st.mode === "letters" && st.retry) setTries(1); goScreen(); };
-  const goScreen = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
+  const goScreen = () => {
+    if (st.mode === "letter_drill") { setIsLetterDrill(true); setScreen("drill"); return; }
+    setIsLetterDrill(false);
+    setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
+  };
 
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;
+    const stepsText = st.mode === "practice" ? "التدريب ← كلمات جديدة ← القراءة" : st.mode === "letter_drill" ? "تدريب الحروف" : "";
     return (
-      <ChildChrome name={st.name} lock={lock} steps={st.mode === "practice" ? "التدريب ← القراءة" : ""}>
+      <ChildChrome name={st.name} lock={lock} steps={stepsText}>
         <div class="calm-board" style="padding:32px 24px">
           <Art n="mascot-hello" w={180} />
           <h2 style="font-size:2.3rem">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
@@ -263,21 +403,54 @@ export default function Child({ s, onExit }) {
 
   if (screen === "read" || screen === "reread") {
     const re = screen === "reread";
-    const lines = splitLines(text);
+    const tokens = st.reading_tokens || [];
+    const tokenLines = tokens.length ? splitTokenLines(tokens) : null;
+    const plainLines = tokenLines ? null : splitLines(text);
+    const lineCount = tokenLines ? tokenLines.length : plainLines.length;
+    const togglePeek = (idx) => setPeeking((p) => ({ ...p, [idx]: !p[idx] }));
     return (
       <ChildChrome name={st.name} lock={lock} steps={re ? "الخطوة الأخيرة" : ""}>
         <div class="calm-board">
-          <div class="row" style="width:100%">
+          <div class="row read-tools" style="width:100%">
             <button class={`btn sm ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-pressed={lf} aria-label="تركيز السطر" title="تركيز السطر">
-              <Icon n="lines" s={16} /> تركيز السطر
+              <Icon n="lines" s={15} /> تركيز السطر
             </button>
-            {lf && lines.length > 1 && (
-              <button class="btn sm sp" onClick={() => setCurLine((curLine + 1) % lines.length)}>السطر التالي</button>
+            <button class={`btn sm ${colorMarks ? "sel" : ""}`} onClick={() => setColorMarks(!colorMarks)} aria-pressed={colorMarks} data-act="color-marks">
+              تلوين الحركات
+            </button>
+            <div class="diac-seg" role="group" aria-label="تشكيل ذكي" title="تشكيل ذكي">
+              {DIAC_MODES.map(([k, lbl]) => (
+                <button key={k} type="button" class={`dseg ${diacMode === k ? "on" : ""}`} aria-pressed={diacMode === k} onClick={() => setDiacMode(k)}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            {diacMode === "adaptive" && (st.fading_pct || 0) > 0 && (
+              <span class="tag m" title="نسبة الكلمات التي تدرّج فيها التشكيل تلقائياً">تدرّج {num(st.fading_pct)}٪</span>
+            )}
+            {lf && lineCount > 1 && (
+              <button class="btn sm sp" onClick={() => setCurLine((curLine + 1) % lineCount)}>السطر التالي</button>
             )}
           </div>
+          {colorMarks && (
+            <div class="row mark-legend" aria-label="دليل ألوان الحركات">
+              {MARK_LEGEND.map(([k, lbl]) => (
+                <span key={k} class={`mk-dot mk-${k}`}>● {lbl}</span>
+              ))}
+            </div>
+          )}
           {re && <h2 class="center">اقرأ الجملة مرة ثانية</h2>}
           <div class={`read-box ${lf ? "lf" : ""}`}>
-            {lines.map((ln, idx) => (
+            {tokenLines ? tokenLines.map((ln, idx) => (
+              <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>
+                {ln.map(({ tok, idx: gIdx }, wIdx) => (
+                  <>
+                    {wIdx > 0 && " "}
+                    <RenderToken key={gIdx} tok={tok} idx={gIdx} diacMode={diacMode} colorMarks={colorMarks} peeking={!!peeking[gIdx]} onPeek={togglePeek} />
+                  </>
+                ))}
+              </div>
+            )) : plainLines.map((ln, idx) => (
               <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
             ))}
           </div>
@@ -298,13 +471,39 @@ export default function Child({ s, onExit }) {
       <Drill s={s} name={st.name} sid={st.session_id} lock={lock} onFinish={async (pr, trials) => {
         try {
           if (trials.length) await api("/api/drill/submit", { method: "POST", body: { student_id: s.student, session_id: st.session_id, skill_id: pr.skill_id, trials } });
-          setSt({ ...st, mode: "reread" }); setScreen("reread");
+          const letterMode = isLetterDrill || pr.kind === "letter_drill";
+          const tws = pr.transfer_words || [];
+          if (tws.length > 0) {
+            setIsLetterDrill(letterMode);
+            setTransferWords(tws);
+            setScreen("transfer");
+          } else if (letterMode) {
+            setScreen("ldone");
+          } else {
+            const fresh = await api("/api/child/state").catch(() => null);
+            setSt(fresh && fresh.mode === "reread" ? fresh : { ...st, mode: "reread" });
+            setScreen("reread");
+          }
         } catch (e) { toast(e.message, true); }
       }} />
     );
   }
 
-  if (screen === "lthanks") {
+  if (screen === "transfer") {
+    return (
+      <TransferCheck s={s} name={st.name} sid={st.session_id} words={transferWords} isLetterDrill={isLetterDrill} lock={lock} onDone={async () => {
+        if (isLetterDrill) {
+          setScreen("ldone");
+        } else {
+          const fresh = await api("/api/child/state").catch(() => null);
+          setSt(fresh && fresh.mode === "reread" ? fresh : { ...st, mode: "reread" });
+          setScreen("reread");
+        }
+      }} />
+    );
+  }
+
+  if (screen === "lthanks" || screen === "ldone") {
     return (
       <ChildChrome name={st.name} lock={null}>
         <div class="calm-board" style="padding:32px 24px">

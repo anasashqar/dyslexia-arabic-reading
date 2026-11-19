@@ -45,7 +45,7 @@ export function Report({ sid }) {
         <button class={`btn sm ${parent ? "" : "sp"}`} disabled={parent && !ack} onClick={() => window.print()}><Icon n="lines" s={16} /> طباعة</button></div>
 
       <div class="paper" data-sec="paper" data-v={parent ? "parent" : "teacher"}>
-        <div class="row"><b class="rp-title">تقرير القراءة</b>{demo && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">نبرة</span></div>
+        <div class="row"><b class="rp-title">تقرير القراءة</b><span class="muted sp">نبرة</span></div>
         <table class="tbl meta" data-sec="meta"><tbody>
           <tr><th>الطالب</th><td><Who code={res.student_id} /></td><th>الصف</th><td>{sum.student.grade || "—"}</td></tr>
           <tr><th>التاريخ</th><td>{date}</td><th>المعلم</th><td>{teacher === "—" ? teacher : <bdi dir="ltr">{teacher}</bdi>}</td></tr>
@@ -95,6 +95,19 @@ export function Report({ sid }) {
             </>
           ) : <span class="muted">لم تُسجَّل</span>}
         </div>
+        {res.transfer && res.transfer.total > 0 && (
+          <div class="row" data-sec="transfer" style="gap:8px">
+            <b>انتقال الأثر (كلمات جديدة):</b>
+            <span class={`tag ${res.transfer.correct_count >= Math.ceil(res.transfer.total * 0.6) ? "" : "a"}`}>
+              {num(res.transfer.correct_count)}/{num(res.transfer.total)} كلمات جديدة
+            </span>
+            {(res.transfer.items || []).map((w) => (
+              <span class={`tag ${w.correct ? "" : parent ? "m" : "a"}`} key={w.word_id || w.target}>
+                <Icon n={w.correct ? "chk" : "x"} s={13} /> {w.display || w.target}
+              </span>
+            ))}
+          </div>
+        )}
         {!parent && <div class="muted" style="font-size:.85rem">وصفي، بلا معايير عمرية. تغيّر ملحوظ لا يعني أثراً مثبتاً.</div>}
       </div>
 

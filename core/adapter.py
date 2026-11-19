@@ -88,6 +88,156 @@ def _split_base_and_marks(word: str) -> List[tuple[str, str]]:
 split_base_and_marks = _split_base_and_marks
 
 
+def _mark_kind(marks: str) -> str:
+    """Classify the primary Arabic diacritic on a letter for dyslexia-friendly color-coding."""
+    if not marks:
+        return "none"
+    if SHADDA in marks:
+        return "shadda"
+    if FATHA in marks or "\u064B" in marks or "\u0670" in marks:
+        return "fatha"
+    if DAMMA in marks or "\u064C" in marks:
+        return "damma"
+    if KASRA in marks or "\u064D" in marks:
+        return "kasra"
+    if SUKUN in marks:
+        return "sukun"
+    return "none"
+
+
+def segment_arabic_word(word: str) -> List[dict]:
+    """Pure-Python splitter: returns base Arabic characters paired with sanitized diacritics and mark kind."""
+    return [
+        {"base": base, "marks": marks, "mark_kind": _mark_kind(marks)}
+        for base, marks in _split_base_and_marks(word)
+    ]
+
+
+def compute_adaptive_tokens(
+    text: str,
+    tracker_states=None,
+    confirmed_errors: Iterable[dict] = (),
+    pre_diacritized: str | None = None,
+    diacritize_fn=None,
+) -> dict:
+    """Compute per-word adaptive diacritic fading from student BKT state + confirmed errors.
+
+    - Struggling / recently errored words -> `full` diacritics.
+    - Mastered skills (`p_known >= 0.80`) with no recent error -> `faded` (stripped, click-to-peek).
+    - Intermediate words -> `selective` (internal vowel/shadda cues without final case endings).
+    """
+    clean = strip_diacritics(text or "").strip()
+    if not clean:
+        return {"tokens": [], "fading_pct": 0, "full_count": 0, "faded_count": 0}
+
+    # Normalize tracker_states (accepts SkillTracker, list of dicts, or dict[skill_id -> p_known/state])
+    p_map: Dict[str, float] = {}
+    if tracker_states is not None:
+        if hasattr(tracker_states, "states"):
+            for sid, st in tracker_states.states.items():
+                p_map[sid] = float(getattr(st, "p_known", 0.25))
+        elif isinstance(tracker_states, list):
+            for row in tracker_states:
+                if isinstance(row, dict) and row.get("skill_id"):
+                    p_map[row["skill_id"]] = float(row.get("p_known", 0.25))
+        elif isinstance(tracker_states, dict):
+            for sid, val in tracker_states.items():
+                if isinstance(val, dict):
+                    p_map[sid] = float(val.get("p_known", 0.25))
+                elif hasattr(val, "p_known"):
+                    p_map[sid] = float(val.p_known)
+                else:
+                    p_map[sid] = float(val)
+
+    errored_words: Set[str] = set()
+    focus_letters: Set[str] = set()
+    for err in confirmed_errors or ():
+        if not isinstance(err, dict):
+            continue
+        w = strip_diacritics(str(err.get("clean_word") or err.get("word") or "")).strip()
+        if w.startswith("بعد "):
+            w = w[4:].strip()
+        if w:
+            errored_words.add(w)
+        for fl in err.get("focus_letters") or ():
+            if fl:
+                focus_letters.add(str(fl))
+        for pair in err.get("confused_pairs") or ():
+            if isinstance(pair, (list, tuple)) and pair:
+                focus_letters.add(str(pair[0]))
+
+    p_vals = list(p_map.values())
+    all_mastered = bool(p_vals) and all(v >= 0.80 for v in p_vals)
+    vowel_p = p_map.get("vowel_diacritics")
+    avg_p = (sum(p_vals) / len(p_vals)) if p_vals else 0.50
+    mastered_reading = all_mastered or (vowel_p is not None and vowel_p >= 0.80 and avg_p >= 0.72)
+
+    if pre_diacritized and strip_diacritics(pre_diacritized).split() == clean.split():
+        diac_words = pre_diacritized.split()
+    elif diacritize_fn is not None:
+        try:
+            diac_text = diacritize_fn(clean)
+            diac_words = diac_text.split() if len(diac_text.split()) == len(clean.split()) else clean.split()
+        except Exception:
+            diac_words = clean.split()
+    else:
+        diac_words = (pre_diacritized or clean).split()
+
+    tokens: List[dict] = []
+    full_count = 0
+    faded_count = 0
+    for tok in diac_words:
+        m = re.match(r"^([^\u0621-\u0652\u0670a-zA-Z0-9]*)(.*?)([^\u0621-\u0652\u0670a-zA-Z0-9]*)$", tok)
+        if not m:
+            continue
+        lead, core, trail = m.groups()
+        if not core:
+            continue
+        raw_core = strip_diacritics(core)
+        full_core = _apply_word_override(core)
+        has_focus = any(c in focus_letters for c in raw_core)
+        is_errored = raw_core in errored_words
+
+        if is_errored or (has_focus and avg_p < 0.80):
+            level = "full"
+            adapted_core = full_core
+            full_count += 1
+        elif mastered_reading and not is_errored:
+            level = "faded"
+            adapted_core = raw_core
+            faded_count += 1
+        elif len(raw_core) <= 3 and not has_focus:
+            # High-frequency short words fade earlier once no direct error exists
+            level = "faded"
+            adapted_core = raw_core
+            faded_count += 1
+        else:
+            level = "selective"
+            adapted_core, _ = _selective_word(full_core, "medium", focus_letters, False)
+
+        raw_tok = f"{lead}{raw_core}{trail}"
+        full_tok = f"{lead}{full_core}{trail}"
+        adapted_tok = f"{lead}{adapted_core}{trail}"
+        tokens.append({
+            "raw": raw_tok,
+            "full": full_tok,
+            "adapted": adapted_tok,
+            "level": level,
+            "is_errored": is_errored,
+            "segments_full": segment_arabic_word(full_tok),
+            "segments_adapted": segment_arabic_word(adapted_tok),
+        })
+
+    total = len(tokens)
+    fading_pct = round(100 * faded_count / total) if total else 0
+    return {
+        "tokens": tokens,
+        "fading_pct": fading_pct,
+        "full_count": full_count,
+        "faded_count": faded_count,
+    }
+
+
 def _apply_word_override(diac_word: str) -> str:
     """Apply curated lexical override if the bare word matches `WORD_DIACRITIC_OVERRIDES`."""
     raw = strip_diacritics(diac_word)

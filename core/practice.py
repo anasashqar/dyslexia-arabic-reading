@@ -541,3 +541,230 @@ def build_practice_items(
         })
 
     return items
+
+
+# ---------------------------------------------------------------- Unseen skill-transfer word bank
+# Curated vocalized Arabic words mapped to the 6 skills & 9 confusable letter groups.
+# Strictly filtered at runtime so NONE overlap with the original reading passage.
+TRANSFER_BANK_BY_SKILL: Dict[str, List[Tuple[str, str]]] = {
+    "phonetic_emphatics": [
+        ("صَقْرٌ", "ص"), ("ضِفْدَعٌ", "ض"), ("طَائِرٌ", "ط"), ("ظَرْفٌ", "ظ"),
+        ("قَمَرٌ", "ق"), ("عُصْفُورٌ", "ص"), ("ضَوْءٌ", "ض"), ("طَبِيبٌ", "ط"),
+        ("سَمَكٌ", "س"), ("دَفْتَرٌ", "د"),
+    ],
+    "visual_dots": [
+        ("تُفَّاحٌ", "ت"), ("ثَعْلَبٌ", "ث"), ("بُسْتَانٌ", "ب"), ("نَجْمَةٌ", "ن"),
+        ("جَمَلٌ", "ج"), ("خَرُوفٌ", "خ"), ("حَدِيقَةٌ", "ح"), ("غَزَالٌ", "غ"),
+        ("فَرَاشَةٌ", "ف"), ("زَهْرَةٌ", "ز"),
+    ],
+    "vowel_diacritics": [
+        ("جِبَالٌ", "ب"), ("شُمُوسٌ", "ش"), ("عِنَبٌ", "ع"), ("رُمَّانٌ", "ر"),
+        ("كُرْسِيٌّ", "ك"), ("سَحَابٌ", "س"), ("مِفْتَاحٌ", "ف"), ("حِصَانٌ", "ص"),
+        ("بُيُوتٌ", "ب"), ("قِطَارٌ", "ق"),
+    ],
+    "morphological_structure": [
+        ("مَلْعَبٌ", "ل"), ("مَطْبَخٌ", "ط"), ("مِظَلَّةٌ", "ظ"), ("مِقَصٌّ", "ق"),
+        ("مَزْرَعَةٌ", "ز"), ("مَسْبَحٌ", "س"), ("شَجَرَةٌ", "ش"), ("وَرْدَةٌ", "و"),
+    ],
+    "omission_tracking": [
+        ("مِنْدِيلٌ", "ن"), ("مِصْبَاحٌ", "ص"), ("صُنْدُوقٌ", "د"), ("عُنْقُودٌ", "ع"),
+        ("فِنْجَانٌ", "ف"), ("شُرْطِيٌّ", "ش"), ("حَقِيبَةٌ", "ح"), ("سَفِينَةٌ", "س"),
+    ],
+    "fluency_hesitation": [
+        ("بَحْرٌ", "ب"), ("نَهْرٌ", "ن"), ("قَلْعَةٌ", "ق"), ("غَيْمَةٌ", "غ"),
+        ("جِسْرٌ", "ج"), ("ثَلْجٌ", "ث"), ("ذَهَبٌ", "ذ"), ("مَطَرٌ", "ط"),
+    ],
+}
+
+TRANSFER_BANK_BY_LETTER: Dict[str, List[str]] = {
+    "ب": ["بُسْتَانٌ", "بَطَّةٌ", "بَحْرٌ", "بَيْتٌ"],
+    "ت": ["تُفَّاحٌ", "تَمْرٌ", "تَاجٌ", "تِمْسَاحٌ"],
+    "ث": ["ثَعْلَبٌ", "ثَلْجٌ", "ثَوْبٌ", "ثَمَرٌ"],
+    "ن": ["نَجْمَةٌ", "نَحْلَةٌ", "نَهْرٌ", "نَافِذَةٌ"],
+    "ج": ["جَمَلٌ", "جِسْرٌ", "جَبَلٌ", "جَزَرٌ"],
+    "ح": ["حَدِيقَةٌ", "حِصَانٌ", "حَقِيبَةٌ", "حَمَامَةٌ"],
+    "خ": ["خَرُوفٌ", "خَيْمَةٌ", "خُبْزٌ", "خَاتَمٌ"],
+    "د": ["دَفْتَرٌ", "دُرْجٌ", "دِيكٌ", "دَوَاءٌ"],
+    "ذ": ["ذُرَةٌ", "ذِئْبٌ", "ذَيْلٌ", "ذَهَبٌ"],
+    "ر": ["رُمَّانٌ", "رِيشَةٌ", "رَمْلٌ", "رَغِيفٌ"],
+    "ز": ["زَهْرَةٌ", "زَرَافَةٌ", "زَيْتُونٌ", "زَوْرَقٌ"],
+    "س": ["سَمَكٌ", "سَحَابٌ", "سَفِينَةٌ", "سَاعَةٌ"],
+    "ش": ["شَجَرَةٌ", "شَمْسٌ", "شُرْطِيٌّ", "شَاطِئٌ"],
+    "ص": ["صَقْرٌ", "صُنْدُوقٌ", "صَحْنٌ", "صَارُوخٌ"],
+    "ض": ["ضِفْدَعٌ", "ضَوْءٌ", "ضَابِطٌ", "ضِرْسٌ"],
+    "ط": ["طَائِرٌ", "طَبِيبٌ", "طَاوِلَةٌ", "طَبْلٌ"],
+    "ظ": ["ظَرْفٌ", "ظِلٌّ", "ظَبْيٌ", "ظُفْرٌ"],
+    "ع": ["عُصْفُورٌ", "عِنَبٌ", "عَسَلٌ", "عَلَمٌ"],
+    "غ": ["غَزَالٌ", "غَيْمَةٌ", "غُرَابٌ", "غَابَةٌ"],
+    "ف": ["فَرَاشَةٌ", "فِنْجَانٌ", "فِيلٌ", "فَانُوسٌ"],
+    "ق": ["قَمَرٌ", "قِطَارٌ", "قَلْعَةٌ", "قَارِبٌ"],
+}
+
+
+def select_transfer_words(
+    confirmed_errors: List[dict],
+    passage_text: str = "",
+    primary_skill: str = "",
+    count: int = 3,
+) -> List[dict]:
+    """Pick `count` strictly unseen vocalized words targeting the student's confirmed errors & skills."""
+    seen: Set[str] = {
+        _normalize_passage_token(w)
+        for w in (passage_text or "").split()
+        if _normalize_passage_token(w)
+    }
+    for err in confirmed_errors or ():
+        cw = clean_target_word(str(err.get("clean_word") or err.get("word") or ""))
+        if cw:
+            seen.add(cw)
+
+    picked: List[dict] = []
+    picked_bare: Set[str] = set()
+
+    def try_add(vocalized: str, skill_id: str, focus_letter: str = "") -> bool:
+        bare = _normalize_passage_token(vocalized)
+        if not bare or bare in seen or bare in picked_bare:
+            return False
+        picked_bare.add(bare)
+        picked.append({
+            "word_id": f"tw{len(picked) + 1}",
+            "target": bare,
+            "display": vocalized,
+            "skill_id": skill_id or primary_skill or "visual_dots",
+            "focus_letter": focus_letter,
+        })
+        return True
+
+    # 1. Prioritize confirmed focus letters / confused pairs
+    focus_queue: List[Tuple[str, str]] = []
+    skill_queue: List[str] = []
+    for err in confirmed_errors or ():
+        sk = str(err.get("skill_id") or primary_skill or "visual_dots")
+        if sk not in skill_queue:
+            skill_queue.append(sk)
+        for pair in err.get("confused_pairs") or ():
+            if isinstance(pair, (list, tuple)) and pair:
+                focus_queue.append((str(pair[0]), sk))
+        for fl in err.get("focus_letters") or ():
+            focus_queue.append((str(fl), sk))
+
+    for ch, sk in focus_queue:
+        if len(picked) >= count:
+            break
+        for w in TRANSFER_BANK_BY_LETTER.get(ch, ()):
+            if try_add(w, sk, ch):
+                break
+
+    # 2. Fill from confirmed skills and primary_skill
+    if primary_skill and primary_skill not in skill_queue:
+        skill_queue.append(primary_skill)
+    for sk in skill_queue:
+        for w, ch in TRANSFER_BANK_BY_SKILL.get(sk, ()):
+            if len(picked) >= count:
+                break
+            try_add(w, sk, ch)
+
+    # 3. Deterministic fallback across all skills so we always return `count` unseen words
+    for sk, words in TRANSFER_BANK_BY_SKILL.items():
+        for w, ch in words:
+            if len(picked) >= count:
+                break
+            try_add(w, sk, ch)
+        if len(picked) >= count:
+            break
+
+    return picked[:count]
+
+
+# ---------------------------------------------------------------- Letter-probe -> Drill generator
+_LETTER_TWINS: Dict[str, Tuple[str, ...]] = {
+    "ب": ("ت", "ث", "ن"), "ت": ("ب", "ث", "ن"), "ث": ("ت", "س", "ب"),
+    "ج": ("ح", "خ"), "ح": ("ج", "خ"), "خ": ("ح", "ج"),
+    "د": ("ذ", "ض"), "ذ": ("د", "ز"),
+    "ر": ("ز", "د"), "ز": ("ر", "ذ"),
+    "س": ("ش", "ص"), "ش": ("س", "ث"),
+    "ص": ("ض", "س"), "ض": ("ص", "د"),
+    "ط": ("ظ", "ت"), "ظ": ("ط", "ذ"),
+    "ع": ("غ", "أ"), "غ": ("ع", "ق"),
+    "ف": ("ق", "ب"), "ق": ("ف", "غ"),
+}
+
+
+def generate_letter_drills(confirmed_letters: List[str], max_letters: int = 4) -> dict:
+    """Build targeted drills from confirmed missed letters in `probe_letters`.
+
+    For each missed letter:
+    1. Visual dot/shape contrast against its twin (`letter_contrast`).
+    2. Vowel contrast (`letter_vowel`: fatha / damma / kasra).
+    3. 2 unseen vocalized words starting with the letter (for immediate transfer check).
+    """
+    unique: List[str] = []
+    for raw in confirmed_letters or ():
+        ch = _strip_tashkeel(str(raw)).strip()
+        if ch and ch not in unique and ch in TRANSFER_BANK_BY_LETTER:
+            unique.append(ch)
+    chosen = unique[:max_letters]
+
+    items: List[dict] = []
+    transfer_words: List[dict] = []
+    seen_transfer: Set[str] = set()
+
+    for ch in chosen:
+        twins = [t for t in _LETTER_TWINS.get(ch, ("ب", "ت")) if t != ch][:2]
+        contrast_opts = [ch + FATHA] + [t + FATHA for t in twins]
+        # Deterministic shuffle seeded by letter codepoint so tests stay reproducible
+        rng = random.Random(f"let:{ch}")
+        rng.shuffle(contrast_opts)
+
+        vowel_opts = [ch + FATHA, ch + DAMMA, ch + KASRA]
+        rng.shuffle(vowel_opts)
+
+        unseen_for_letter = TRANSFER_BANK_BY_LETTER.get(ch, [])[:2]
+        items.append({
+            "item_id": f"ld_{len(items) + 1}",
+            "practice_mode": "letter_contrast",
+            "target": ch,
+            "target_display": ch + FATHA,
+            "target_letter": ch + FATHA,
+            "letter_options": contrast_opts,
+            "confused_with": twins[0] if twins else "",
+            "confusion": "visual_dots",
+            "error_type": "visual_dot_substitution",
+            "code": "substitution",
+            "unseen_words": unseen_for_letter,
+            "prompt_ar": "اختر الحرف الذي سمعته",
+        })
+        items.append({
+            "item_id": f"ld_{len(items) + 1}",
+            "practice_mode": "letter_vowel",
+            "target": ch,
+            "target_display": ch + FATHA,
+            "target_letter": ch + FATHA,
+            "letter_options": vowel_opts,
+            "confused_with": "",
+            "confusion": "vowel_diacritics",
+            "error_type": "vowel_length_or_diacritic",
+            "code": "substitution",
+            "unseen_words": unseen_for_letter,
+            "prompt_ar": "اختر الحركة الصحيحة للحرف",
+        })
+        for w in unseen_for_letter:
+            bare = _normalize_passage_token(w)
+            if bare and bare not in seen_transfer:
+                seen_transfer.add(bare)
+                transfer_words.append({
+                    "word_id": f"ltw{len(transfer_words) + 1}",
+                    "target": bare,
+                    "display": w,
+                    "skill_id": "visual_dots",
+                    "focus_letter": ch,
+                })
+
+    return {
+        "kind": "letter_drill",
+        "skill_id": "visual_dots",
+        "letters": chosen,
+        "status": "draft" if items else "empty",
+        "items": items,
+        "transfer_words": transfer_words[:3],
+    }

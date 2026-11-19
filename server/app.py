@@ -36,8 +36,8 @@ if str(ROOT) not in sys.path:
 
 from core import auth
 from core import letters
-from core.adapter import TextAdapter, strip_diacritics
-from core.practice import build_practice_items, clean_target_word
+from core.adapter import TextAdapter, compute_adaptive_tokens, strip_diacritics
+from core.practice import build_practice_items, clean_target_word, generate_letter_drills, select_transfer_words
 from core import evaluation
 from core import summary as summary_mod
 from core.skills import ERROR_CODES, SKILL_CURRICULUM, classify_event, code_for_error_type
@@ -201,6 +201,11 @@ def _build_practice_payload(
             strip_final_case=False,
         ),
     )
+    transfer_words = (
+        select_transfer_words(diagnostics, reference_text, primary_skill=primary_skill, count=3)
+        if diagnostics
+        else []
+    )
     inter = SKILL_CURRICULUM.get(primary_skill, SKILL_CURRICULUM["fluency_hesitation"])
     return {
         "session_id": session_id,
@@ -210,6 +215,7 @@ def _build_practice_payload(
         "strategy_ar": inter.strategy_ar,
         "status": "ready",
         "items": items,
+        "transfer_words": transfer_words,
     }
 
 
@@ -399,6 +405,20 @@ class DrillSubmitRequest(BaseModel):
     trials: List[DrillTrial]
     next_passage: str = DEMO_DATA["passages"][0]["text"]
     focus_letters: List[str] = []
+
+
+class TransferWordResult(BaseModel):
+    word_id: str = ""
+    target: str
+    display: str = ""
+    correct: bool
+    skill_id: Optional[str] = None
+
+
+class TransferSubmitRequest(BaseModel):
+    student_id: str = "c1"
+    session_id: str
+    results: List[TransferWordResult]
 
 
 class RereadCompareRequest(BaseModel):
@@ -823,9 +843,13 @@ def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher"
         tracker.update(trial_skill, correct=t.correct, session_id=body.session_id)
     st.save_tracker(body.student_id)
     done = st.get_session(body.session_id)
-    if done is not None and done.get("student_id") == body.student_id and done.get("stage") == "assigned":
-        done["stage"] = "practiced"
-        _resave(st, body.session_id, done)
+    if done is not None and done.get("student_id") == body.student_id:
+        if done.get("stage") == "assigned":
+            done["stage"] = "practiced"
+            _resave(st, body.session_id, done)
+        elif done.get("probe") == "letters" and done.get("drill_stage") == "assigned":
+            done["drill_stage"] = "done"
+            _resave(st, body.session_id, done)
 
     state = tracker.get_state(body.skill_id)
     rts = [t.rt_ms for t in body.trials if t.rt_ms > 0]
@@ -853,6 +877,68 @@ def submit_drill(body: DrillSubmitRequest, claims: dict = Depends(need("teacher"
             "display_text": adapted.display_text,
             "aligner_text": adapted.aligner_text,
         },
+        "skills": _tracker_snapshot(tracker),
+    }
+
+
+@app.post("/api/transfer/submit")
+def submit_transfer(body: TransferSubmitRequest, claims: dict = Depends(need("teacher", "child"))) -> dict:
+    """Persist unseen 3-word skill-transfer results and update BKT idempotently."""
+    _own_student(claims, body.student_id)
+    st = _store(claims)
+    _require_student(st, body.student_id)
+    session = st.get_session(body.session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="الجلسة غير موجودة")
+    if session.get("student_id") != body.student_id:
+        raise HTTPException(status_code=400, detail="الجلسة لطالب آخر")
+    if not body.results:
+        raise HTTPException(status_code=400, detail="لا توجد نتائج كلمات جديدة")
+
+    tracker = st.tracker(body.student_id)
+    default_skill = session.get("primary_skill") or "visual_dots"
+    items_out = []
+    correct_count = 0
+    already_applied = bool(session.get("transfer_bkt_applied"))
+    for idx, r in enumerate(body.results):
+        sk = r.skill_id if (r.skill_id and r.skill_id in SKILL_CURRICULUM) else default_skill
+        if r.correct:
+            correct_count += 1
+        if not already_applied:
+            tracker.update(sk, correct=r.correct, session_id=f"{body.session_id}_transfer")
+        items_out.append({
+            "word_id": r.word_id or f"tw{idx + 1}",
+            "target": r.target,
+            "display": r.display or r.target,
+            "correct": bool(r.correct),
+            "skill_id": sk,
+        })
+
+    total = len(items_out)
+    score_pct = round(100 * correct_count / total) if total else 0
+    transfer_record = {
+        "items": items_out,
+        "correct_count": correct_count,
+        "total": total,
+        "score_pct": score_pct,
+        "ts": int(time.time()),
+    }
+    session["transfer"] = transfer_record
+    session["transfer_bkt_applied"] = True
+    st.save_tracker(body.student_id)
+    _resave(st, body.session_id, session)
+    st.append_history({
+        "kind": "transfer",
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        "correct_count": correct_count,
+        "total": total,
+        "score_pct": score_pct,
+    })
+    return {
+        "session_id": body.session_id,
+        "student_id": body.student_id,
+        **transfer_record,
         "skills": _tracker_snapshot(tracker),
     }
 
@@ -1085,6 +1171,24 @@ def _ensure_demo_seed(st: Store) -> None:
                 rid = f"{sid}_rr{int(time.time() * 1000)}"
                 res["reread_session_id"] = rid
                 st.put_session(rid, "c4", res, kind="reread", speaker_group="adult", data_origin="demo")
+                # Seed realistic 3-word unseen transfer check on c4_inbox (2/3 read correctly)
+                c4_sess = st.get_session(sid)
+                if c4_sess:
+                    tws = select_transfer_words(
+                        [d for d in c4_sess.get("diagnostics") or [] if d.get("confirmed")],
+                        c4_sess.get("reference_text", ""),
+                        primary_skill=c4_sess.get("primary_skill", "phonetic_emphatics"),
+                        count=3,
+                    )
+                    c4_sess["transfer"] = {
+                        "items": [{**w, "correct": idx < 2} for idx, w in enumerate(tws)],
+                        "correct_count": min(2, len(tws)),
+                        "total": len(tws),
+                        "score_pct": round(100 * min(2, len(tws)) / max(len(tws), 1)),
+                        "ts": int(time.time()),
+                    }
+                    c4_sess["transfer_bkt_applied"] = True
+                    _resave(st, sid, c4_sess)
         except Exception as exc:  # the demo still works without the seed
             print(f"[demo seed] {exc}")
         st.set_meta("inbox_seed", 1)
@@ -1160,6 +1264,17 @@ def _seed_demo_history(st: Store) -> None:
                           "wcpm_delta": round(wcpm_after - wcpm, 1), "improved_count": improved, "unmeasured_count": 0,
                           "total_confirmed": len(comps), "comparisons": comps, "seen": True, "reread_session_id": f"{sid}_rr1"}
                     st.put_session(f"{sid}_rr1", code, rr, kind="reread", speaker_group="adult", data_origin="demo", created_at=ts + 3600)
+                    tws = select_transfer_words(confirmed_list, res["reference_text"], primary_skill=res["primary_skill"], count=3)
+                    t_ok = min(len(tws), 2 if improved > 0 else 1)
+                    res["transfer"] = {
+                        "items": [{**w, "correct": idx < t_ok} for idx, w in enumerate(tws)],
+                        "correct_count": t_ok,
+                        "total": len(tws),
+                        "score_pct": round(100 * t_ok / max(len(tws), 1)),
+                        "ts": ts + 3600,
+                    }
+                    res["transfer_bkt_applied"] = True
+                    st.put_session(sid, code, res, kind="sample", speaker_group="adult", data_origin="demo", created_at=ts)
 
             def probe(code: str, sid: str, days: float, wrong: List[str]) -> None:
                 st.put_session(sid, code, letters.demo_history_result(code, sid, wrong), kind=letters.PROBE_KIND, speaker_group="adult",
@@ -1279,6 +1394,11 @@ def cancel_pending_tasks(code: str, claims: dict = Depends(need("teacher"))) -> 
                 with st.lock:
                     st.db.execute("DELETE FROM sessions WHERE id=?", (item["id"],))
                     st._commit()
+                cancelled += 1
+            elif res.get("drill_stage") == "assigned":
+                res["drill_stage"] = "cancelled"
+                st.put_session(item["id"], code, res, kind=item["kind"], speaker_group=item["speaker_group"],
+                               data_origin=item["data_origin"])
                 cancelled += 1
             elif stage == "recorded" and res.get("incomplete") and int(res.get("attempt") or 1) <= letters.MAX_RETRIES:
                 res["attempt"] = letters.MAX_RETRIES + 1
@@ -1409,12 +1529,46 @@ def assign_practice(session_id: str, body: AssignRequest, claims: dict = Depends
     return {"practice": ready}
 
 
+def _recent_confirmed_errors(st: Store, student_id: str, limit: int = 3) -> List[dict]:
+    """Confirmed reading errors from recent sessions, used to keep struggling words fully diacritized."""
+    errs: List[dict] = []
+    seen_reads = 0
+    for item in st.list_sessions(student_id):
+        if item["kind"] in ("reread", letters.PROBE_KIND, letters.SELFTEST_KIND):
+            continue
+        for d in item["result"].get("diagnostics") or []:
+            if d.get("confirmed") is True:
+                errs.append(d)
+        seen_reads += 1
+        if seen_reads >= limit:
+            break
+    return errs
+
+
 @app.get("/api/child/state")
 def child_state(claims: dict = Depends(need("child"))) -> dict:
-    """What the child screen shows next: read, practice (assigned by the teacher), or reread (+ the child's first name for the greeting)."""
+    """What the child screen shows next: read, practice (assigned by the teacher), letter_drill, or reread."""
+    st = _store(claims)
+    student = claims.get("student")
     out = _child_state_core(claims)
-    stu = _store(claims).get_student(claims.get("student"))
+    stu = st.get_student(student)
     out["name"] = (stu or {}).get("name", "")
+
+    if out.get("mode") in ("read", "reread"):
+        raw_text = (out.get("text") or {}).get("body", "") if out["mode"] == "read" else out.get("reference_text", "")
+        pre_diac = (out.get("text") or {}).get("tashkeel") if out["mode"] == "read" else None
+        if raw_text:
+            if not pre_diac:
+                voc, _ = _vocalize(st, raw_text)
+                pre_diac = voc
+            adapted = compute_adaptive_tokens(
+                raw_text,
+                tracker_states=st.tracker(student),
+                confirmed_errors=_recent_confirmed_errors(st, student),
+                pre_diacritized=pre_diac,
+            )
+            out["reading_tokens"] = adapted["tokens"]
+            out["fading_pct"] = adapted["fading_pct"]
     return out
 
 
@@ -1428,6 +1582,12 @@ def _child_state_core(claims: dict) -> dict:
         if item["kind"] == letters.PROBE_KIND:
             if stage == "assigned":  # an assigned letter grid comes first; a finished one never blocks other work
                 return {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items()}
+            if res.get("drill_stage") == "assigned":
+                return {
+                    "mode": "letter_drill",
+                    "session_id": item["id"],
+                    "letters": (res.get("letter_drill") or {}).get("letters", []),
+                }
             if (stage == "recorded" and res.get("incomplete") and int(res.get("attempt") or 1) <= letters.MAX_RETRIES
                     and not seen_probe and not any((it.get("teacher") or {}).get("error") is not None for it in res.get("items") or [])):
                 # the newest grid was not read to the end: the child continues with a retry (nothing about results is sent)
@@ -1998,6 +2158,22 @@ def review_letters(session_id: str, body: LettersReviewRequest, claims: dict = D
     if any(d.code is not None and d.code not in ERROR_CODES for d in body.decisions):
         raise HTTPException(status_code=400, detail="رمز غير صحيح")
     labelled = letters.apply_review(res, [d.model_dump() for d in body.decisions])
+    # Close the Letter-Probe -> Drill loop once all flagged letters are reviewed
+    if (res.get("summary") or {}).get("pending", 0) == 0 and not res.get("incomplete"):
+        missed_letters = [
+            it["letter"]
+            for it in (res.get("items") or [])
+            if (it.get("teacher") or {}).get("error") is True
+        ]
+        if missed_letters:
+            ld = generate_letter_drills(missed_letters)
+            ld["session_id"] = session_id
+            ld["student_id"] = res["student_id"]
+            res["letter_drill"] = ld
+            st.put_practice(session_id, ld)
+        else:
+            res.pop("letter_drill", None)
+            st.put_practice(session_id, None)
     st.put_session(session_id, res["student_id"], res, kind=letters.PROBE_KIND, speaker_group=meta["speaker_group"],
                    data_origin=meta["data_origin"])
     if labelled:
@@ -2008,6 +2184,33 @@ def review_letters(session_id: str, body: LettersReviewRequest, claims: dict = D
         } for it in labelled])
     st.append_history({"kind": "letters_review", "session_id": session_id, "student_id": res["student_id"], "decided": len(labelled)})
     return _letters_view(st, session_id)
+
+
+@app.post("/api/probes/letters/{session_id}/assign-drill")
+def assign_letter_drill(session_id: str, claims: dict = Depends(need("teacher"))) -> dict:
+    """Release the generated letter-contrast/vowel drill to Child mode for this letter probe."""
+    st = _store(claims)
+    res, meta = _probe(st, session_id)
+    ld = res.get("letter_drill")
+    if not ld or not ld.get("items"):
+        missed_letters = [
+            it["letter"]
+            for it in (res.get("items") or [])
+            if (it.get("teacher") or {}).get("error") is True
+        ]
+        if not missed_letters:
+            raise HTTPException(status_code=400, detail="لا حروف مؤكَّدة للتدريب")
+        ld = generate_letter_drills(missed_letters)
+        ld["session_id"] = session_id
+        ld["student_id"] = res["student_id"]
+    ready = {**ld, "status": "ready"}
+    res["letter_drill"] = ready
+    res["drill_stage"] = "assigned"
+    st.put_practice(session_id, ready)
+    st.put_session(session_id, res["student_id"], res, kind=letters.PROBE_KIND, speaker_group=meta["speaker_group"],
+                   data_origin=meta["data_origin"])
+    st.append_history({"kind": "assign_letter_drill", "session_id": session_id, "student_id": res["student_id"], "items": len(ready["items"])})
+    return {"practice": ready}
 
 
 @app.get("/api/disclosure")

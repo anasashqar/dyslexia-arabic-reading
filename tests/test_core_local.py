@@ -262,6 +262,54 @@ def test_selftest_and_summary() -> None:
     print("[PASS] selftest comparison + student summary (auto-marked, small-sample flag)")
 
 
+def test_phase2_adaptive_transfer_and_letters() -> None:
+    """Phase 2 unit tests: diacritic segmentation/fading, strictly unseen transfer words, letter-probe drills."""
+    from core.adapter import compute_adaptive_tokens, segment_arabic_word
+    from core.practice import generate_letter_drills, select_transfer_words
+
+    # 1. Diacritic segmentation + mark kinds
+    segs = segment_arabic_word("مُدَرِّسٌ")
+    kinds = [s["mark_kind"] for s in segs]
+    assert kinds == ["damma", "fatha", "shadda", "damma"], segs
+    assert segment_arabic_word("كِتَابْ")[0]["mark_kind"] == "kasra"
+    assert segment_arabic_word("كِتَابْ")[-1]["mark_kind"] == "sukun"
+
+    # 2. Adaptive diacritic fading from BKT + confirmed errors
+    passage = "ذهب سالم إلى المدرسة صباحا وحمل كتاب العلوم"
+    pre_diac = "ذَهَبَ سَالِمٌ إِلَى الْمَدْرَسَةِ صَبَاحًا وَحَمَلَ كِتَابَ الْعُلُومِ"
+    mastered_bkt = {"vowel_diacritics": 0.90, "visual_dots": 0.88, "phonetic_emphatics": 0.85}
+    ad_res = compute_adaptive_tokens(
+        passage,
+        tracker_states=mastered_bkt,
+        confirmed_errors=[{"clean_word": "المدرسة", "focus_letters": ["د"]}],
+        pre_diacritized=pre_diac,
+    )
+    by_raw = {t["raw"]: t for t in ad_res["tokens"]}
+    assert by_raw["المدرسة"]["level"] == "full" and by_raw["المدرسة"]["adapted"] == by_raw["المدرسة"]["full"], by_raw["المدرسة"]
+    assert by_raw["سالم"]["level"] == "faded" and by_raw["سالم"]["adapted"] == "سالم", by_raw["سالم"]
+    assert by_raw["سالم"]["full"] == "سَالِمٌ", "faded words keep full diacritics for click-to-peek"
+    assert ad_res["fading_pct"] > 50, ad_res
+
+    # 3. Unseen transfer words: strictly zero overlap with passage (even when passage uses bank words)
+    tricky_passage = "ذهب صقر وضفدع وطائر وتفاح إلى المدرسة"
+    errs = [{"clean_word": "المدرسة", "skill_id": "phonetic_emphatics", "focus_letters": ["ص", "ض"], "confused_pairs": [["ص", "س"]]}]
+    tws = select_transfer_words(errs, passage_text=tricky_passage, primary_skill="phonetic_emphatics", count=3)
+    assert len(tws) == 3, tws
+    passage_bare = {strip_diacritics(w) for w in tricky_passage.split()}
+    assert all(w["target"] not in passage_bare for w in tws), (tws, passage_bare)
+    assert all(w["display"] != w["target"] for w in tws), "transfer words must be vocalized"
+
+    # 4. Letter-probe drill generator (visual contrast + vowel contrast + 2 unseen words per letter)
+    ld = generate_letter_drills(["ص", "ث"])
+    assert ld["kind"] == "letter_drill" and ld["letters"] == ["ص", "ث"], ld
+    modes = [it["practice_mode"] for it in ld["items"]]
+    assert modes == ["letter_contrast", "letter_vowel", "letter_contrast", "letter_vowel"], modes
+    assert all(len(it["letter_options"]) == 3 for it in ld["items"]), ld["items"]
+    assert all(len(it["unseen_words"]) == 2 for it in ld["items"]), ld["items"]
+    assert len(ld["transfer_words"]) == 3, ld["transfer_words"]
+    print("[PASS] phase2: adaptive diacritics, unseen transfer words, letter-probe drills")
+
+
 if __name__ == "__main__":
     test_tracker()
     test_adapter()
@@ -270,3 +318,4 @@ if __name__ == "__main__":
     test_error_codes()
     test_classifier_smoke()
     test_selftest_and_summary()
+    test_phase2_adaptive_transfer_and_letters()

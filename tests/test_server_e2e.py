@@ -242,6 +242,9 @@ def main() -> None:
             s, prac_raw = req("/api/practice/s1")
             prac = json.loads(prac_raw.decode("utf-8"))
             assert len(prac["items"]) == 2 and prac["status"] == "draft", prac
+            assert len(prac.get("transfer_words") or []) == 3, prac
+            s1_passage_words = set(cases_data["cases"][0]["reference_text"].split())
+            assert all(w["target"] not in s1_passage_words for w in prac["transfer_words"]), prac["transfer_words"]
             targets = [it["target"] for it in prac["items"]]
             assert targets == ["المدرسة", "كتاب"], targets
             assert "trials" not in prac, "legacy trials (misspelled words) must be gone"
@@ -358,6 +361,34 @@ def main() -> None:
             assert rows["s1"]["stage"] == "practiced" and rows["s1"]["pending"] == 0 and rows["s1"]["accuracy"] is not None, rows["s1"]
             assert rows["s2"]["accuracy"] is None, "accuracy stays empty until every suggestion has a decision"
             assert rows["s1"]["speed_wpm"] and rows["s1"]["data_origin"] == "demo"
+
+            # 5b. Unseen 3-word transfer submit (persists score + idempotent BKT update)
+            tw_payload = {
+                "student_id": "c1",
+                "session_id": "s1",
+                "results": [
+                    {"word_id": "tw1", "target": prac["transfer_words"][0]["target"], "display": prac["transfer_words"][0]["display"], "correct": True, "skill_id": "phonetic_emphatics"},
+                    {"word_id": "tw2", "target": prac["transfer_words"][1]["target"], "display": prac["transfer_words"][1]["display"], "correct": True, "skill_id": "visual_dots"},
+                    {"word_id": "tw3", "target": prac["transfer_words"][2]["target"], "display": prac["transfer_words"][2]["display"], "correct": False, "skill_id": "visual_dots"},
+                ],
+            }
+            assert req_status("/api/transfer/submit", tw_payload, token=child2) == 403, "child cannot submit transfer for another student"
+            s, tr_raw = req("/api/transfer/submit", tw_payload, token=child)
+            tr_res = json.loads(tr_raw.decode("utf-8"))
+            assert s == 200 and tr_res["correct_count"] == 2 and tr_res["total"] == 3 and tr_res["score_pct"] == 67, tr_res
+            att_after_1 = {sk["skill_id"]: sk["attempts"] for sk in tr_res["skills"]}
+            assert att_after_1["phonetic_emphatics"] == 3 and att_after_1["visual_dots"] == 4, att_after_1
+            # Re-submitting transfer is idempotent on BKT
+            s, tr_raw2 = req("/api/transfer/submit", tw_payload, token=child)
+            att_after_2 = {sk["skill_id"]: sk["attempts"] for sk in json.loads(tr_raw2.decode("utf-8"))["skills"]}
+            assert att_after_2 == att_after_1, "BKT must update idempotently on transfer resubmit"
+            assert json.loads(req("/api/sessions/s1")[1].decode("utf-8"))["session"]["transfer"]["correct_count"] == 2
+
+            # Child reading state carries adaptive reading_tokens + fading_pct
+            texts_all = json.loads(req("/api/texts")[1].decode("utf-8"))["texts"]
+            child_read = json.loads(req("/api/child-token", {"student_id": "c2", "text_id": texts_all[0]["id"]})[1])["token"]
+            cs_read = json.loads(req("/api/child/state", token=child_read)[1].decode("utf-8"))
+            assert cs_read["mode"] == "read" and len(cs_read.get("reading_tokens") or []) >= 5 and "fading_pct" in cs_read, cs_read
 
             # 6. Mandatory rereading comparison (transfer check)
             # No recording, no measurement (nothing is simulated); unknown session is 404
@@ -608,10 +639,21 @@ def main() -> None:
             req("/api/probes/letters/assign", {"student_id": "c3"})
             assert inbox()["waiting_child"] == waiting0 + 1, "an assigned task counts as waiting for the child"
 
-            # deciding the last flagged letter resolves the letters item
+            # deciding the last flagged letter resolves the letters item and attaches letter_drill
             rv2 = json.loads(req(f"/api/probes/letters/{lsid}/review", {"decisions": [{"index": ix["ض"], "error": True}]})[1].decode("utf-8"))["session"]
             assert rv2["summary"]["pending"] == 0
             assert find(inbox(), "letters", lsid) is None, "decided letters leave the inbox"
+            assert rv2.get("letter_drill") and len(rv2["letter_drill"]["items"]) == 4, rv2.get("letter_drill")
+            # Release letter drill to Child mode and verify full loop
+            asg_ld = json.loads(req(f"/api/probes/letters/{lsid}/assign-drill", {})[1].decode("utf-8"))
+            assert asg_ld["practice"]["status"] == "ready"
+            cs4_ld = jget("/api/child/state", child4)
+            assert cs4_ld["mode"] == "letter_drill" and cs4_ld["session_id"] == lsid, cs4_ld
+            ld_prac = jget(f"/api/practice/{lsid}", child4)
+            assert ld_prac["kind"] == "letter_drill" and len(ld_prac["items"]) == 4, ld_prac
+            req("/api/drill/submit", {"student_id": "c4", "session_id": lsid, "skill_id": "visual_dots",
+                                      "trials": [{"target": "خ", "chosen": "خَ", "correct": True, "rt_ms": 600, "skill_id": "visual_dots"}]}, token=child4)
+            assert jget("/api/child/state", child4)["mode"] == "read", "completed letter drill unblocks child mode"
 
             # confirming only 1 of 3 keeps sx in stage=analyzed and inside the inbox
             req("/api/confirm", {"session_id": "sx", "student_id": "c2", "decisions": [{"diag_index": 0, "confirmed": True}]})
@@ -680,6 +722,7 @@ def main() -> None:
             assert len(set(demo_wpms)) == 4, f"demo students must have distinct WCPM: {demo_wpms}"
             c4_sess = jget("/api/sessions/c4_inbox", demo_token)
             assert c4_sess["summary"]["speed_wpm"] == c4_sess["rereads"][0]["wcpm_before"] == demo_list["c4"]["level"]["wpm"], (c4_sess["summary"], c4_sess["rereads"][0])
+            assert c4_sess["session"]["transfer"]["correct_count"] == 2 and c4_sess["session"]["transfer"]["total"] == 3, c4_sess["session"].get("transfer")
             c1_h2 = jget("/api/sessions/c1_h2", demo_token)
             assert len(c1_h2["rereads"][0]["comparisons"]) == 2 and sum(1 for x in c1_h2["rereads"][0]["comparisons"] if x["improved"]) == 1, c1_h2["rereads"][0]
             # Cancel pending task unblocks new reading for c3, then demo reset restores clean demo state

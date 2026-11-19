@@ -369,9 +369,17 @@ export function Letters({ sid }) {
     try { await api("/api/probes/letters/assign", { method: "POST", body: { student_id: res.student_id } }); ok("أُسندت الحروف"); }
     catch (e) { toast(e.message, true); }
   };
+  const deliverLetterDrill = async () => {
+    try {
+      await api(`/api/probes/letters/${sid}/assign-drill`, { method: "POST", body: {} });
+      authSession.enterChild(await api("/api/child-token", { method: "POST", body: { student_id: res.student_id, text_id: null } }));
+      go("child");
+    } catch (e) { toast(e.message, true); }
+  };
   const nSets = (sm.error_sets || []).map((x) => x.label);
   const line = sm.correct === sm.read ? "لا أخطاء في الحروف المقروءة" : `أخطاء في الحروف المتشابهة بالنقاط: ${nSets.join(" · ")}`;
   const stuLink = `student/${res.student_id}`;
+  const hasLetterDrill = !!(res.letter_drill && (res.letter_drill.items || []).length > 0);
 
   return (
     <div class="body">
@@ -412,11 +420,13 @@ export function Letters({ sid }) {
           </div>
           {done && (
             <Khulasa line={line}
-              primary={plan && plan.assign_sid && sm.correct !== sm.read
-                ? <a class="btn p" href={`#/assign/${plan.assign_sid}`}>إسناد تدريب</a>
-                : sm.correct !== sm.read && plan !== undefined
-                  ? <a class="btn p" href={`#/assess/${res.student_id}`} title="التدريب يُبنى من أخطاء قراءة النص المؤكَّدة">قراءة نص</a>
-                  : <a class="btn p" href={`#/${stuLink}`}>الملف</a>}
+              primary={sm.correct !== sm.read && hasLetterDrill
+                ? <Btn class="g" onClick={deliverLetterDrill}><Icon n="lock" s={18} /> سلّم تدريب الحروف الآن</Btn>
+                : plan && plan.assign_sid && sm.correct !== sm.read
+                  ? <a class="btn p" href={`#/assign/${plan.assign_sid}`}>إسناد تدريب</a>
+                  : sm.correct !== sm.read && plan !== undefined
+                    ? <a class="btn p" href={`#/assess/${res.student_id}`} title="التدريب يُبنى من أخطاء قراءة النص المؤكَّدة">قراءة نص</a>
+                    : <a class="btn p" href={`#/${stuLink}`}>الملف</a>}
               secondary={sm.correct !== sm.read ? <a class="btn" href={`#/${stuLink}`}>الملف</a> : null} />
           )}
           {done && <NextBar sid={sid} />}
