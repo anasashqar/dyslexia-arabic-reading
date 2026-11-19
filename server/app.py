@@ -85,6 +85,12 @@ def need(*roles: str):
     return dep
 
 
+def _not_demo(claims: dict) -> None:
+    """The public demo session carries the admin role (judges see every screen) but never touches real accounts or deletes demo data."""
+    if claims.get("ws") == "demo":
+        raise HTTPException(status_code=403, detail="غير متاح في التجريبي")
+
+
 def _span(ev: dict) -> tuple:
     """Word span = union of MMS and phoneme-model boundaries (MMS onsets run ~0.1-0.2 s late)."""
     s0, s1 = ev.get("start", 0.0), ev.get("end", 0.0)
@@ -464,11 +470,13 @@ def login_demo() -> dict:
 
 @app.get("/api/users")
 def list_users(claims: dict = Depends(need("admin"))) -> dict:
+    _not_demo(claims)
     return {"admins": sorted(auth.admin_emails()), "teachers": get_store("real").users()}
 
 
 @app.post("/api/users")
 def add_user(body: UserRequest, claims: dict = Depends(need("admin"))) -> dict:
+    _not_demo(claims)
     email = body.email.strip().lower()
     if "@" not in email:
         raise HTTPException(status_code=400, detail="إيميل غير صحيح")
@@ -478,6 +486,7 @@ def add_user(body: UserRequest, claims: dict = Depends(need("admin"))) -> dict:
 
 @app.delete("/api/users")
 def remove_user(email: str, claims: dict = Depends(need("admin"))) -> dict:
+    _not_demo(claims)
     get_store("real").remove_user(email)
     return {"teachers": get_store("real").users()}
 
@@ -1212,6 +1221,7 @@ def revoke_consent(code: str, claims: dict = Depends(need("teacher"))) -> dict:
 @app.delete("/api/students/{code}")
 def delete_student(code: str, claims: dict = Depends(need("admin"))) -> dict:
     """Erase all data of one child (recordings, sessions, labels, history, consent). Admin only."""
+    _not_demo(claims)
     st = _store(claims)
     _require_student(st, code)
     return {"deleted": code, **st.delete_student(code, claims["role"])}
@@ -1232,6 +1242,7 @@ def get_student(student_id: str, claims: dict = Depends(need("teacher"))) -> dic
 
 @app.post("/api/student/{student_id}/reset")
 def reset_student(student_id: str, claims: dict = Depends(need("admin"))) -> dict:
+    _not_demo(claims)
     st = _store(claims)
     _require_student(st, student_id)
     st.reset_tracker(student_id)

@@ -1,4 +1,5 @@
-// End-to-end UI flow in a real browser (Edge via playwright-core): home -> students -> profile -> assess -> child -> result -> summary card -> accuracy self-test.
+// End-to-end UI flow in a real browser (Edge via playwright-core). Three interfaces: teacher (home -> students -> profile -> assess -> child -> result -> training -> re-reading),
+// child (full screen, no chrome) and admin (#/admin: side menu, slate header). Also: roles, redirects of old routes, no page scroll at desktop sizes, no horizontal scroll on phones.
 // Run: node ui_flow.mjs   (starts its own server with a temporary data directory)
 import { chromium } from "playwright-core";
 import { spawn, spawnSync } from "node:child_process";
@@ -73,10 +74,11 @@ try {
   const shot = (n) => page.screenshot({ path: join(SHOTS, `${n}.png`) });
   // every main screen at the two widths the product is designed for
   const shotBoth = async (n) => {
-    for (const [w, h] of [[1280, 800], [768, 1024]]) {
+    for (const [w, h] of [[1366, 768], [1920, 1080], [768, 1024], [375, 812]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(250);
-      if (w === 1280) check(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1), `${n}: no page scroll at desktop size`);
+      if (w >= 1366) check(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1), `${n}: no page scroll at ${w}x${h}`);
+      else check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${n}: no horizontal scroll at ${w}x${h}`);
       await page.screenshot({ path: join(SHOTS, `${n}_${w}.png`), fullPage: true });
     }
     await page.setViewportSize({ width: 1000, height: 820 });
@@ -100,6 +102,10 @@ try {
   await page.locator(".tile").first().waitFor();
   check(location_is(page.url(), "#/home"), "login lands on «الرئيسية»");
   const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
+  check(await page.locator(".bar nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "الرئيسية|الطلاب|تقييم جديد|التقارير", "teacher nav: exactly four items (الرئيسية، الطلاب، تقييم جديد، التقارير)");
+  check(await page.getByRole("button", { name: "المزيد" }).count() === 0 && await page.locator(".bar nav button").count() === 0, "teacher nav: no «المزيد» menu");
+  check(await page.locator(".acct a[data-to=admin]").count() === 1 && await page.locator(".acct button[aria-label=خروج]").count() === 1, "account control: one link «الإدارة» (demo user is admin) and sign out");
+  check(await page.locator(".amenu").count() === 0, "teacher side has no admin menu");
   check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«ينتظرك»: the demo inbox is not empty (review, letters, result)");
   check(await page.locator("a.dec", { hasText: "بالغ / تجريبي" }).count() === types.length, "inbox cards are labelled adult / demo");
   check(await badge() === types.length && await nav("الرئيسية").locator(".badge").count() === 1, "the badge sits on «الرئيسية» and counts the waiting decisions");
@@ -111,10 +117,12 @@ try {
   // ---- pristine main screens at 1280x800 and 768x1024 (looked at before finishing)
   await shotBoth("01_home");
   for (const [n, h, wait] of [
-    ["02_students", "students/all", "table.stu"], ["03_profile_c3", "student/c3", "[data-sec=plan]"], ["04_profile_c2", "student/c2", "[data-sec=plan]"],
-    ["05_profile_c1", "student/c1", "[data-sec=plan]"], ["06_assess_c3", "assess/c3", ".kinds"], ["07_result_review", "review/c1_inbox", "[data-sec=panel]"],
+    ["02_students", "students/all", "table.stu"], ["03_profile_c3", "student/c3", "[data-sec=measures]"], ["04_profile_c2", "student/c2", "[data-sec=measures]"],
+    ["05_profile_c1", "student/c1", "[data-sec=measures]"], ["06_assess_c3", "assess/c3", ".kinds"], ["07_result_review", "review/c1_inbox", "[data-sec=panel]"],
     ["08_result_letters", "letters/demo_letters_c2", "[data-sec=panel]"], ["10_reports", "reports", "a.card.row"],
-    ["11_accuracy", "accuracy", ".lgrid"], ["12_texts", "texts", "table"], ["13_new_student", "new", "input"],
+    ["11_admin_accuracy", "admin/accuracy", ".lgrid"], ["12_admin_texts", "admin/texts", "table"], ["13_new_student", "new", "input"],
+    ["14_admin_eval", "admin/eval", ".amenu"], ["15_admin_consent", "admin/consent", "table"], ["16_admin_queue", "admin/queue", ".amenu"], ["17_admin_settings", "admin/settings", ".amenu"],
+    ["18_admin_upload", "admin/upload", ".amenu"], ["19_admin_data", "admin/data", ".amenu"],
   ]) {
     await hash(h);
     await page.locator(wait).first().waitFor();
@@ -148,14 +156,27 @@ try {
   await page.locator('a.dec[data-type="result"]').click();
   await page.getByRole("heading", { name: "التقرير" }).waitFor();
   await page.locator("[data-sec=reread]").waitFor();
-  check(/قبل \d/.test(await page.locator("[data-sec=reread]").innerText()) && /بعد \d/.test(await page.locator("[data-sec=reread]").innerText()), "re-reading card shows before and after");
-  check(await page.locator("[data-sec=reread] [data-d]").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "استمر|غيّر|أحِل لمختص", "decisions: استمر | غيّر | أحِل لمختص");
-  await page.locator('[data-sec=reread] [data-d="continue"]').click();
+  const rr = await page.locator("[data-sec=reread]").innerText();
+  check(/قبل \S+ متعثرة/.test(rr) && /بعد \S+/.test(rr), "report: re-reading line shows before and after: " + rr.replace(/\s+/g, " "));
+  check(await page.locator("[data-sec=meta] th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الطالب|الصف|التاريخ|المعلم", "report header block: الطالب، الصف، التاريخ، المعلم");
+  check(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "المقياس|الأول|الأحدث|التغيّر" && await page.locator("[data-sec=measures] tbody tr").count() === 3, "report measures table: المقياس|الأول|الأحدث|التغيّر, three rows");
+  check(await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|النوع|إعادة الجملة", "report words table: الكلمة|النوع|إعادة الجملة");
+  check(await page.locator("[data-sec=paper] [data-d]").count() === 0 && await page.locator("[data-sec=decision] [data-d]").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "استمر|غيّر|أحِل لمختص", "«القرار» is a separate section (not inside the printed page): استمر | غيّر | أحِل لمختص");
+  await page.locator('[data-sec=decision] [data-d="continue"]').click();
   await page.waitForFunction(() => document.querySelector('[data-d="continue"]')?.getAttribute("aria-pressed") === "true");
   await page.reload();
-  await page.locator("[data-sec=reread]").waitFor();
+  await page.locator("[data-sec=decision]").waitFor();
   check(await page.locator('[data-d="continue"]').getAttribute("aria-pressed") === "true", "the re-reading decision is stored (survives reload)");
-  await shotBoth("21_report_reread");
+  await page.emulateMedia({ media: "print" });
+  check(await page.locator("[data-sec=decision]").isHidden() && await page.locator(".bar").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: the decision and the menu are hidden, the report stays");
+  await page.emulateMedia({ media: "screen" });
+  await shotBoth("21_report_teacher");
+  await page.getByRole("button", { name: "أهل", exact: true }).click();
+  await page.locator("[data-sec=paper][data-v=parent]").waitFor();
+  check(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "المقياس|الأول|الأحدث" && await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|إعادة الجملة" && await page.locator("[data-sec=decision]").count() === 0, "parent version: no technical columns, no decision section");
+  await shotBoth("21_report_parent");
+  await page.getByRole("button", { name: "معلم", exact: true }).click();
+  await page.locator("[data-sec=decision]").waitFor();
   await page.locator("a[data-next]").waitFor();
   check(await page.locator("a[data-next]").getAttribute("data-next") === "1", "report offers «التالي» while a decision waits");
   await page.locator("a[data-next]").click();
@@ -202,15 +223,13 @@ try {
   check(!/c[1-4]/.test(await page.locator("table.stu").innerText()), "students: no bare code in the table");
   await page.locator("table.stu a.who", { hasText: "ليان" }).click();
   await page.getByRole("heading", { name: "ليان" }).waitFor();
-  await page.locator("[data-sec=sessions] a.srow").first().waitFor();
-  check(await page.locator(".grid3 .card.stat").count() === 3 && await page.locator(".card.stat svg.spark").count() === 3, "profile «المستوى»: three metric cards with a sparkline each");
-  check(await page.locator(".card.stat h4").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الحروف|دقة القراءة|السرعة" && await page.locator(".card.stat .ico-tip").first().getAttribute("title") === "وصفي، بلا معايير عمرية", "metrics: الحروف | دقة القراءة | السرعة with the tooltip «وصفي، بلا معايير عمرية»");
-  check(/\d+\/\d+/.test(await page.locator('[data-m="letters"] .kpi').innerText()) && /٪/.test(await page.locator('[data-m="reading"] .kpi').innerText()) && /من \d+ كلمة/.test(await page.locator('[data-m="reading"]').innerText()), "metrics show x/y letters, accuracy % and «X من Y كلمة»");
-  check(await page.locator("[data-sec=errors] .bar-row").count() >= 1, "«الأخطاء»: horizontal bars by error code");
-  check(/مسند/.test(await page.locator("[data-sec=plan]").innerText()) && await page.locator('a[data-act="assign"]').isVisible(), "«الخطة»: current training «مسند» and «إسناد تدريب»");
-  check(await page.locator("[data-sec=progress] svg.chart circle").count() >= 4 && await page.locator("[data-sec=progress] [data-re]").count() >= 1, "«التقدم»: line chart over sessions + re-reading before/after");
-  check(await page.locator("[data-sec=sessions] a.srow").count() >= 4, "«الجلسات»: chronological list");
-  await page.locator("[data-sec=sessions]").waitFor();
+  await page.locator("[data-sec=measures]").waitFor();
+  check(await page.locator(".tabs .tab").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الملخص|الجلسات|الأخطاء|التقدم" && await page.locator("[role=tabpanel]").count() === 1, "profile: four tabs, one panel visible at a time");
+  check(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "المقياس|آخر قياس|السابق|التغيّر|التاريخ", "«الملخص»: table المقياس|آخر قياس|السابق|التغيّر|التاريخ");
+  check(await page.locator("[data-sec=measures] tbody td:first-child").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الحروف|دقة القراءة|السرعة", "«الملخص»: rows الحروف، دقة القراءة، السرعة");
+  check(/\d+\/\d+/.test(await page.locator('[data-m="letters"] [data-c=last]').innerText()) && /٪/.test(await page.locator('[data-m="reading"] [data-c=last]').innerText()) && /ك\/د/.test(await page.locator('[data-m="speed"] [data-c=last]').innerText()), "measures show x/y letters, accuracy % and speed ك/د");
+  check(await page.locator("svg.spark, .ico-tip").count() === 0 && await page.locator(".tag", { hasText: /^آلي$/ }).count() === 0 && await page.locator(".tag", { hasText: "بالغ / تجريبي" }).count() === 1, "profile main view: no sparklines, no info icons, no «آلي» chips; «بالغ / تجريبي» once in the header");
+  check(/المهارة المستهدفة/.test(await page.locator("[data-sec=plan]").innerText()) && /مسند/.test(await page.locator("[data-sec=plan]").innerText()) && await page.locator('a[data-act="assign"]').isVisible(), "«الملخص»: target skill line, current training «مسند» and «إسناد تدريب»");
   await page.getByRole("button", { name: "المزيد" }).last().click();
   check(await page.locator('[data-sec=code]').innerText() === "الرمز c3", "profile «المزيد»: the code is shown here, with the rename field");
   await page.locator('[data-f=name]').fill("ليان ن");
@@ -220,18 +239,51 @@ try {
   await page.locator('[data-f=name]').fill("ليان");
   await page.getByRole("button", { name: "حفظ الاسم" }).click();
   await page.getByRole("heading", { name: "ليان", exact: true }).waitFor();
-  await shotBoth("25_profile_c3");
+  await shotBoth("25_profile_c3_summary");
   await noOverflow("profile");
-  await page.locator('[data-sec=sessions] a.srow[data-type="letters"]').first().click();
+  await page.locator('.tab[data-tab="ses"]').click();
+  await page.locator("[data-sec=sessions] tbody tr").first().waitFor();
+  check(await page.locator("[data-sec=sessions] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التاريخ|النوع|النتيجة|الحالة" && await page.locator("[data-sec=sessions] tbody tr").count() >= 4 && await page.locator("[data-sec=measures]").count() === 0, "«الجلسات»: table التاريخ|النوع|النتيجة|الحالة, one row per session");
+  check(await page.locator("[data-sec=sessions] tbody tr").evaluateAll((e) => e.every((r) => r.lastElementChild.textContent.trim().length > 0)), "«الجلسات»: every row has a status");
+  await shotBoth("25_profile_c3_sessions");
+  await page.locator('.tab[data-tab="err"]').click();
+  await page.locator("[data-sec=errors] tbody tr").first().waitFor();
+  check(await page.locator("[data-sec=errors] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "النوع|العدد|آخر كلمة|مؤكَّد" && await page.locator("[data-sec=errors] tbody tr").count() >= 1 && (await page.locator("[data-sec=errors] tbody tr").first().locator("td").nth(2).innerText()).trim() !== "—", "«الأخطاء»: table النوع|العدد|آخر كلمة|مؤكَّد with the last word");
+  await shotBoth("25_profile_c3_errors");
+  await page.locator('.tab[data-tab="prog"]').click();
+  await page.locator("[data-sec=progress] svg.chart").waitFor();
+  check(await page.locator("[data-sec=progress] svg.chart circle").count() >= 4 && await page.locator("[data-sec=progress] [data-re]").count() >= 1, "«التقدم»: line chart over sessions + re-reading before/after");
+  await shotBoth("25_profile_c3_progress");
+  await page.locator('.tab[data-tab="ses"]').click();
+  await page.locator('[data-sec=sessions] tr[data-type="letters"]').first().click();
   await page.getByRole("heading", { name: "النتيجة" }).waitFor();
   check(location_is(page.url(), "#/letters/"), "a session opens its result page");
   await page.goBack();
+  await page.getByRole("heading", { name: "ليان" }).waitFor();
+
+  // ---------------- live loop step: training -> «سلّم للطفل» in one click (assign + hand over), child chrome is clean, the lock returns to the teacher
+  await page.locator('a[data-act="assign"]').click();
+  await page.getByRole("heading", { name: "التدريب" }).waitFor();
+  await page.locator("input[type=checkbox]").first().waitFor();
+  check(await page.getByRole("button", { name: "سلّم للطفل" }).isEnabled() && await page.getByRole("button", { name: "إسناد", exact: true }).isEnabled(), "training page: «سلّم للطفل» (assign + hand over) next to «إسناد»");
+  await page.getByRole("button", { name: "سلّم للطفل" }).click();
+  await page.getByRole("heading", { name: "مرحباً" }).waitFor();
+  check(await page.locator(".bar").count() === 0 && await page.locator("nav").count() === 0 && !/الإدارة|الطلاب|التقارير|تقييم جديد|خروج/.test(await page.locator("body").innerText()), "child screen: no teacher or admin chrome (no bar, no menu, no links)");
+  await page.getByRole("button", { name: /المعلم/ }).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1600);
+  await page.mouse.up();
+  await page.waitForFunction(() => location.hash === "#/home");
+  await page.locator(".bar nav").waitFor();
+  check(true, "child lock (held) returns to the teacher home");
+  await hash("student/c3");
   await page.getByRole("heading", { name: "ليان" }).waitFor();
 
   // ---------------- «تقييم جديد» from the profile (student preselected); a waiting practice starts directly
   await page.getByRole("link", { name: "تقييم جديد" }).last().click();
   await page.getByRole("heading", { name: "تقييم جديد" }).waitFor();
   await page.locator(".kinds").waitFor();
+  await page.locator('.kind[data-k="task"].sel').waitFor();
   check(await page.locator('.btn.sel', { hasText: "ليان" }).count() === 1 && await page.locator('.kind[data-k="task"].sel').count() === 1 && await page.locator('.kind[data-k="read"]').isDisabled(), "assess: student preselected, the waiting practice is chosen, a new reading is off");
   await shot("26_assess_task");
   await page.getByRole("button", { name: "سلّم للطفل" }).click();
@@ -361,6 +413,8 @@ try {
   await page.getByRole("button", { name: "سلّم للطفل" }).click();
   await page.getByRole("heading", { name: "مرحباً" }).waitFor();
   await page.getByRole("button", { name: "ابدأ" }).click();
+  await page.getByRole("button", { name: "سجّل" }).waitFor();
+  await shotBoth("38_child_reading");
   await page.getByRole("button", { name: "سجّل" }).click();
   await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "انتهيت" }).click();
@@ -373,13 +427,32 @@ try {
   check(location_is(page.url(), "#/review/") && await page.locator("[data-sec=summary] [data-score]").isVisible(), "child mode: the green «المعلم» button opens the reading result");
   await shotBoth("37_result_reading_new");
 
-  // ---------------- «الدقة»: the owner sees how accurate the system is on his own deliberate mistakes
+  // ---------------- admin side (the demo user is an admin of the demo workspace): old routes redirect, one click between the two sides
   await go_to(page, `${BASE}/#/home`);
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
-  await page.locator(".bar nav").getByRole("button", { name: "المزيد" }).click();
-  check(await page.locator(".menu a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")).then((t) => t.startsWith("النصوص|الدقة")), "«المزيد»: النصوص، الدقة (+ الإفصاح)");
-  await page.locator(".menu").getByRole("link", { name: "الدقة" }).click();
+  await hash("accuracy");
   await page.getByRole("heading", { name: "الدقة" }).waitFor();
+  check(location_is(page.url(), "#/admin/accuracy"), "#/accuracy redirects to #/admin/accuracy");
+  await hash("texts");
+  await page.getByRole("heading", { name: "النصوص" }).waitFor();
+  check(location_is(page.url(), "#/admin/texts"), "#/texts redirects to #/admin/texts");
+  await hash("admin");
+  await page.getByRole("heading", { name: "التقييم" }).waitFor();
+  check(location_is(page.url(), "#/admin/eval"), "#/admin lands on the evaluation overview");
+  check((await page.locator(".adm .brand").innerText()).trim() === "نبرة · إدارة" && await page.locator(".bar nav").count() === 0, "admin header: «نبرة · إدارة», no teacher nav");
+  check(await page.locator(".amenu a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الوسم|رفع|الإعدادات|النصوص|الموافقات|التصدير والحذف|الإفصاح", "admin menu in the demo workspace (no «الحسابات»: real accounts are not part of the demo)");
+  await hash("admin/users");
+  await page.getByRole("heading", { name: "التقييم" }).waitFor();
+  check(location_is(page.url(), "#/admin/eval"), "demo cannot open «الحسابات» (redirects to the evaluation)");
+  await page.locator(".acct a[data-to=teacher]").click();
+  await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
+  check(await page.locator(".amenu").count() === 0 && await page.locator(".bar nav a").count() === 4, "one click back to the teacher side");
+  await page.locator(".acct a[data-to=admin]").click();
+  await page.locator(".amenu").waitFor();
+  check(location_is(page.url(), "#/admin/eval"), "one click to the admin side");
+  await page.locator(".amenu").getByRole("link", { name: "الدقة" }).click();
+  await page.getByRole("heading", { name: "الدقة" }).waitFor();
+  check(await page.locator(".amenu a.on").innerText() === "الدقة", "admin menu marks the open screen");
   check(await page.locator("[data-sec=history]").count() === 0 && await page.locator("[data-sec=compare]").count() === 0, "no seeded accuracy numbers: history empty until a real self-test");
   await shotBoth("35_accuracy_demo");
   await page.locator(".lgrid .lcell").nth(0).click();   // ب: read correctly on purpose-misread -> the system cannot catch it (fake)
@@ -420,23 +493,39 @@ try {
   await hash("decisions");
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
   check(location_is(page.url(), "#/home"), "#/decisions redirects to «الرئيسية»");
-  const admin = await (await fetch(`${BASE}/api/login/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: "dev:admin@test.example" }) })).json();
+  const login = async (email) => (await (await fetch(`${BASE}/api/login/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: `dev:${email}` }) })).json());
+  const admin = await login("admin@test.example");
   await page.evaluate((s) => sessionStorage.setItem("nabrah.session", JSON.stringify(s)), admin);
   await page.goto(`${BASE}/#/admin/eval`);
   await page.reload();
   await page.getByRole("heading", { name: "التقييم" }).waitFor();
   check(await page.getByText("لا توجد بيانات بعد").count() > 0 || await page.getByText("بالغ / تجريبي").count() > 0, "evaluation shows an honest empty state or labelled data");
-  await shot("40_admin_eval");
-  await hash("accuracy");
-  await page.getByRole("heading", { name: "الدقة" }).waitFor();
-  check(await page.locator('a[href="#/admin/eval"]').count() === 1, "accuracy links to the admin evaluation (admin only)");
-  await page.goto(`${BASE}/#/admin/settings`);
-  await page.getByRole("heading", { name: "الإعدادات" }).waitFor();
-  await page.goto(`${BASE}/#/admin/queue`);
-  await page.getByRole("heading", { name: "الوسم" }).waitFor();
-  await page.goto(`${BASE}/#/admin/upload`);
-  await page.getByRole("heading", { name: "رفع" }).waitFor();
-  check(true, "admin screens: evaluation, settings, queue, upload");
+  check(await page.locator(".amenu a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الوسم|رفع|الإعدادات|النصوص|الحسابات|الموافقات|التصدير والحذف|الإفصاح", "real admin menu: evaluation, accuracy, labeling, upload, settings, texts, accounts, consents, export and delete, disclosure");
+  for (const [route, head] of [["eval", "التقييم"], ["accuracy", "الدقة"], ["queue", "الوسم"], ["upload", "رفع"], ["settings", "الإعدادات"], ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"], ["data", "التصدير والحذف"], ["disclosure", "الإفصاح"]]) {
+    await hash(`admin/${route}`);
+    await page.getByRole("heading", { name: head, exact: true }).waitFor();
+    check(await page.locator(".amenu a.on").innerText() === head, `admin screen opens from the menu route: ${route}`);
+  }
+  await hash("admin/users");
+  await page.getByText("admin@test.example").waitFor();
+  await shotBoth("50_admin_users");
+  await noOverflow("admin accounts");
+  check(await page.locator(".acct a[data-to=teacher]").count() === 1, "admin header: one link back to the teacher side");
+  // a plain teacher account: no admin link, the admin routes and the old accuracy/texts routes lead back home
+  await fetch(`${BASE}/api/users`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ email: "teacher@test.example" }) });
+  const teacher = await login("teacher@test.example");
+  check(teacher.role === "teacher", "second account has the teacher role");
+  await page.evaluate((s) => sessionStorage.setItem("nabrah.session", JSON.stringify(s)), teacher);
+  await page.goto(`${BASE}/#/home`);
+  await page.reload();
+  await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
+  check(await page.locator(".acct a[data-to=admin]").count() === 0 && await page.locator(".bar nav a").count() === 4, "teacher account: four items, no «الإدارة» link");
+  for (const r of ["admin/eval", "admin/users", "admin/disclosure", "accuracy", "texts"]) {
+    await hash(r);
+    await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
+    check(location_is(page.url(), "#/home") && await page.locator(".amenu").count() === 0, `teacher account: #/${r} leads back to «الرئيسية»`);
+  }
+  check((await (await fetch(`${BASE}/api/eval?group=child`, { headers: { Authorization: `Bearer ${teacher.token}` } })).status) === 403, "server still refuses admin endpoints for a teacher token");
   check(errors.filter((e) => !/favicon|Failed to load resource/.test(e)).length === 0, "no browser errors: " + errors.join(" | "));
   await browser.close();
   console.log("UI FLOW PASS; screenshots in", SHOTS);

@@ -114,5 +114,6 @@ def too_many_failures(client: str) -> bool:
 
 
 def demo_session() -> dict:
-    """Open the demo workspace (sample data only) with no account."""
-    return issue("teacher", ws="demo")
+    """Open the demo workspace (sample data only) with no account. Admin role so judges can open every screen;
+    the server refuses account management and data deletion for any `ws == "demo"` token."""
+    return issue("admin", ws="demo")

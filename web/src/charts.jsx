@@ -1,5 +1,3 @@
-import { CODE } from "./ui.jsx";
-
 // Inline-SVG charts (no library). RTL: the oldest session is on the right, the scale on the right edge.
 const W = 640, H = 210, PL = 14, PR = 40, PT = 14, PB = 30;
 const dayLabel = (ts) => new Date(ts * 1000).toLocaleDateString("ar", { day: "numeric", month: "numeric" });
@@ -52,20 +50,3 @@ export const Legend = ({ items, hollow }) => (
     {hollow && <span class="row" style="gap:6px"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="var(--paper)" stroke="var(--muted)" stroke-width="3" /></svg><span style="font-size:.9rem">{hollow}</span></span>}
   </div>
 );
-
-// Horizontal bars: error patterns (8 codes). A bar that includes unreviewed (automatic) flags is marked «آلي».
-export function Bars({ rows }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
-  return (
-    <div class="bars">
-      {rows.map((r) => (
-        <div class="bar-row" key={r.code}>
-          <span class="bar-l">{CODE[r.code] || r.code}</span>
-          <div class="bar-t"><i style={`width:${Math.max(4, Math.round((r.count / max) * 100))}%`} /></div>
-          <b class="bar-n">{r.count}</b>
-          {r.auto_count > 0 ? <span class="tag a" title={`منها ${r.auto_count} بلا مراجعة`}>آلي</span> : <span class="bar-gap" />}
-        </div>
-      ))}
-    </div>
-  );
-}

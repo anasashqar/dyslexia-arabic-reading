@@ -163,7 +163,12 @@ def main() -> None:
             TOKENS["teacher"] = json.loads(req("/api/login/google", {"credential": "dev:teacher@test.example"}, token="")[1])["token"]
             assert req_status("/api/users", {"email": "x@y.example"}, token=TOKENS["teacher"]) == 403, "only admin manages accounts"
             demo_login = json.loads(req("/api/login/demo", {}, token="")[1])
-            assert demo_login["role"] == "teacher" and demo_login["ws"] == "demo", demo_login
+            assert demo_login["role"] == "admin" and demo_login["ws"] == "demo", demo_login
+            # the demo token opens every admin screen of its own workspace, but never real accounts or deletions
+            assert req_status("/api/eval?group=adult", token=demo_login["token"]) == 200 and req_status("/api/settings/thresholds", token=demo_login["token"]) == 200
+            assert req_status("/api/users", token=demo_login["token"]) == 403, "demo must not list real accounts"
+            assert req_status("/api/users", {"email": "evil@x.example"}, token=demo_login["token"]) == 403, "demo must not add real accounts"
+            assert req_status("/api/student/c1/reset", {}, token=demo_login["token"]) == 403, "demo must not reset shared demo children"
             assert req_status("/api/students", token="") == 401, "anonymous access must be refused"
             assert req_status("/api/labels") == 403, "teacher must not read the admin labels dump"
             assert req_status("/api/labels", token=TOKENS["admin"]) == 200

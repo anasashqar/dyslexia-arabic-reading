@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { api, session } from "./api.js";
+import { api } from "./api.js";
 import { Art, ErrorBox, Icon, Skeleton, fmtDate, useLoad } from "./ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "./rec.jsx";
 
@@ -68,7 +68,6 @@ export function Accuracy() {
   const [tests, err, reload] = useLoad(() => api("/api/selftests"));
   const [sel, setSel] = useState([]);
   const [shown, setShown] = useState(null);
-  const admin = (session.get() || {}).role === "admin";
   const list = tests ? tests.tests : null;
   const cur = list && list.length ? (list.find((t) => t.id === shown) || list[0]) : null;
   const toggle = (i) => setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i].sort((a, b) => a - b));
@@ -76,8 +75,7 @@ export function Accuracy() {
 
   return (
     <div class="body">
-      <div class="row"><h2>الدقة</h2><span class="tag m">بالغ</span>
-        {admin && <a class="btn sm sp" href="#/admin/eval"><Icon n="chk" s={16} /> التقييم</a>}</div>
+      <div class="row"><h2>الدقة</h2><span class="tag m">بالغ</span></div>
       <ErrorBox msg={err} retry={reload} />
       <div class="cols w">
         <div class="pane">

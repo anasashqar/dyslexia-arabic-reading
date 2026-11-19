@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
-import { api } from "./api.js";
-import { Btn, ConfirmBtn, Fold, Who, nameOf, ok, toast, useLoad } from "./ui.jsx";
+import { api, session } from "./api.js";
+import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, nameOf, ok, toast, useLoad } from "./ui.jsx";
+
+const Err = ErrorBox;
 
 export function AdminUsers() {
   const [data, , reload] = useLoad(() => api("/api/users"));
@@ -45,6 +47,7 @@ export function AdminData() {
   const [code, setCode] = useState("");
   const [typed, setTyped] = useState("");
   const [step, setStep] = useState(0);
+  const demo = (session.get() || {}).ws === "demo";  // the shared demo data is never deleted
 
   const backup = async () => {
     try {
@@ -63,10 +66,10 @@ export function AdminData() {
     <div class="body" style="max-width:560px">
       <h2>التصدير والحذف</h2>
       <div class="row"><Btn onClick={backup}>نسخة احتياطية</Btn></div>
-      <Fold label="حذف بيانات طفل">
+      {!demo && <Fold label="حذف بيانات طفل">
         {step === 0 && <div class="row"><select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الرمز" style="width:auto"><option value="">اختر</option>{data && data.students.map((r) => <option value={r.code}>{nameOf(r.code, r.name)} · {r.code}</option>)}</select><button class="btn" disabled={!code} onClick={() => setStep(1)}>متابعة</button></div>}
         {step === 1 && <div class="row"><input type="text" style="width:140px" placeholder={`اكتب ${code}`} value={typed} onInput={(e) => setTyped(e.target.value)} aria-label="تأكيد" /><Btn disabled={typed !== code} title="اكتب الرمز للتأكيد" onClick={wipe}>حذف نهائي</Btn><button class="btn" onClick={() => setStep(0)}>إلغاء</button></div>}
-      </Fold>
+      </Fold>}
     </div>
   );
 }
@@ -81,6 +84,55 @@ export function AdminDisclosure() {
           <details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-weight:600">{m.name}</summary><div class="muted" style="padding:6px 4px">{m.role}</div></details>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* ---------- texts library ---------- */
+export function Library() {
+  const [data, err, reload] = useLoad(() => api("/api/texts"));
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [words, setWords] = useState(null);
+  const [edit, setEdit] = useState(-1);
+
+  const tashkeel = async () => { try { setWords((await api("/api/texts/tashkeel", { method: "POST", body: { text: body } })).words); } catch (e) { toast(e.message, true); } };
+  const save = async () => {
+    try {
+      await api("/api/texts", { method: "POST", body: { title, body, tashkeel: words ? words.map((w) => w.tashkeel).join(" ") : null } });
+      setAdding(false); setTitle(""); setBody(""); setWords(null); ok("حُفظ النص"); reload();
+    } catch (e) { toast(e.message, true); }
+  };
+  const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); ok("حُذف النص"); reload(); } catch (e) { toast(e.message, true); } };
+
+  return (
+    <div class="body">
+      <div class="row"><h2>النصوص</h2><button class="btn g sp" onClick={() => setAdding(!adding)}><Icon n="plus" s={18} /> نص</button></div>
+      <Err msg={err} />
+      {adding && (
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <input type="text" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
+          <textarea rows={3} value={body} onInput={(e) => { setBody(e.target.value); setWords(null); }} aria-label="النص" placeholder="الصق النص" />
+          <div class="row"><Btn class="p" disabled={!body.trim()} onClick={tashkeel}>تشكيل</Btn></div>
+          {words && (
+            <div>
+              <div class="big" style="font-size:1.6rem;line-height:2.2">
+                {words.map((w, i) => edit === i
+                  ? <input type="text" style="width:130px;font-size:1.2rem" value={w.tashkeel} autoFocus onInput={(e) => setWords(words.map((x, j) => j === i ? { ...x, tashkeel: e.target.value } : x))} onBlur={() => setEdit(-1)} />
+                  : <button class="wchip" style="margin:2px" onClick={() => setEdit(i)}>{w.tashkeel}</button>)}
+              </div>
+              <div class="muted">اضغط كلمة لتصحيح تشكيلها</div>
+            </div>
+          )}
+          <div class="row"><Btn class="g sp" disabled={!title.trim() || !body.trim()} title={title.trim() ? "" : "اكتب عنواناً"} onClick={save}>حفظ</Btn></div>
+        </div>
+      )}
+      <div class="card scroll fit"><table><tbody>
+        {data && data.texts.map((t) => (
+          <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td></tr>
+        ))}
+      </tbody></table></div>
     </div>
   );
 }

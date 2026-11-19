@@ -77,18 +77,27 @@ function Khulasa({ line, primary, secondary }) {
   );
 }
 
-// the re-reading of the same sentence: before -> after, and the teacher's call
-export function RereadCard({ sid, session, rereads }) {
-  const re = rereads[0];
+// the teacher's call after a re-reading: continue / change / refer. Opening it also marks the re-reading results as seen (they leave the inbox).
+export function DecisionBar({ sid, session, rereads }) {
   const [dec, setDec] = useState(session.reread_decision ? session.reread_decision.decision : "");
   useEffect(() => {
     if (rereads.some((r) => !r.seen)) api(`/api/sessions/${sid}/seen`, { method: "POST", body: {} }).then(refreshDecisions).catch(() => {});
   }, [sid]);
-  const total = re.total_confirmed || 0, after = Math.max(total - (re.improved_count || 0), 0);
   const choose = async (v) => {
     try { await api(`/api/sessions/${sid}/reread-decision`, { method: "POST", body: { decision: v } }); setDec(v); ok("حُفظ القرار"); }
     catch (e) { toast(e.message, true); }
   };
+  return (
+    <div class="row" role="group" aria-label="القرار">
+      {Object.entries(DECISION).map(([k, t]) => <button class={`btn ${dec === k ? "sel" : ""}`} key={k} data-d={k} aria-pressed={dec === k} onClick={() => choose(k)}>{t}</button>)}
+    </div>
+  );
+}
+
+// the re-reading of the same sentence: before -> after, and the teacher's call
+export function RereadCard({ sid, session, rereads }) {
+  const re = rereads[0];
+  const total = re.total_confirmed || 0, after = Math.max(total - (re.improved_count || 0), 0);
   const ST = { ok: ["chk", "سليمة", ""], unmeasured: ["minus", "غير مقيسة", "m"] };
   return (
     <div class="card" style="display:flex;flex-direction:column;gap:10px" data-sec="reread">
@@ -102,9 +111,7 @@ export function RereadCard({ sid, session, rereads }) {
           return <span class={`tag ${cls}`} key={c.word} title={lab}><Icon n={ic} s={14} /> {c.word}</span>;
         })}</div>
       )}
-      <div class="row" role="group" aria-label="القرار">
-        {Object.entries(DECISION).map(([k, t]) => <button class={`btn ${dec === k ? "sel" : ""}`} key={k} data-d={k} aria-pressed={dec === k} onClick={() => choose(k)}>{t}</button>)}
-      </div>
+      <DecisionBar sid={sid} session={session} rereads={rereads} />
     </div>
   );
 }
@@ -217,7 +224,7 @@ export function Review({ sid }) {
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}
           primary={confirmed.length > 0 ? <Btn class="p" onClick={finish(`assign/${sid}`)}>إسناد تدريب</Btn> : <Btn class="p" onClick={finish(`student/${res.student_id}`)}>الملف</Btn>}
-          secondary={confirmed.length > 0 ? <Btn onClick={finish(`student/${res.student_id}`)}>الملف</Btn> : null} />
+          secondary={confirmed.length > 0 ? <Btn onClick={finish(`student/${res.student_id}`)}>الملف</Btn> : <Btn onClick={finish(`assess/${res.student_id}`)}>تقييم جديد</Btn>} />
       )}
       {rereads.length > 0 && <RereadCard sid={sid} session={res} rereads={rereads} />}
       {left === 0 && res.stage !== "analyzed" && <NextBar sid={sid} />}
@@ -346,61 +353,6 @@ export function Reports() {
           </a>
         ))}
       </div>
-    </div>
-  );
-}
-
-// one page, the same three numbers as the profile (letters, accuracy, speed) + the confirmed errors + the re-reading
-export function Report({ sid }) {
-  const [data, err] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
-  const [sum, setSum] = useState(null);
-  const [tab, setTab] = useState("t");
-  const [ack, setAck] = useState(false);
-  useEffect(() => {
-    if (data) api(`/api/students/${data.session.student_id}/summary`).then(setSum).catch(() => {});
-  }, [data]);
-  if (err) return <div class="body"><ErrorBox msg={err} /></div>;
-  if (!data) return <div class="body"><Skeleton rows={3} /></div>;
-  const res = data.session, sm = data.summary;
-  const confirmed = (res.diagnostics || []).filter((d) => d.confirmed === true);
-  const re = data.rereads[0];
-  const after = {};
-  if (re) (re.comparisons || []).forEach((c) => { after[c.word] = c.after_status; });
-  const AFTER = { ok: "سليمة", unmeasured: "غير مقيسة" };
-  const date = new Date(sm.created_at * 1000).toLocaleDateString("ar");
-  const words = confirmed.map((d) => d.clean_word).join("، ");
-  const L = sum && sum.level.letters && sum.level.letters.stage === "recorded" ? sum.level.letters : null;
-  const cell = "border:1px solid #ddd;border-radius:10px;padding:10px";
-
-  return (
-    <div class="body">
-      <div class="row no-print"><h2>التقرير</h2>
-        <Who code={res.student_id} size="sm" href={`#/student/${res.student_id}`} />
-        <button class={`btn sm ${tab === "t" ? "sel" : ""}`} onClick={() => setTab("t")}>معلم</button>
-        <button class={`btn sm ${tab === "p" ? "sel" : ""}`} onClick={() => setTab("p")}>أهل</button>
-        <button class="btn sp" disabled={tab === "p" && !ack} onClick={() => window.print()}>طباعة</button></div>
-      {data.rereads.length > 0 && <div class="no-print"><RereadCard sid={sid} session={res} rereads={data.rereads} /></div>}
-      {tab === "t" ? (
-        <div class="paper">
-          <div class="row"><b style="font-size:1.2rem"><Who code={res.student_id} /></b><span class="muted">{date}</span>{data.meta.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">يرصد صعوبات القراءة ويدرّب عليها</span></div>
-          <div class="grid3">
-            <div style={cell}><b>الحروف</b><div style="font-size:1.6rem">{L ? `${L.correct}/${L.read}` : "—"}</div>{L && L.auto && <div class="muted">آلي</div>}</div>
-            <div style={cell}><b>دقة القراءة</b><div style="font-size:1.6rem">{sm.accuracy != null ? `${sm.accuracy}٪` : "—"}</div>{sm.accuracy == null && <div class="muted">بانتظار قرارك</div>}</div>
-            <div style={cell}><b>السرعة</b><div style="font-size:1.6rem">{sm.speed_wpm != null ? `${sm.speed_wpm} ك/د` : "—"}</div></div>
-          </div>
-          <table><thead><tr><th>الكلمة</th><th>النوع</th><th>إعادة الجملة</th></tr></thead><tbody>
-            {confirmed.length === 0 && <tr><td colspan="3" class="muted">لا أخطاء مؤكَّدة</td></tr>}
-            {confirmed.map((d) => <tr key={d.diag_index}><td>{d.clean_word}</td><td>{CODE[codeOf(d)]}</td><td>{re ? (AFTER[after[d.clean_word]] || "متعثرة") : "لم تُسجَّل"}</td></tr>)}
-          </tbody></table>
-          <div class="muted" style="font-size:.85rem">وصفي، بلا معايير عمرية. تغيّر ملحوظ لا يعني أثراً مثبتاً.</div>
-        </div>
-      ) : (
-        <div class="paper">
-          <div>قرأ الطفل اليوم جملة قصيرة.{confirmed.length ? ` اشتغلنا على ${confirmed.length === 1 ? "كلمة" : "كلمات"}: ${words}.` : " لم نحتج إلى تدريب خاص."} ننصح بقراءة قصيرة يومية معه، بلا استعجال.</div>
-          <label class="chk no-print"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>راجعه المعلم</span></label>
-        </div>
-      )}
-      {data.rereads.length > 0 && <NextBar sid={sid} />}
     </div>
   );
 }

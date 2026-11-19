@@ -14,6 +14,8 @@ const PATHS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   warn: '<path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
   minus: '<path d="M5 12h14"/>',
+  out: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
 };
 export const Icon = ({ n, s = 22 }) => (
@@ -43,22 +45,6 @@ export function Toaster() {
 }
 
 export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar", { day: "numeric", month: "numeric" });
-
-export function Spark({ values }) {
-  const v = values.filter((x) => x != null);
-  if (v.length === 0) return <div class="spark" aria-hidden="true" />;
-  const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
-  const X = (i) => (v.length === 1 ? 100 : 200 - (i / (v.length - 1)) * 200);  // RTL: the oldest session is on the right
-  const Y = (x) => (v.length === 1 || hi === lo ? 30 : 52 - ((x - lo) / span) * 44);
-  const pts = v.map((x, i) => `${X(i)},${Y(x)}`).join(" ");
-  return (
-    <svg class="spark" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 52H200M0 8H200" stroke="var(--line)" stroke-width="1" fill="none" vector-effect="non-scaling-stroke" />
-      {v.length > 1 && <polyline points={pts} stroke="var(--green)" stroke-width="3" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
-      {v.length === 1 && <line x1="92" x2="108" y1="30" y2="30" stroke="var(--green)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" />}
-    </svg>
-  );
-}
 
 export const STAGE = {
   analyzed: ["يحتاج قرارك", "a"], reviewed: ["بانتظار الإسناد", "m"], assigned: ["تدريب مسند", "p"],

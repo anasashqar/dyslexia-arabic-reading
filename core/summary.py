@@ -95,24 +95,27 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float) -
     # ---- error patterns: confirmed errors count, the system's unreviewed flags count too but are marked
     agg: Dict[str, Dict[str, int]] = {}
 
-    def add(c: str, auto: bool) -> None:
-        a = agg.setdefault(c, {"count": 0, "auto_count": 0})
+    def add(c: str, auto: bool, word: str = "", ts: float = 0.0) -> None:
+        a = agg.setdefault(c, {"count": 0, "auto_count": 0, "last_word": "", "_ts": -1.0})
         a["count"] += 1
         a["auto_count"] += 1 if auto else 0
+        if word and ts > a["_ts"]:  # the word of the newest session
+            a["last_word"], a["_ts"] = word, ts
 
     for x in mine:
         for d in (x["result"].get("diagnostics") or []):
             conf = d.get("confirmed")
             if conf is False:
                 continue
-            add(d.get("code") or code_for_error_type(d.get("error_type", "")), conf is None)
+            add(d.get("code") or code_for_error_type(d.get("error_type", "")), conf is None, d.get("clean_word") or d.get("word") or "", x["created_at"])
     for x in probes:
         for it in (x["result"].get("items") or []):
             if L.is_unread(it) and not (it.get("teacher") and it["teacher"].get("error") is not None):
                 continue
             if L.final_error(it):
-                add(L.final_code(it) or "unclear", not (it.get("teacher") and it["teacher"].get("error") is not None))
-    errors = sorted(({"code": c, **v} for c, v in agg.items()), key=lambda e: (-e["count"], e["code"]))
+                add(L.final_code(it) or "unclear", not (it.get("teacher") and it["teacher"].get("error") is not None), it.get("vocalized") or "", x["created_at"])
+    errors = sorted(({"code": c, "count": v["count"], "auto_count": v["auto_count"], "last_word": v["last_word"]} for c, v in agg.items()),
+                    key=lambda e: (-e["count"], e["code"]))
 
     # ---- plan: what the child is doing now (the newest reading decides, as in the child's own screen)
     active = None
@@ -127,7 +130,7 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float) -
     plan = {"active": active, "assign_sid": assign["id"] if assign else None, "target_skill": target_skill}
 
     # ---- progress over the sessions (oldest first)
-    prog_letters = [{"id": x["id"], "ts": x["ts"], "value": x["pct"], "auto": x["auto"]} for x in reversed(recorded)
+    prog_letters = [{"id": x["id"], "ts": x["ts"], "value": x["pct"], "auto": x["auto"], "correct": x["correct"], "read": x["read"]} for x in reversed(recorded)
                     if x["pct"] is not None and not x["incomplete"]]
     prog_reading = [{"id": x["id"], "ts": x["ts"], "value": x["accuracy"], "auto": x["auto"]} for x in reversed(reads) if x["total"]]
     prog_speed = [{"id": x["id"], "ts": x["ts"], "value": x["wpm"], "auto": False} for x in reversed(reads) if x["wpm"] is not None]
