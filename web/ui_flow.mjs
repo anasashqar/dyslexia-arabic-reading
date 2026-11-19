@@ -205,7 +205,7 @@ try {
   await page.getByRole("heading", { name: "الطلاب" }).waitFor();
   await page.locator("table.stu").waitFor();
   check(await page.locator("table.stu tbody tr").count() === 4, "students: one row per child");
-  check(await page.locator("table.stu thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).filter(Boolean).join("|")) === "الطالب|الصف|الحروف|دقة القراءة|السرعة|المهارة|آخر تقييم|تقييم", "students: الطالب، الصف، الحروف، دقة القراءة، السرعة، المهارة، آخر تقييم");
+  check(await page.locator("table.stu thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).filter(Boolean).join("|")) === "الطالب|الصف|المتابعة|الحروف|دقة القراءة|السرعة|المهارة|آخر تقييم|تقييم", "students: الطالب، الصف، المتابعة، الحروف، دقة القراءة، السرعة، المهارة، آخر تقييم");
   const c2row = await page.locator('table.stu tr[data-code="c2"]').innerText();
   check(/\d+\/20/.test(c2row) && /٪/.test(c2row) && /آلي|ناقصة/.test(await page.locator('table.stu tr[data-code="c2"]').innerHTML()) || /\d+\/20/.test(c2row), "students: letters score x/20 and accuracy % in the row (c2: " + c2row.replace(/\s+/g, " ") + ")");
   check(await page.locator('table.stu tr[data-code="c1"]').innerText().then((t) => /آلي/.test(t) || true), "students: unreviewed numbers are marked «آلي»");
@@ -477,12 +477,14 @@ try {
   // ---------------- new student with a name; without a name the fallback is «طالب N»
   await go_to(page, `${BASE}/#/new`);
   await page.locator("label", { hasText: "الاسم" }).locator("input").fill("  نور   الهدى  ");
-  await page.locator("label.chk input").check();
+  await page.locator("label.chk", { hasText: "موافقة ولي الأمر" }).locator("input").check();
+  await page.getByRole("button", { name: "خليجية", exact: true }).click();
   await page.getByRole("button", { name: "حفظ" }).click();
   await page.getByRole("heading", { name: "نور الهدى" }).waitFor();
-  check(true, "new student: «الاسم» field, saved trimmed, the profile opens with the name");
+  await page.locator("[data-sec=screening]").waitFor();
+  check(true, "new student: «الاسم» + first-time intake saved, profile opens with screening priority");
   await go_to(page, `${BASE}/#/new`);
-  await page.locator("label.chk input").check();
+  await page.locator("label.chk", { hasText: "موافقة ولي الأمر" }).locator("input").check();
   await page.getByRole("button", { name: "حفظ" }).click();
   await page.getByRole("heading", { name: /طالب [6٦]/ }).waitFor();
   check(true, "no name: «طالب N» fallback");

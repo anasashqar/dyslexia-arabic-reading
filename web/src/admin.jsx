@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, nameOf, ok, toast, useLoad } from "./ui.jsx";
+import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, nameOf, num, ok, toast, useLoad } from "./ui.jsx";
 
 const Err = ErrorBox;
 
@@ -43,11 +43,13 @@ export function AdminConsent() {
 }
 
 export function AdminData() {
-  const [data] = useLoad(() => api("/api/students"));
+  const [data, , reloadStudents] = useLoad(() => api("/api/students"));
+  const [stats, , reloadStats] = useLoad(() => api("/api/admin/stats"));
   const [code, setCode] = useState("");
   const [typed, setTyped] = useState("");
   const [step, setStep] = useState(0);
-  const demo = (session.get() || {}).ws === "demo";  // the shared demo data is never deleted
+  const [resetWord, setResetWord] = useState("");
+  const demo = (session.get() || {}).ws === "demo";
 
   const backup = async () => {
     try {
@@ -58,18 +60,66 @@ export function AdminData() {
       ok("نُزّلت النسخة الاحتياطية");
     } catch (e) { toast(e.message, true); }
   };
+  const exportDataset = async () => {
+    try {
+      const r = await api("/api/export");
+      const blob = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "nabrah_dataset.json"; a.click();
+      ok("نُزّلت بيانات التدريب المجهّلة");
+    } catch (e) { toast(e.message, true); }
+  };
   const wipe = async () => {
-    try { const r = await api(`/api/students/${code}`, { method: "DELETE" }); ok(`حُذف ${r.deleted} (${r.sessions} جلسة، ${r.recordings} تسجيل)`); setStep(0); setCode(""); setTyped(""); }
+    try { const r = await api(`/api/students/${code}`, { method: "DELETE" }); ok(`حُذف ${r.deleted} (${r.sessions} جلسة، ${r.recordings} تسجيل)`); setStep(0); setCode(""); setTyped(""); reloadStudents(); reloadStats(); }
     catch (e) { toast(e.message, true); }
   };
+  const resetWorkspace = async () => {
+    try {
+      await api("/api/admin/reset-workspace", { method: "POST", body: { confirm: resetWord.trim() } });
+      setResetWord("");
+      ok(demo ? "أُعيد ضبط التجريبي على نظاف" : "صُفّرت المساحة على نظاف");
+      reloadStudents();
+      reloadStats();
+    } catch (e) { toast(e.message, true); }
+  };
+
   return (
-    <div class="body" style="max-width:560px">
+    <div class="body" style="max-width:720px">
       <h2>التصدير والحذف</h2>
-      <div class="row"><Btn onClick={backup}>نسخة احتياطية</Btn></div>
-      {!demo && <Fold label="حذف بيانات طفل">
-        {step === 0 && <div class="row"><select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الرمز" style="width:auto"><option value="">اختر</option>{data && data.students.map((r) => <option value={r.code}>{nameOf(r.code, r.name)} · {r.code}</option>)}</select><button class="btn" disabled={!code} onClick={() => setStep(1)}>متابعة</button></div>}
-        {step === 1 && <div class="row"><input type="text" style="width:140px" placeholder={`اكتب ${code}`} value={typed} onInput={(e) => setTyped(e.target.value)} aria-label="تأكيد" /><Btn disabled={typed !== code} title="اكتب الرمز للتأكيد" onClick={wipe}>حذف نهائي</Btn><button class="btn" onClick={() => setStep(0)}>إلغاء</button></div>}
-      </Fold>}
+
+      {stats && (
+        <div class="card" style="display:flex;flex-direction:column;gap:12px" data-sec="dataset-stats">
+          <div class="row"><h3 class="sec">جاهزية البيانات للتدريب</h3><span class="tag m">{demo ? "تجريبي" : "حقيقي"}</span></div>
+          <div class="stats3">
+            <div class="stat3"><b>{num(stats.students)}</b><span>الطلاب</span></div>
+            <div class="stat3"><b>{num(stats.intakes_completed)}</b><span>بطاقات البداية</span></div>
+            <div class="stat3"><b>{num(stats.child_sessions)}</b><span>جلسات أطفال</span></div>
+            <div class="stat3"><b>{num(stats.child_labels)}</b><span>وسوم أطفال</span></div>
+          </div>
+          <div class="row">
+            <Btn class="g sm" onClick={exportDataset}>تصدير بيانات التدريب (JSON)</Btn>
+            <Btn class="sm" onClick={backup}>نسخة احتياطية (SQLite)</Btn>
+          </div>
+        </div>
+      )}
+
+      {!stats && <div class="row"><Btn onClick={backup}>نسخة احتياطية</Btn></div>}
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        {!demo && (
+          <Fold label="حذف بيانات طفل">
+            {step === 0 && <div class="row"><select value={code} onChange={(e) => setCode(e.target.value)} aria-label="الرمز" style="width:auto"><option value="">اختر</option>{data && data.students.map((r) => <option value={r.code}>{nameOf(r.code, r.name)} · {r.code}</option>)}</select><button class="btn sm" disabled={!code} onClick={() => setStep(1)}>متابعة</button></div>}
+            {step === 1 && <div class="row"><input type="text" style="width:140px" placeholder={`اكتب ${code}`} value={typed} onInput={(e) => setTyped(e.target.value)} aria-label="تأكيد" /><Btn class="sm" disabled={typed !== code} title="اكتب الرمز للتأكيد" onClick={wipe}>حذف نهائي</Btn><button class="btn sm" onClick={() => setStep(0)}>إلغاء</button></div>}
+          </Fold>
+        )}
+        <Fold label="البدء على نظاف (تصفير المساحة)">
+          <div class="row">
+            <input type="text" style="width:160px" placeholder="اكتب: تصفير" value={resetWord} onInput={(e) => setResetWord(e.target.value)} aria-label="تأكيد التصفير" />
+            <Btn class="a sm" disabled={resetWord.trim() !== "تصفير"} onClick={resetWorkspace}>تصفير الآن</Btn>
+            <span class="muted" style="font-size:0.84rem">{demo ? "يمسح التجارب المتراكمة ويعيد بيانات العرض" : "يمسح كل الطلاب والتسجيلات ويبقي النصوص والحسابات"}</span>
+          </div>
+        </Fold>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
+from core import intake as intake_mod
 from core import letters as L
 from core.skills import SKILL_CURRICULUM, code_for_error_type
 
@@ -62,7 +63,7 @@ def _skill_title(skill_id: Optional[str]) -> str:
     return inter.title_ar if inter else ""
 
 
-def build(student: dict, sessions: List[dict], skills: List[dict], now: float) -> dict:
+def build(student: dict, sessions: List[dict], skills: List[dict], now: float, intake: Optional[dict] = None) -> dict:
     code = student["code"]
     mine = [x for x in sessions if x["kind"] not in SKIP_KINDS and x["kind"] != L.PROBE_KIND]
     probes = [x for x in sessions if x["kind"] == L.PROBE_KIND]
@@ -161,7 +162,7 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float) -
     flags = {"week": bool(last_ts and last_ts >= now - WEEK), "training": active is not None, "waiting": waiting}
     reports_sid = next((r["id"] for r in reads if r["stage"] != "analyzed"), None)
 
-    return {
+    out = {
         "student": student,
         "level": {"letters": lvl_letters, "reading": lvl_reading, "speed": lvl_speed},
         "errors": errors,
@@ -173,12 +174,27 @@ def build(student: dict, sessions: List[dict], skills: List[dict], now: float) -
         "reports_sid": reports_sid,
         "demo": any(x["data_origin"] == "demo" for x in sessions),
     }
+    norm_intake = {**intake_mod.normalize(intake), "updated_at": intake.get("updated_at") if intake else None}
+    scr = intake_mod.screening_priority(intake, out)
+    flags["attention"] = scr["tier"] in ("watch", "priority")
+    out["intake"] = norm_intake
+    out["screening"] = scr
+    return out
 
 
 def compact(s: dict) -> dict:
     """The few fields of a summary the class list needs."""
     lv = s["level"]
     tgt = s["plan"]["target_skill"]
-    return {"level": {"letters": lv["letters"], "accuracy": lv["reading"], "wpm": lv["speed"]["value"] if lv["speed"] else None,
-                      "skill_id": tgt["skill_id"] if tgt else None, "last_ts": s["last_ts"]},
-            "flags": s["flags"]}
+    scr = s.get("screening") or {}
+    return {
+        "level": {"letters": lv["letters"], "accuracy": lv["reading"], "wpm": lv["speed"]["value"] if lv["speed"] else None,
+                  "skill_id": tgt["skill_id"] if tgt else None, "last_ts": s["last_ts"]},
+        "flags": s["flags"],
+        "screening": {
+            "tier": scr.get("tier", "normal"),
+            "label": scr.get("label", "متابعة عادية"),
+            "sensory_alert": bool(scr.get("sensory_alert")),
+            "completed": bool(scr.get("completed")),
+        },
+    }

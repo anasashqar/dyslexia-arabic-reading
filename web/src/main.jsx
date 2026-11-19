@@ -92,11 +92,15 @@ function TeacherShell({ s, here, rk, children }) {
   );
 }
 
-// Admin / research platform shell: slate theme, grouped side menu, same full-screen workspace.
+// Admin / research platform shell: slate theme, clearly grouped side menu.
 const ADMIN_NAV = [
-  ["eval", "التقييم"], ["accuracy", "الدقة"], ["settings", "الإعدادات"], null,
-  ["queue", "الوسم"], ["upload", "رفع"], null,
-  ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"], null,
+  { group: "جودة النموذج" },
+  ["eval", "التقييم"], ["accuracy", "الدقة"], ["settings", "الإعدادات"],
+  { group: "البيانات" },
+  ["queue", "الوسم"], ["upload", "رفع"],
+  { group: "المدرسة" },
+  ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"],
+  { group: "الحوكمة" },
   ["data", "التصدير والحذف"], ["disclosure", "الإفصاح"],
 ];
 const ADMIN_VIEWS = { eval: AdminEval, accuracy: Accuracy, queue: AdminQueue, upload: AdminUpload, settings: AdminSettings, texts: Library, users: AdminUsers, consent: AdminConsent, data: AdminData, disclosure: AdminDisclosure };
@@ -115,11 +119,11 @@ function AdminShell({ s, sub, rk }) {
           {demo && <span class="tag a sp">تجريبي</span>}
         </div>
         <nav aria-label="الإدارة">
-          {ADMIN_NAV.map((x, idx) => (x
+          {ADMIN_NAV.map((x, idx) => (Array.isArray(x)
             ? (demo && x[0] === "users" ? null : (
               <a key={x[0]} href={`#/admin/${x[0]}`} class={`snav ${sub === x[0] ? "on" : ""}`} aria-current={sub === x[0] ? "page" : undefined}>{x[1]}</a>
             ))
-            : <i key={`sep-${idx}`} class="ssep" aria-hidden="true" />))}
+            : <div key={`grp-${idx}`} class="side-grp">{x.group}</div>))}
         </nav>
         <div class="side-foot">
           <a href="#/home" class="snav" data-to="teacher" title="المعلم"><Icon n="user" s={18} /><span>المعلم</span></a>

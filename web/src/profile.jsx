@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { LineChart, Legend, SkillRadar } from "./charts.jsx";
+import { EMPTY_INTAKE, IntakeFields, PriorityTag, dialectLabel, sensoryLabel } from "./intake.jsx";
 import { MeasureTable } from "./measures.jsx";
 import { Btn, CODE, ConfirmBtn, ErrorBox, Fold, Icon, KIND, SKILL, Skeleton, DECISION, Who, fmtDate, go, num, ok, rememberNames, rowStatus, toast, useLoad } from "./ui.jsx";
 
@@ -40,12 +41,24 @@ export function Profile({ code }) {
   const [skills] = useLoad(() => api(`/api/student/${code}`), [code]);
   const [nm, setNm] = useState(null);
   const [tab, setTab] = useState("sum");
+  const [editIntake, setEditIntake] = useState(false);
+  const [draftIntake, setDraftIntake] = useState(null);
   useEffect(() => { if (d) rememberNames([d.student]); }, [d]);
+  useEffect(() => { if (d && d.intake) setDraftIntake(d.intake); }, [d]);
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!d) return <div class="body"><Skeleton rows={3} /></div>;
 
-  const me = d.student, pr = d.progress, plan = d.plan;
+  const me = d.student, pr = d.progress, plan = d.plan, scr = d.screening || {};
   const stg = cycleStage(d);
+
+  const saveIntake = async () => {
+    try {
+      await api(`/api/students/${code}/intake`, { method: "POST", body: draftIntake || EMPTY_INTAKE() });
+      ok("حُفظت بطاقة البداية");
+      setEditIntake(false);
+      reload();
+    } catch (e) { toast(e.message, true); }
+  };
 
   const sample = async (id) => {
     try { const r = await api(`/api/cases/${id}/evaluate`, { method: "POST", body: { student_id: code, session_id: `${code}_${Date.now()}` } }); go(`review/${r.session_id}`); }
@@ -106,6 +119,30 @@ export function Profile({ code }) {
       {tab === "sum" && (
         <div class="cols w" data-sec="summary" role="tabpanel">
           <div class="card" style="display:flex;flex-direction:column;gap:14px">
+            <div class="row" data-sec="screening" style="padding-bottom:10px;border-bottom:1px solid var(--line)">
+              <span class="muted">المتابعة المبكرة:</span>
+              <PriorityTag screening={scr} />
+              {scr.sensory_alert && <span class="tag a">تحقق من السمع والبصر</span>}
+              {!scr.completed && <span class="tag m">بطاقة البداية ناقصة</span>}
+              <button class="link sp" onClick={() => setEditIntake(!editIntake)}>{editIntake ? "إغلاق البطاقة" : "بطاقة البداية"}</button>
+            </div>
+            {(scr.reasons || []).length > 0 && !editIntake && (
+              <div class="row" style="gap:6px;margin-top:-6px">
+                {scr.reasons.map((r) => <span class="tag m" key={r}>{r}</span>)}
+                {d.intake && d.intake.home_dialect && <span class="tag m">{dialectLabel(d.intake.home_dialect)}</span>}
+                {d.intake && <span class="tag m">سمع/بصر: {sensoryLabel(d.intake.vision_hearing)}</span>}
+              </div>
+            )}
+            {editIntake && (
+              <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
+                <IntakeFields value={draftIntake || d.intake || EMPTY_INTAKE()} onChange={setDraftIntake} />
+                <div class="row">
+                  <Btn class="g sm" onClick={saveIntake}>حفظ البطاقة</Btn>
+                  <button class="btn sm" onClick={() => { setDraftIntake(d.intake); setEditIntake(false); }}>إلغاء</button>
+                  <span class="muted" style="font-size:0.8rem">{scr.disclaimer}</span>
+                </div>
+              </div>
+            )}
             <div class="scroll"><MeasureTable pr={pr} /></div>
             <div class="row" data-sec="plan" style="padding-top:10px;border-top:1px solid var(--line)">
               <span class="muted">المهارة المستهدفة:</span>

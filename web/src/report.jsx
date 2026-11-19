@@ -3,6 +3,7 @@ import { api, session } from "./api.js";
 import { NextBar } from "./decisions.jsx";
 import { DecisionBar } from "./result.jsx";
 import { measureRows, AUTO_TIP } from "./measures.jsx";
+import { dialectLabel, sensoryLabel } from "./intake.jsx";
 import { CODE, ErrorBox, Icon, Skeleton, Who, codeOf, num, speak, useLoad } from "./ui.jsx";
 
 // «التقرير»: printable teacher & parent report. Parent view drops technical columns and adds calm home practice audio.
@@ -49,6 +50,16 @@ export function Report({ sid }) {
           <tr><th>الطالب</th><td><Who code={res.student_id} /></td><th>الصف</th><td>{sum.student.grade || "—"}</td></tr>
           <tr><th>التاريخ</th><td>{date}</td><th>المعلم</th><td>{teacher === "—" ? teacher : <bdi dir="ltr">{teacher}</bdi>}</td></tr>
         </tbody></table>
+
+        {!parent && sum.screening && (
+          <div class="row" style="gap:8px;font-size:0.9rem" data-sec="intake-summary">
+            <b>المتابعة المبكرة:</b>
+            <span>{sum.screening.label}</span>
+            {sum.intake && sum.intake.home_dialect && <span class="muted">· اللهجة: {dialectLabel(sum.intake.home_dialect)}</span>}
+            {sum.intake && <span class="muted">· السمع/البصر: {sensoryLabel(sum.intake.vision_hearing)}</span>}
+            {(sum.screening.reasons || []).length > 0 && <span class="muted">· {sum.screening.reasons.join("، ")}</span>}
+          </div>
+        )}
 
         <h4>المقاييس</h4>
         <table class="tbl" data-sec="measures">

@@ -32,6 +32,9 @@ _CODE_RE = re.compile(r"^c\d{1,4}$")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL, name TEXT);
+CREATE TABLE IF NOT EXISTS student_intake(student TEXT PRIMARY KEY, home_dialect TEXT DEFAULT '',
+  vision_hearing TEXT DEFAULT 'unknown', schooling TEXT DEFAULT 'regular', family_history INTEGER DEFAULT 0,
+  speech_delay INTEGER DEFAULT 0, teacher_flags TEXT DEFAULT '[]', notes TEXT DEFAULT '', updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS consents(id INTEGER PRIMARY KEY AUTOINCREMENT, student TEXT NOT NULL, version TEXT NOT NULL,
   scopes TEXT NOT NULL, by_role TEXT NOT NULL, ts INTEGER NOT NULL, revoked_ts INTEGER);
 CREATE TABLE IF NOT EXISTS trackers(student TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -47,6 +50,10 @@ CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, role TEXT NOT NULL, add
 CREATE TABLE IF NOT EXISTS texts(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL, tashkeel TEXT, level TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, role TEXT,
   action TEXT NOT NULL, target TEXT);
+CREATE INDEX IF NOT EXISTS idx_sessions_student ON sessions(student, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_labels_student ON labels(student, ts);
+CREATE INDEX IF NOT EXISTS idx_consents_student ON consents(student, revoked_ts);
+CREATE INDEX IF NOT EXISTS idx_history_student ON history(student, id DESC);
 """
 
 
@@ -80,6 +87,9 @@ class Store:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(str(base / "nabrah.db"), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
         for col in ("skill_id TEXT", "error_type TEXT", "kind TEXT DEFAULT 'suggestion'", "code TEXT"):  # older databases
             try:
@@ -102,6 +112,7 @@ class Store:
             for code, nm in DEMO_NAMES.items():  # only fills a missing name; never overwrites a rename
                 self.db.execute("UPDATE students SET name=? WHERE code=? AND name IS NULL", (nm, code))
             self.db.commit()
+            self._seed_demo_intakes()
             self._seed_demo_probe()
 
     # ---- internals ----
@@ -124,6 +135,18 @@ class Store:
                 )
             self._trackers[row["student"]] = tr
             self._seen[row["student"]] = set(raw.get("seen", []))
+
+    def _seed_demo_intakes(self) -> None:
+        """Seed realistic baseline intakes for the demo students (only when missing)."""
+        from core.intake import DEMO_INTAKES
+
+        with self.lock:
+            for code, data in DEMO_INTAKES.items():
+                if self.get_student(code) is None:
+                    continue
+                if self.db.execute("SELECT 1 FROM student_intake WHERE student=?", (code,)).fetchone():
+                    continue
+                self.set_intake(code, data)
 
     def _seed_demo_probe(self, student: str = "c2") -> None:
         """One synthetic letter-sound result in the demo workspace (adult/demo-labelled, no audio, no real child)."""
@@ -304,6 +327,124 @@ class Store:
             self._commit()
             return self.get_student(code)  # type: ignore[return-value]
 
+    # ---- baseline intake (first-time classroom screening context) ----
+    def get_intake(self, code: str) -> Optional[dict]:
+        with self.lock:
+            row = self.db.execute("SELECT * FROM student_intake WHERE student=?", (code,)).fetchone()
+            if not row:
+                return None
+            return {
+                "student": row["student"],
+                "home_dialect": row["home_dialect"] or "",
+                "vision_hearing": row["vision_hearing"] or "unknown",
+                "schooling": row["schooling"] or "regular",
+                "family_history": bool(row["family_history"]),
+                "speech_delay": bool(row["speech_delay"]),
+                "teacher_flags": json.loads(row["teacher_flags"] or "[]"),
+                "notes": row["notes"] or "",
+                "updated_at": row["updated_at"],
+            }
+
+    def set_intake(self, code: str, raw: dict) -> dict:
+        from core.intake import normalize
+
+        with self.lock:
+            if self.get_student(code) is None:
+                raise KeyError(code)
+            d = normalize(raw)
+            now = int(time.time())
+            self.db.execute(
+                "INSERT INTO student_intake(student, home_dialect, vision_hearing, schooling, family_history, speech_delay, teacher_flags, notes, updated_at) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(student) DO UPDATE SET "
+                "home_dialect=excluded.home_dialect, vision_hearing=excluded.vision_hearing, schooling=excluded.schooling, "
+                "family_history=excluded.family_history, speech_delay=excluded.speech_delay, teacher_flags=excluded.teacher_flags, "
+                "notes=excluded.notes, updated_at=excluded.updated_at",
+                (code, d["home_dialect"], d["vision_hearing"], d["schooling"], 1 if d["family_history"] else 0,
+                 1 if d["speech_delay"] else 0, json.dumps(d["teacher_flags"], ensure_ascii=False), d["notes"], now),
+            )
+            self._commit()
+            return self.get_intake(code)  # type: ignore[return-value]
+
+    def all_intakes(self) -> Dict[str, dict]:
+        with self.lock:
+            out: Dict[str, dict] = {}
+            for row in self.db.execute("SELECT * FROM student_intake").fetchall():
+                out[row["student"]] = {
+                    "student": row["student"],
+                    "home_dialect": row["home_dialect"] or "",
+                    "vision_hearing": row["vision_hearing"] or "unknown",
+                    "schooling": row["schooling"] or "regular",
+                    "family_history": bool(row["family_history"]),
+                    "speech_delay": bool(row["speech_delay"]),
+                    "teacher_flags": json.loads(row["teacher_flags"] or "[]"),
+                    "notes": row["notes"] or "",
+                    "updated_at": row["updated_at"],
+                }
+            return out
+
+    def dataset_stats(self) -> dict:
+        """Readiness counters for training/calibration data collection."""
+        with self.lock:
+            stu_n = self.db.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+            intake_n = self.db.execute("SELECT COUNT(*) FROM student_intake").fetchone()[0]
+            child_sess = self.db.execute("SELECT COUNT(*) FROM sessions WHERE speaker_group='child'").fetchone()[0]
+            adult_sess = self.db.execute("SELECT COUNT(*) FROM sessions WHERE speaker_group='adult'").fetchone()[0]
+            audio_n = self.db.execute("SELECT COUNT(*) FROM sessions WHERE audio_path IS NOT NULL AND audio_path != ''").fetchone()[0]
+            labels_n = self.db.execute("SELECT COUNT(*) FROM labels").fetchone()[0]
+            child_labels = self.db.execute(
+                "SELECT COUNT(*) FROM labels l JOIN sessions s ON s.id=l.session_id WHERE s.speaker_group='child'"
+            ).fetchone()[0]
+            child_speakers = self.db.execute(
+                "SELECT COUNT(DISTINCT student) FROM sessions WHERE speaker_group='child' AND kind NOT IN ('reread','selftest_letters')"
+            ).fetchone()[0]
+            return {
+                "workspace": self.ws,
+                "students": stu_n,
+                "intakes_completed": intake_n,
+                "child_speakers": child_speakers,
+                "child_sessions": child_sess,
+                "adult_sessions": adult_sess,
+                "recordings": audio_n,
+                "labels_total": labels_n,
+                "child_labels": child_labels,
+                "target_children_for_loco": 3,
+                "target_labels_for_calibration": 60,
+            }
+
+    def reset_workspace(self, role: str) -> dict:
+        """Wipe all student/session/recording/label state for a clean start (keeps allowed teacher accounts and texts)."""
+        with self.lock:
+            files = 0
+            for p in list(self.audio_dir.glob("*.wav")):
+                try:
+                    p.unlink()
+                    files += 1
+                except OSError:
+                    pass
+            counts = {
+                "students": self.db.execute("DELETE FROM students").rowcount,
+                "sessions": self.db.execute("DELETE FROM sessions").rowcount,
+                "labels": self.db.execute("DELETE FROM labels").rowcount,
+                "recordings": files,
+            }
+            for tbl in ("student_intake", "consents", "trackers", "history"):
+                self.db.execute(f"DELETE FROM {tbl}")
+            self.db.execute("DELETE FROM meta WHERE k IN ('next_code', 'inbox_seed', 'history_seed')")
+            self._trackers.clear()
+            self._seen.clear()
+            self.db.execute(
+                "INSERT INTO audit(ts, role, action, target) VALUES(?, ?, 'reset_workspace', ?)",
+                (int(time.time()), role, self.ws),
+            )
+            if self.ws == "demo":
+                for code in DEMO_STUDENTS:
+                    self._insert_student(code, None, "", ["demo"], "system", DEMO_NAMES.get(code, ""))
+                self._seed_demo_intakes()
+                self._seed_demo_probe()
+            else:
+                self._commit()
+            return counts
+
     def set_consent(self, code: str, scopes: List[str], by: str) -> dict:
         with self.lock:
             if self.get_student(code) is None:
@@ -341,6 +482,7 @@ class Store:
             self.db.execute("DELETE FROM history WHERE student=?", (code,))
             self.db.execute("DELETE FROM trackers WHERE student=?", (code,))
             self.db.execute("DELETE FROM consents WHERE student=?", (code,))
+            self.db.execute("DELETE FROM student_intake WHERE student=?", (code,))
             self.db.execute("DELETE FROM students WHERE code=?", (code,))
             self._trackers.pop(code, None)
             self._seen.pop(code, None)

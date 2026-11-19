@@ -427,6 +427,21 @@ class StudentRegisterRequest(BaseModel):
     name: str = ""
     consent: bool = False
     scopes: List[str] = ["record", "store"]
+    intake: Optional[dict] = None
+
+
+class StudentIntakeRequest(BaseModel):
+    home_dialect: str = ""
+    vision_hearing: str = "unknown"
+    schooling: str = "regular"
+    family_history: bool = False
+    speech_delay: bool = False
+    teacher_flags: List[str] = []
+    notes: str = ""
+
+
+class ResetWorkspaceRequest(BaseModel):
+    confirm: str = ""
 
 
 class StudentNameRequest(BaseModel):
@@ -1155,7 +1170,7 @@ def _summary_for(st: Store, student: dict) -> dict:
     """The profile numbers of one student, derived from the stored sessions (letters seen through the coverage rules)."""
     sessions = [{**x, "result": _up(st, x["id"], x["result"])} if x["kind"] == letters.PROBE_KIND else x
                 for x in st.list_sessions(student["code"])]
-    return summary_mod.build(student, sessions, _tracker_snapshot(st.tracker(student["code"])), time.time())
+    return summary_mod.build(student, sessions, _tracker_snapshot(st.tracker(student["code"])), time.time(), intake=st.get_intake(student["code"]))
 
 
 @app.get("/api/students")
@@ -1193,7 +1208,19 @@ def create_student(body: StudentRegisterRequest, claims: dict = Depends(need("te
         row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"], name=body.name)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    if body.intake is not None:
+        st.set_intake(row["code"], body.intake)
     return {"student": row, "students": st.students()}
+
+
+@app.post("/api/students/{code}/intake")
+def save_student_intake(code: str, body: StudentIntakeRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    """Save or update first-time baseline screening context for a student."""
+    st = _store(claims)
+    student = _require_student(st, code)
+    st.set_intake(code, body.model_dump())
+    summary = _summary_for(st, student)
+    return {"intake": summary["intake"], "screening": summary["screening"]}
 
 
 @app.post("/api/students/{code}/name")
@@ -1511,8 +1538,15 @@ def export_data(claims: dict = Depends(need("admin"))):
         m = st.session_meta(l["session_id"]) if l.get("kind") == letters.PROBE_KIND else None
         return {"speaker_group": m["speaker_group"]} if m else {}
 
+    from core.intake import anonymised_intake
+
     labels = [{**l, **tag(l)} for l in st.labels()]
-    return JSONResponse({"workspace": st.ws, "labels": labels}, headers={"Content-Disposition": "attachment; filename=nabrah_labels.json"})
+    intakes = st.all_intakes()
+    students_intake = [anonymised_intake(s["code"], s, intakes.get(s["code"])) for s in st.students()]
+    return JSONResponse(
+        {"workspace": st.ws, "stats": st.dataset_stats(), "students_intake": students_intake, "labels": labels},
+        headers={"Content-Disposition": "attachment; filename=nabrah_labels.json"},
+    )
 
 
 @app.get("/api/sessions/{session_id}/audio")
@@ -1521,6 +1555,24 @@ def get_session_audio(session_id: str, claims: dict = Depends(need("teacher"))) 
     if path is None:
         raise HTTPException(status_code=404, detail="لا يوجد تسجيل")
     return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/api/admin/stats")
+def admin_stats(claims: dict = Depends(need("admin"))) -> dict:
+    """Training/calibration dataset readiness counters for the active workspace."""
+    return _store(claims).dataset_stats()
+
+
+@app.post("/api/admin/reset-workspace")
+def admin_reset_workspace(body: ResetWorkspaceRequest, claims: dict = Depends(need("admin"))) -> dict:
+    """Clean start for the active workspace (requires explicit Arabic confirmation word)."""
+    if body.confirm.strip() != "تصفير":
+        raise HTTPException(status_code=400, detail="اكتب «تصفير» للتأكيد")
+    st = _store(claims)
+    counts = st.reset_workspace(claims["role"])
+    if st.ws == "demo":
+        _ensure_demo_seed(st)
+    return {"workspace": st.ws, "cleared": counts, "stats": st.dataset_stats()}
 
 
 @app.get("/api/admin/backup")
