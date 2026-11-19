@@ -1,5 +1,5 @@
 // API client: same origin locally, the Hugging Face Space when served from Cloudflare Pages.
-const API_HOST = "https://anasashqar--nabrah-v2-alignerworker-endpoint.us-east.modal.run";
+const API_HOST = "https://anasashqar-nabrah-api.hf.space";
 export const BASE = location.hostname.endsWith(".pages.dev") ? API_HOST : "";
 
 // A sleeping Space needs up to ~2 minutes to wake: until then the proxy answers 502/503/504 or a page without
