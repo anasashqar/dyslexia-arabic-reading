@@ -3,10 +3,24 @@ import { api } from "./api.js";
 import { Art, Icon, speak, toast } from "./ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "./rec.jsx";
 
-// Child mode: one action per screen, no timer, no red errors, calm reward.
+// Child mode: purple doodle header + calm solid paper board inside. No timer, no red errors, no teacher nav.
 const SAFE = ["اليوم", "هنا", "جميل"];
 
-// Teacher exit: visible, but needs a 1.2s hold so a child does not leave by accident.
+// Split Arabic reading text into short readable lines for the real line-focus ruler.
+function splitLines(text) {
+  const raw = (text || "").trim();
+  if (!raw) return [];
+  const clauses = raw.split(/(?<=[.،؟!])\s+/).filter(Boolean);
+  const out = [];
+  clauses.forEach((c) => {
+    const ws = c.split(/\s+/).filter(Boolean);
+    if (ws.length <= 7) { out.push(ws.join(" ")); return; }
+    for (let i = 0; i < ws.length; i += 6) out.push(ws.slice(i, i + 6).join(" "));
+  });
+  return out;
+}
+
+// Teacher exit: visible in every child screen, needs a 1.2s hold so a child does not leave by accident.
 function LockButton({ onExit, big = false }) {
   const t = useRef(null);
   const [hold, setHold] = useState(false);
@@ -20,6 +34,7 @@ function LockButton({ onExit, big = false }) {
   );
 }
 
+// Unified recording control: one active button at a time (no disabled dimmed mic button while recording).
 function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/api/analyze-live" }) {
   const r = useRecorder(async (blob, ext) => {
     const form = new FormData();
@@ -30,31 +45,44 @@ function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/ap
   }, { keepBusy: true });
   const rec = r.phase === "rec";
 
-  if (r.phase === "busy") return <div class="center" style="display:flex;flex-direction:column;align-items:center;margin-top:auto"><Analysing /></div>;
+  if (r.phase === "busy") return <div class="rec-zone"><Analysing /></div>;
   return (
-    <>
-      <div class="rec-zone">
-        <LevelMeter stream={r.stream} />
-        <button class={`btn p lg rec ${rec ? "on" : ""}`} onClick={rec ? undefined : r.start} aria-label="سجّل" disabled={rec}><Icon n="mic" s={34} /></button>
-      </div>
-      <div class="dock"><button class="btn g lg" disabled={!rec} onClick={r.stop}>{label}</button></div>
-    </>
+    <div class="rec-zone">
+      <LevelMeter stream={r.stream} />
+      {rec ? (
+        <button class="btn lg rec-live" onClick={r.stop}><Icon n="chk" s={22} /> {label}</button>
+      ) : (
+        <button class="btn p lg" onClick={r.start} aria-label="سجّل"><Icon n="mic" s={26} /> سجّل</button>
+      )}
+    </div>
   );
 }
 
-// Letter-sound grid: one calm board, no colours, no timer, no counters. The child reads row by row and stops.
+function ChildChrome({ name, lock, steps, children }) {
+  return (
+    <div class="child-shell">
+      <header class="child-bar">
+        {lock}
+        {name && <b style="font-family:var(--display);font-size:1.15rem">{name}</b>}
+        {steps && <span class="child-steps sp">{steps}</span>}
+      </header>
+      <div class="child-curve" />
+      <main class="child-main">{children}</main>
+    </div>
+  );
+}
+
 function LetterGrid({ st, onDone, lock, again }) {
   return (
-    <>
-      <div class="body" style="gap:14px">
-        <div class="row" style="width:100%">{lock}</div>
+    <ChildChrome name={st.name} lock={lock}>
+      <div class="calm-board">
         {again && <h2 class="center" id="lagain">كل الحروف</h2>}
-        <div class="lgrid child" role="group" aria-label="الحروف" style={`grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
+        <div class="lgrid child" role="group" aria-label="الحروف" style={`width:100%;grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
           {st.items.map((x) => <div class="lcell" key={x.index}>{x.vocalized}</div>)}
         </div>
+        <Recorder url={`/api/probes/letters/${st.session_id}/audio`} onDone={onDone} />
       </div>
-      <Recorder url={`/api/probes/letters/${st.session_id}/audio`} onDone={onDone} />
-    </>
+    </ChildChrome>
   );
 }
 
@@ -73,7 +101,7 @@ function pickOptions(it, rng) {
   return { kind, opts: opts.sort(() => rng() - 0.5), answer, stem };
 }
 
-function Drill({ s, sid, onFinish }) {
+function Drill({ s, name, sid, lock, onFinish }) {
   const [pr, setPr] = useState(null);
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState([]);
@@ -87,8 +115,18 @@ function Drill({ s, sid, onFinish }) {
   const cfg = useMemo(() => (it ? pickOptions(it, Math.random) : null), [it]);
   useEffect(() => { if (it) { setWrong([]); setOkAns(false); t0.current = Date.now(); speak(it.target_display || it.target); } }, [i, pr]);
 
-  if (!pr) return <div class="body center muted">…</div>;
-  if (items.length === 0) return <div class="body center" style="justify-content:center"><Art n="mascot-reading" w={180} /><h2>لا كلمات تحتاج تدريباً</h2><button class="btn g lg" onClick={() => onFinish(pr, [])}>التالي</button></div>;
+  if (!pr) return <ChildChrome name={name} lock={lock}><div class="calm-board muted">…</div></ChildChrome>;
+  if (items.length === 0) {
+    return (
+      <ChildChrome name={name} lock={lock}>
+        <div class="calm-board">
+          <Art n="mascot-reading" w={160} />
+          <h2>لا كلمات تحتاج تدريباً</h2>
+          <button class="btn g lg" onClick={() => onFinish(pr, [])}>التالي</button>
+        </div>
+      </ChildChrome>
+    );
+  }
 
   const pick = (o) => {
     if (okAns || wrong.includes(o)) return;
@@ -101,7 +139,7 @@ function Drill({ s, sid, onFinish }) {
       setWrong(w);
       if (first) trials.current.push({ target: it.target, chosen: o, correct: false, rt_ms: Math.max(1, Date.now() - t0.current), item_id: it.item_id, skill_id: it.confusion });
       speak(it.target_display || it.target);
-      if (w.length >= 3) setOkAns(true); // after three gentle tries the right answer is shown
+      if (w.length >= 3) setOkAns(true);
     }
   };
   const next = () => (i + 1 >= items.length ? onFinish(pr, trials.current) : setI(i + 1));
@@ -109,21 +147,43 @@ function Drill({ s, sid, onFinish }) {
   const gap = it.sentence_word_index;
 
   return (
-    <>
-      <div class="body center" style="gap:16px">
+    <ChildChrome name={name} lock={lock} steps="التدريب ← القراءة">
+      <div class="calm-board">
         <div class="dots" aria-hidden="true">{items.map((_, k) => <i class={k <= i ? "on" : ""} />)}</div>
-        <button class="btn ico" style="min-height:56px;min-width:56px" onClick={() => speak(it.target_display || it.target)} aria-label="اسمع"><Icon n="spk" s={28} /></button>
-        {cfg.stem
-          ? <div class="big" style="text-align:center;font-size:3rem">{cfg.stem[0]} <span style={`border-bottom:4px solid ${okAns ? "var(--green)" : "var(--purple)"};padding:0 18px`}>{okAns ? cfg.answer : "؟"}</span> {cfg.stem[1]}</div>
-          : <div class="big" style="text-align:center;font-size:1.8rem">{sentence.map((w, k) => (k === gap ? <span style={`border-bottom:4px solid ${okAns ? "var(--green)" : "var(--purple)"};padding:0 14px`}>{okAns ? w : "؟"}</span> : <span>{w} </span>))}</div>}
+        {wrong.length > 0 && !okAns && <Art n="mascot-help" w={92} />}
+        <button class="btn" style="border-radius:999px" onClick={() => speak(it.target_display || it.target)} aria-label="اسمع">
+          <Icon n="spk" s={24} /> اسمع
+        </button>
+
+        {cfg.stem ? (
+          <div class={`drill-word ${okAns ? "solved" : ""}`}>
+            {okAns ? (it.target_display || it.target) : <>{cfg.stem[0]}<span class="gap-pill">؟</span>{cfg.stem[1]}</>}
+          </div>
+        ) : (
+          <div class={`drill-word sent ${okAns ? "solved" : ""}`}>
+            {sentence.map((w, k) => (k === gap
+              ? (okAns ? <b key={k}>{w} </b> : <span key={k} class="gap-pill">؟</span>)
+              : <span key={k}>{w} </span>))}
+          </div>
+        )}
+
         <div class="row" style="justify-content:center;gap:14px">
-          {cfg.opts.map((o) => <button class={`opt ${cfg.kind === "word" ? "word-opt" : ""} ${okAns && o === cfg.answer ? "right" : ""} ${wrong.includes(o) ? "soft" : ""}`} disabled={okAns || wrong.includes(o)} onClick={() => pick(o)}>{o}</button>)}
+          {cfg.opts.map((o) => (
+            <button key={o} class={`opt ${cfg.kind === "word" ? "word-opt" : ""} ${okAns && o === cfg.answer ? "right" : ""} ${wrong.includes(o) ? "soft" : ""}`}
+              disabled={okAns || wrong.includes(o)} onClick={() => pick(o)}>{o}</button>
+          ))}
         </div>
-        <div class="muted" style="min-height:28px">{okAns ? "أحسنت" : wrong.length ? "مرة ثانية" : ""}</div>
-        {okAns && <div class="card">{it.sentence} <b style="background:var(--mint);padding:0 6px;border-radius:8px">{it.target_display}</b></div>}
+
+        <div style={`min-height:26px;font-weight:700;color:${okAns ? "var(--green-ink)" : "var(--amber)"}`}>
+          {okAns ? "أحسنت" : wrong.length ? "مرة ثانية" : ""}
+        </div>
+
+        {okAns && it.sentence && cfg.stem && (
+          <div class="card paper-bg" style="padding:10px 16px">{it.sentence}</div>
+        )}
+        {okAns && <button class="btn g lg" onClick={next}>التالي</button>}
       </div>
-      <div class="dock">{okAns && <button class="btn g lg" onClick={next}>التالي</button>}</div>
-    </>
+    </ChildChrome>
   );
 }
 
@@ -131,49 +191,108 @@ export default function Child({ s, onExit }) {
   const [st, setSt] = useState(null);
   const [screen, setScreen] = useState("welcome");
   const [lf, setLf] = useState(true);
+  const [curLine, setCurLine] = useState(0);
   const [base, setBase] = useState(null);
-  const [tries, setTries] = useState(0);  // letters: incomplete reading -> the same grid again (the server allows 2 retries)
+  const [tries, setTries] = useState(0);
 
   useEffect(() => { api("/api/child/state").then(setSt).catch((e) => toast(e.message, true)); }, []);
-  if (!st) return <div class="body center muted" style="flex:1;justify-content:center">…</div>;
+  useEffect(() => { setCurLine(0); }, [screen]);
+
+  if (!st) return <div class="child-shell"><div class="child-main center muted">…</div></div>;
 
   const text = st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text;
-  const start = () => { if (st.mode === "letters" && st.retry) setTries(1); go(); };
-  const go = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
-  const lock = <div class="row" style="width:100%"><LockButton onExit={() => onExit()} /></div>;
+  const start = () => { if (st.mode === "letters" && st.retry) setTries(1); goScreen(); };
+  const goScreen = () => setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
+  const lock = <LockButton onExit={() => onExit()} />;
 
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;
     return (
-      <div class="body center pat" style="justify-content:center;gap:18px">{lock}<Art n="mascot-hello" w={230} /><h2 style="font-size:2.4rem">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
-        {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={start}>ابدأ</button>}</div>
+      <ChildChrome name={st.name} lock={lock} steps={st.mode === "practice" ? "التدريب ← القراءة" : ""}>
+        <div class="calm-board" style="padding:32px 24px">
+          <Art n="mascot-hello" w={180} />
+          <h2 style="font-size:2.3rem">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
+          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={start}>ابدأ</button>}
+        </div>
+      </ChildChrome>
     );
   }
+
   if (screen === "read" || screen === "reread") {
     const re = screen === "reread";
-    const words = text.split(" ");
+    const lines = splitLines(text);
     return (
-      <>
-        <div class="body" style="gap:14px">
-          <div class="row"><LockButton onExit={() => onExit()} /><button class={`btn ico ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-label="تركيز السطر" title="تركيز السطر"><Icon n="lines" /></button></div>
+      <ChildChrome name={st.name} lock={lock} steps={re ? "الخطوة الأخيرة" : ""}>
+        <div class="calm-board">
+          <div class="row" style="width:100%">
+            <button class={`btn sm ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-pressed={lf} aria-label="تركيز السطر" title="تركيز السطر">
+              <Icon n="lines" s={16} /> تركيز السطر
+            </button>
+            {lf && lines.length > 1 && (
+              <button class="btn sm sp" onClick={() => setCurLine((curLine + 1) % lines.length)}>السطر التالي</button>
+            )}
+          </div>
           {re && <h2 class="center">اقرأ الجملة مرة ثانية</h2>}
-          <div class="card fit" style="padding:18px"><div class={`big ${lf ? "lf" : ""}`}>{words.map((w) => <span class="word">{w} </span>)}</div></div>
+          <div class={`read-box ${lf ? "lf" : ""}`}>
+            {lines.map((ln, idx) => (
+              <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
+            ))}
+          </div>
+          <Recorder text={text} extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
+            onDone={(r) => { if (!re) setBase(r.session_id); setScreen(re ? "done" : "thanks"); }} />
         </div>
-        <Recorder text={text} extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
-          onDone={(r) => { if (!re) setBase(r.session_id); setScreen(re ? "done" : "thanks"); }} />
-      </>
+      </ChildChrome>
     );
   }
-  if (screen === "letters") return <LetterGrid key={tries} st={st} again={tries > 0} lock={<LockButton onExit={() => onExit()} />}
-    onDone={(r) => (r && r.retry ? setTries((t) => t + 1) : setScreen("lthanks"))} />;
-  // end screens: the teacher button is the main action and opens the result just recorded
-  if (screen === "lthanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2.2rem">أحسنت</h2><LockButton big onExit={() => onExit(`letters/${st.session_id}`)} /></div>;
-  if (screen === "thanks") return <div class="body center pat" style="justify-content:center;gap:14px"><Art n="mascot-reading" w={210} /><h2 style="font-size:2rem">شكراً</h2><LockButton big onExit={() => onExit(base ? `review/${base}` : null)} /></div>;
-  if (screen === "drill") return <Drill s={s} sid={st.session_id} onFinish={async (pr, trials) => {
-    try {
-      if (trials.length) await api("/api/drill/submit", { method: "POST", body: { student_id: s.student, session_id: st.session_id, skill_id: pr.skill_id, trials } });
-      setSt({ ...st, mode: "reread" }); setScreen("reread");
-    } catch (e) { toast(e.message, true); }
-  }} />;
-  return <div class="body center pat" style="justify-content:center;gap:12px"><Art n="mascot-cheer" w={210} /><h2 style="font-size:2rem">أحسنت</h2><Art n="plant-stages" w={260} /><LockButton big onExit={() => onExit(`report/${st.session_id}`)} /></div>;
+
+  if (screen === "letters") {
+    return <LetterGrid key={tries} st={st} again={tries > 0} lock={lock}
+      onDone={(r) => (r && r.retry ? setTries((t) => t + 1) : setScreen("lthanks"))} />;
+  }
+
+  if (screen === "drill") {
+    return (
+      <Drill s={s} name={st.name} sid={st.session_id} lock={lock} onFinish={async (pr, trials) => {
+        try {
+          if (trials.length) await api("/api/drill/submit", { method: "POST", body: { student_id: s.student, session_id: st.session_id, skill_id: pr.skill_id, trials } });
+          setSt({ ...st, mode: "reread" }); setScreen("reread");
+        } catch (e) { toast(e.message, true); }
+      }} />
+    );
+  }
+
+  if (screen === "lthanks") {
+    return (
+      <ChildChrome name={st.name} lock={null}>
+        <div class="calm-board" style="padding:32px 24px">
+          <Art n="mascot-cheer" w={180} />
+          <h2 style="font-size:2.2rem">أحسنت</h2>
+          <LockButton big onExit={() => onExit(`letters/${st.session_id}`)} />
+        </div>
+      </ChildChrome>
+    );
+  }
+
+  if (screen === "thanks") {
+    return (
+      <ChildChrome name={st.name} lock={null}>
+        <div class="calm-board" style="padding:32px 24px">
+          <Art n="mascot-reading" w={180} />
+          <h2 style="font-size:2rem">شكراً</h2>
+          <LockButton big onExit={() => onExit(base ? `review/${base}` : null)} />
+        </div>
+      </ChildChrome>
+    );
+  }
+
+  return (
+    <ChildChrome name={st.name} lock={null}>
+      <div class="calm-board" style="padding:28px 24px">
+        <Art n="mascot-cheer" w={175} />
+        <h2 style="font-size:2rem">أحسنت</h2>
+        <Art n="plant-stages" w={240} />
+        <LockButton big onExit={() => onExit(`report/${st.session_id}`)} />
+      </div>
+    </ChildChrome>
+  );
 }

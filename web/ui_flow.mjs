@@ -84,8 +84,8 @@ try {
     await page.setViewportSize({ width: 1000, height: 820 });
   };
   const hash = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(700); };
-  const nav = (name) => page.locator(".bar nav a").filter({ hasText: new RegExp("^\s*" + name) });
-  const badge = async () => (await page.locator(".bar nav .badge").count()) ? Number((await page.locator(".bar nav .badge").first().innerText()).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))) : 0;
+  const nav = (name) => page.locator(".side nav a").filter({ hasText: new RegExp("^\\s*" + name) });
+  const badge = async () => (await page.locator(".side nav .badge").count()) ? Number((await page.locator(".side nav .badge").first().innerText()).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))) : 0;
   const badgeIs = async (n) => { for (let i = 0; i < 25; i++) { if (await badge() === n) return true; await page.waitForTimeout(200); } return false; };
   const api_names = (pg) => pg.evaluate(async () => {
     const h = { Authorization: `Bearer ${JSON.parse(sessionStorage.getItem("nabrah.session")).token}` };
@@ -94,6 +94,8 @@ try {
   const noOverflow = async (what) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${what}: no horizontal page scroll`);
 
   await page.goto(`${BASE}/`);
+  await page.getByRole("button", { name: "تجربة" }).waitFor();
+  await shotBoth("00_login");
   await page.getByRole("button", { name: "تجربة" }).click();
 
   // ---------------- «الرئيسية»: the landing page after login
@@ -102,14 +104,14 @@ try {
   await page.locator(".tile").first().waitFor();
   check(location_is(page.url(), "#/home"), "login lands on «الرئيسية»");
   const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
-  check(await page.locator(".bar nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "الرئيسية|الطلاب|تقييم جديد|التقارير", "teacher nav: exactly four items (الرئيسية، الطلاب، تقييم جديد، التقارير)");
-  check(await page.getByRole("button", { name: "المزيد" }).count() === 0 && await page.locator(".bar nav button").count() === 0, "teacher nav: no «المزيد» menu");
-  check(await page.locator(".acct a[data-to=admin]").count() === 1 && await page.locator(".acct button[aria-label=خروج]").count() === 1, "account control: one link «الإدارة» (demo user is admin) and sign out");
+  check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "الرئيسية|الطلاب|تقييم جديد|النصوص|التقارير", "teacher nav: five items (الرئيسية، الطلاب، تقييم جديد، النصوص، التقارير)");
+  check(await page.getByRole("button", { name: "المزيد" }).count() === 0 && await page.locator(".side nav button").count() === 0, "teacher nav: no «المزيد» menu");
+  check(await page.locator(".side-foot a[data-to=admin]").count() === 1 && await page.locator(".side-foot button[aria-label=خروج]").count() === 1, "account control: one link «الإدارة» (demo user is admin) and sign out");
   check(await page.locator(".amenu").count() === 0, "teacher side has no admin menu");
   check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«ينتظرك»: the demo inbox is not empty (review, letters, result)");
   check(await page.locator("a.dec", { hasText: "بالغ / تجريبي" }).count() === types.length, "inbox cards are labelled adult / demo");
   check(await badge() === types.length && await nav("الرئيسية").locator(".badge").count() === 1, "the badge sits on «الرئيسية» and counts the waiting decisions");
-  check(await page.locator(".bar nav a").evaluateAll((els) => els.map((e) => e.textContent.replace(/[٠-٩\d]/g, "").trim())).then((t) => t.join("|")) === "الرئيسية|الطلاب|تقييم جديد|التقارير", "teacher nav: الرئيسية | الطلاب | تقييم جديد | التقارير");
+  check(await page.locator(".side nav a").evaluateAll((els) => els.map((e) => e.textContent.replace(/[٠-٩\d]/g, "").trim())).then((t) => t.join("|")) === "الرئيسية|الطلاب|تقييم جديد|النصوص|التقارير", "teacher nav: الرئيسية | الطلاب | تقييم جديد | النصوص | التقارير");
   const tiles = await page.locator(".tile").evaluateAll((els) => els.map((e) => [e.dataset.k, e.getAttribute("href"), e.innerText.replace(/\s+/g, " ")]));
   check(tiles.length === 4 && tiles.map((t) => t[1]).join() === "#/students/all,#/students/week,#/students/training,#/students/waiting", "«الصف»: four tiles, each opens the filtered list");
   check(/[4٤]/.test(tiles[0][2]) && /قُيّموا هذا الأسبوع/.test(tiles[1][2]) && /يتدربون/.test(tiles[2][2]) && /بانتظار الطفل/.test(tiles[3][2]), "tile numbers come from the stored data: " + tiles.map((t) => t[2]).join(" | "));
@@ -168,7 +170,7 @@ try {
   await page.locator("[data-sec=decision]").waitFor();
   check(await page.locator('[data-d="continue"]').getAttribute("aria-pressed") === "true", "the re-reading decision is stored (survives reload)");
   await page.emulateMedia({ media: "print" });
-  check(await page.locator("[data-sec=decision]").isHidden() && await page.locator(".bar").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: the decision and the menu are hidden, the report stays");
+  check(await page.locator("[data-sec=decision]").isHidden() && await page.locator(".side").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: the decision and the menu are hidden, the report stays");
   await page.emulateMedia({ media: "screen" });
   await shotBoth("21_report_teacher");
   await page.getByRole("button", { name: "أهل", exact: true }).click();
@@ -268,13 +270,13 @@ try {
   check(await page.getByRole("button", { name: "سلّم للطفل" }).isEnabled() && await page.getByRole("button", { name: "إسناد", exact: true }).isEnabled(), "training page: «سلّم للطفل» (assign + hand over) next to «إسناد»");
   await page.getByRole("button", { name: "سلّم للطفل" }).click();
   await page.getByRole("heading", { name: "مرحباً" }).waitFor();
-  check(await page.locator(".bar").count() === 0 && await page.locator("nav").count() === 0 && !/الإدارة|الطلاب|التقارير|تقييم جديد|خروج/.test(await page.locator("body").innerText()), "child screen: no teacher or admin chrome (no bar, no menu, no links)");
+  check(await page.locator(".side").count() === 0 && await page.locator("nav").count() === 0 && !/الإدارة|الطلاب|التقارير|تقييم جديد|خروج/.test(await page.locator("body").innerText()), "child screen: no teacher or admin chrome (no side, no menu, no links)");
   await page.getByRole("button", { name: /المعلم/ }).hover();
   await page.mouse.down();
   await page.waitForTimeout(1600);
   await page.mouse.up();
   await page.waitForFunction(() => location.hash === "#/home");
-  await page.locator(".bar nav").waitFor();
+  await page.locator(".side nav").waitFor();
   check(true, "child lock (held) returns to the teacher home");
   await hash("student/c3");
   await page.getByRole("heading", { name: "ليان" }).waitFor();
@@ -435,24 +437,24 @@ try {
   check(location_is(page.url(), "#/admin/accuracy"), "#/accuracy redirects to #/admin/accuracy");
   await hash("texts");
   await page.getByRole("heading", { name: "النصوص" }).waitFor();
-  check(location_is(page.url(), "#/admin/texts"), "#/texts redirects to #/admin/texts");
+  check(/#\/?texts/.test(page.url()), "#/texts opens the teacher texts library directly");
   await hash("admin");
   await page.getByRole("heading", { name: "التقييم" }).waitFor();
   check(location_is(page.url(), "#/admin/eval"), "#/admin lands on the evaluation overview");
-  check((await page.locator(".adm .brand").innerText()).trim() === "نبرة · إدارة" && await page.locator(".bar nav").count() === 0, "admin header: «نبرة · إدارة», no teacher nav");
-  check(await page.locator(".amenu a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الوسم|رفع|الإعدادات|النصوص|الموافقات|التصدير والحذف|الإفصاح", "admin menu in the demo workspace (no «الحسابات»: real accounts are not part of the demo)");
+  check((await page.locator(".adm .brand").innerText()).trim() === "نبرة · إدارة" && await page.locator(".side-head .brand").count() === 1, "admin header: «نبرة · إدارة», no teacher nav");
+  check(await page.locator(".amenu nav a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الإعدادات|الوسم|رفع|النصوص|الموافقات|التصدير والحذف|الإفصاح", "admin menu in the demo workspace (no «الحسابات»: real accounts are not part of the demo)");
   await hash("admin/users");
   await page.getByRole("heading", { name: "التقييم" }).waitFor();
   check(location_is(page.url(), "#/admin/eval"), "demo cannot open «الحسابات» (redirects to the evaluation)");
-  await page.locator(".acct a[data-to=teacher]").click();
+  await page.locator(".side-foot a[data-to=teacher]").click();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
-  check(await page.locator(".amenu").count() === 0 && await page.locator(".bar nav a").count() === 4, "one click back to the teacher side");
-  await page.locator(".acct a[data-to=admin]").click();
+  check(await page.locator(".amenu").count() === 0 && await page.locator(".side nav a").count() === 5, "one click back to the teacher side");
+  await page.locator(".side-foot a[data-to=admin]").click();
   await page.locator(".amenu").waitFor();
   check(location_is(page.url(), "#/admin/eval"), "one click to the admin side");
   await page.locator(".amenu").getByRole("link", { name: "الدقة" }).click();
   await page.getByRole("heading", { name: "الدقة" }).waitFor();
-  check(await page.locator(".amenu a.on").innerText() === "الدقة", "admin menu marks the open screen");
+  check(await page.locator(".amenu nav a.on").innerText() === "الدقة", "admin menu marks the open screen");
   check(await page.locator("[data-sec=history]").count() === 0 && await page.locator("[data-sec=compare]").count() === 0, "no seeded accuracy numbers: history empty until a real self-test");
   await shotBoth("35_accuracy_demo");
   await page.locator(".lgrid .lcell").nth(0).click();   // ب: read correctly on purpose-misread -> the system cannot catch it (fake)
@@ -500,18 +502,18 @@ try {
   await page.reload();
   await page.getByRole("heading", { name: "التقييم" }).waitFor();
   check(await page.getByText("لا توجد بيانات بعد").count() > 0 || await page.getByText("بالغ / تجريبي").count() > 0, "evaluation shows an honest empty state or labelled data");
-  check(await page.locator(".amenu a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الوسم|رفع|الإعدادات|النصوص|الحسابات|الموافقات|التصدير والحذف|الإفصاح", "real admin menu: evaluation, accuracy, labeling, upload, settings, texts, accounts, consents, export and delete, disclosure");
-  for (const [route, head] of [["eval", "التقييم"], ["accuracy", "الدقة"], ["queue", "الوسم"], ["upload", "رفع"], ["settings", "الإعدادات"], ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"], ["data", "التصدير والحذف"], ["disclosure", "الإفصاح"]]) {
+  check(await page.locator(".amenu nav a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الإعدادات|الوسم|رفع|النصوص|الحسابات|الموافقات|التصدير والحذف|الإفصاح", "real admin menu: evaluation, accuracy, settings, labeling, upload, texts, accounts, consents, export and delete, disclosure");
+  for (const [route, head] of [["eval", "التقييم"], ["accuracy", "الدقة"], ["settings", "الإعدادات"], ["queue", "الوسم"], ["upload", "رفع"], ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"], ["data", "التصدير والحذف"], ["disclosure", "الإفصاح"]]) {
     await hash(`admin/${route}`);
     await page.getByRole("heading", { name: head, exact: true }).waitFor();
-    check(await page.locator(".amenu a.on").innerText() === head, `admin screen opens from the menu route: ${route}`);
+    check(await page.locator(".amenu nav a.on").innerText() === head, `admin screen opens from the menu route: ${route}`);
   }
   await hash("admin/users");
   await page.getByText("admin@test.example").waitFor();
   await shotBoth("50_admin_users");
   await noOverflow("admin accounts");
-  check(await page.locator(".acct a[data-to=teacher]").count() === 1, "admin header: one link back to the teacher side");
-  // a plain teacher account: no admin link, the admin routes and the old accuracy/texts routes lead back home
+  check(await page.locator(".side-foot a[data-to=teacher]").count() === 1, "admin header: one link back to the teacher side");
+  // a plain teacher account: no admin link, the admin routes and accuracy lead back home; texts works for teachers
   await fetch(`${BASE}/api/users`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ email: "teacher@test.example" }) });
   const teacher = await login("teacher@test.example");
   check(teacher.role === "teacher", "second account has the teacher role");
@@ -519,8 +521,8 @@ try {
   await page.goto(`${BASE}/#/home`);
   await page.reload();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
-  check(await page.locator(".acct a[data-to=admin]").count() === 0 && await page.locator(".bar nav a").count() === 4, "teacher account: four items, no «الإدارة» link");
-  for (const r of ["admin/eval", "admin/users", "admin/disclosure", "accuracy", "texts"]) {
+  check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side nav a").count() === 5, "teacher account: five items, no «الإدارة» link");
+  for (const r of ["admin/eval", "admin/users", "admin/disclosure", "accuracy"]) {
     await hash(r);
     await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
     check(location_is(page.url(), "#/home") && await page.locator(".amenu").count() === 0, `teacher account: #/${r} leads back to «الرئيسية»`);

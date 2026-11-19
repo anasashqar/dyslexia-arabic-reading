@@ -128,10 +128,22 @@ export function Library() {
           <div class="row"><Btn class="g sp" disabled={!title.trim() || !body.trim()} title={title.trim() ? "" : "اكتب عنواناً"} onClick={save}>حفظ</Btn></div>
         </div>
       )}
-      <div class="card scroll fit"><table><tbody>
-        {data && data.texts.map((t) => (
-          <tr key={t.id}><td>{t.title}</td><td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td><td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td></tr>
-        ))}
+      <div class="card scroll fit" style="padding:6px 12px"><table>
+        <thead><tr><th>العنوان</th><th>الكلمات</th><th>الحالة</th><th>معاينة</th><th /></tr></thead>
+        <tbody>
+        {data && data.texts.map((t) => {
+          const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
+          const prev = (t.tashkeel || t.body || "").slice(0, 56);
+          return (
+            <tr key={t.id}>
+              <td><b>{t.title}</b></td>
+              <td>{wc}</td>
+              <td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td>
+              <td class="muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
+              <td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td>
+            </tr>
+          );
+        })}
       </tbody></table></div>
     </div>
   );

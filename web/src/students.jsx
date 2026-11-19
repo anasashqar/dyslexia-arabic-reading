@@ -1,35 +1,41 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "./api.js";
-import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, fmtDate, go, nameOf, ok, rememberNames, toast, useLoad } from "./ui.jsx";
+import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, fmtDate, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
-// «الطلاب»: one row per child with the level in numbers. Filters match the tiles of «الرئيسية».
+// «الطلاب»: one clean table with filters and quick search.
 export const FILTERS = [["all", "الكل"], ["week", "قُيّموا هذا الأسبوع"], ["training", "يتدربون"], ["waiting", "بانتظار الطفل"]];
 
 export function Students({ filter = "all" }) {
   const [data, err, reload] = useLoad(() => api("/api/students"));
+  const [q, setQ] = useState("");
   const f = FILTERS.some(([k]) => k === filter) ? filter : "all";
   const rows = data ? data.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [data]);
   const pass = (r, k) => (k === "all" ? true : !!(r.flags && r.flags[k]));
-  const list = rows ? rows.filter((r) => pass(r, f)) : null;
+  const query = q.trim();
+  const list = rows ? rows.filter((r) => pass(r, f) && (!query || nameOf(r.code, r.name).includes(query) || (r.grade || "").includes(query))) : null;
 
   return (
     <div class="body">
-      <div class="row"><h2>الطلاب</h2><a class="btn sp" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>
+      <div class="row">
+        <h2>الطلاب</h2>
+        <a class="btn g sm sp" href="#/new"><Icon n="plus" s={16} /> طالب</a>
+      </div>
       <ErrorBox msg={err} retry={reload} />
       {!rows && !err && <Skeleton rows={3} />}
-      {rows && rows.length === 0 && <div class="empty"><Art n="empty-class" w={200} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
+      {rows && rows.length === 0 && <div class="empty"><Art n="empty-class" w={180} /><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
       {rows && rows.length > 0 && (
         <>
           <div class="row" role="group" aria-label="تصفية">
             {FILTERS.map(([k, t]) => (
-              <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>{t} <span class="tag m">{rows.filter((r) => pass(r, k)).length}</span></a>
+              <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>{t} <span class="tag m">{num(rows.filter((r) => pass(r, k)).length)}</span></a>
             ))}
+            <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث..." aria-label="بحث عن طالب" style="width:180px;min-height:36px;padding:4px 12px;margin-inline-start:auto" />
           </div>
           {list.length === 0 ? (
-            <div class="empty"><b>لا طلاب هنا</b><a class="btn" href="#/students/all">الكل</a></div>
+            <div class="empty"><b>لا طلاب هنا</b><a class="btn sm" href="#/students/all" onClick={() => setQ("")}>الكل</a></div>
           ) : (
-            <div class="card scroll fit">
+            <div class="card scroll" style="padding:6px 12px">
               <table class="stu">
                 <thead><tr>
                   <th>الطالب</th><th>الصف</th><th>الحروف</th><th title="الكلمات الصحيحة بعد مراجعتك">دقة القراءة</th><th title="كلمة في الدقيقة">السرعة</th>
@@ -44,9 +50,9 @@ export function Students({ filter = "all" }) {
                         <td><Who code={r.code} name={r.name} href={`#/student/${r.code}`} />{!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}</td>
                         <td>{r.grade || <span class="muted">—</span>}</td>
                         <td>{!L ? <span class="muted">—</span> : L.stage === "assigned" ? <span class="tag m">بانتظار الطفل</span>
-                          : <><b>{L.correct}/{L.read}</b>{L.incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}{L.auto && !L.incomplete && <span class="tag a" title="بلا مراجعتك">آلي</span>}</>}</td>
-                        <td>{A ? <><b>{A.value}٪</b>{A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}</> : <span class="muted">—</span>}</td>
-                        <td>{lv.wpm != null ? <b>{lv.wpm}</b> : <span class="muted">—</span>}</td>
+                          : <><b>{num(L.correct)}/{num(L.read)}</b>{L.incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}{L.auto && !L.incomplete && <span class="tag a" title="بلا مراجعتك">آلي</span>}</>}</td>
+                        <td>{A ? <><b>{num(A.value)}٪</b>{A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}</> : <span class="muted">—</span>}</td>
+                        <td>{lv.wpm != null ? <b>{num(lv.wpm)}</b> : <span class="muted">—</span>}</td>
                         <td>{lv.skill_id ? <span class="tag p">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
                         <td>{lv.last_ts ? fmtDate(lv.last_ts) : <span class="muted">—</span>}</td>
                         <td>{r.consent
@@ -82,16 +88,18 @@ export function NewStudent() {
     } catch (e) { toast(e.message, true); }
   };
   return (
-    <div class="body" style="max-width:520px">
+    <div class="body" style="max-width:540px">
       <h2>طالب جديد</h2>
-      <label>الاسم<input type="text" value={name} maxLength={30} autoComplete="off" onInput={(e) => setName(e.target.value)} /></label>
-      <div class="grid2">
-        <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />{bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}</label>
-        <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <label>الاسم<input type="text" value={name} maxLength={30} autoComplete="off" onInput={(e) => setName(e.target.value)} /></label>
+        <div class="grid2">
+          <label>العمر<input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />{bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}</label>
+          <label>الصف<input type="text" value={grade} maxLength={20} onInput={(e) => setGrade(e.target.value)} /></label>
+        </div>
+        <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
+        <Fold label="خيارات"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>
+        <div class="row"><Btn class="g" disabled={!agreed || bad} title={agreed ? "" : "تأكيد موافقة ولي الأمر مطلوب"} onClick={save}>حفظ</Btn><a class="btn" href="#/students">إلغاء</a></div>
       </div>
-      <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
-      <Fold label="خيارات"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>
-      <div class="row"><Btn class="g" disabled={!agreed || bad} title={agreed ? "" : "تأكيد موافقة ولي الأمر مطلوب"} onClick={save}>حفظ</Btn><a class="btn" href="#/students">إلغاء</a></div>
     </div>
   );
 }

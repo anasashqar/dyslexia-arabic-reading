@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { Art, Btn, toast } from "./ui.jsx";
+import { Art, Btn, Icon, toast } from "./ui.jsx";
 
-// Sign in with Google (allow-listed emails), or open the demo workspace (sample data, no account).
+// Platform entry portal: calm identity, clear 4-step reading loop, Google sign-in + direct demo workspace.
+const STEPS = [
+  ["1", "يقرأ الطفل", "نص أو حروف"],
+  ["2", "يؤكد المعلم", "بنقرة واحدة"],
+  ["3", "يتدرب من كلماته", "تدريب قصير"],
+  ["4", "يُقاس التحسّن", "إعادة القراءة"],
+];
+
 export default function Login({ onDone }) {
   const slot = useRef(null);
   const [cfg, setCfg] = useState(null);
@@ -30,16 +37,43 @@ export default function Login({ onDone }) {
     document.head.appendChild(sc);
   }, [cfg]);
 
+  const hasGoogle = !!(cfg && cfg.google_client_id);
+
   return (
-    <div class="pat" style="flex:1;display:flex;flex-direction:column">
-      <div style="background:var(--green);height:36px" />
+    <div class="land">
+      <header class="land-bar">
+        <span class="brand"><Art n="logo-mark" w={22} cls="invert" /> نبرة</span>
+        <span class="tag sp" style="background:rgba(255,255,255,0.18);color:#fff">منصة مساعدة لقراءة العربية</span>
+      </header>
       <div class="curve" />
-      <div class="body center" style="margin-top:6px;max-width:360px;margin-inline:auto;width:100%;gap:14px;justify-content:center">
-        <Art n="mascot-hello" w={150} />
-        <h2>نبرة</h2>
-        {cfg && cfg.google_client_id ? <div ref={slot} /> : cfg && <div class="muted">الدخول بحساب Google غير مفعّل بعد</div>}
-        <Btn class="link" onClick={demo} title="بيانات تجريبية فقط، منفصلة عن بيانات الأطفال">تجربة</Btn>
-      </div>
+
+      <main class="land-main">
+        <div class="land-hero">
+          <Art n="mascot-hello" w={144} />
+          <h1>من قراءة الطفل إلى <em>قرار المعلم</em></h1>
+          <p>قراءة بصوت الطفل، مراجعة سريعة، تدريب من كلماته، وقياس للتحسّن.</p>
+          <div class="row" style="justify-content:center;margin-top:6px">
+            {hasGoogle && <div ref={slot} />}
+            <Btn class={hasGoogle ? "lg" : "g lg"} onClick={demo} title="بيانات تجريبية فقط، منفصلة عن بيانات الأطفال">
+              <Icon n="play" s={20} /> تجربة
+            </Btn>
+          </div>
+          {cfg && !hasGoogle && <div class="muted" style="font-size:0.86rem">الدخول بحساب Google غير مفعّل بعد</div>}
+        </div>
+
+        <div class="loop-strip" aria-label="خطوات العمل">
+          {STEPS.map(([n, t, sub]) => (
+            <div class="loop-cell" key={n}>
+              <span class="loop-n">{n}</span>
+              <div><b>{t}</b><span>{sub}</span></div>
+            </div>
+          ))}
+        </div>
+      </main>
+
+      <footer class="land-foot">
+        أداة تعليمية مساعدة لقراءة العربية — المعلم صاحب القرار دائماً، بلا ادعاء تشخيصي.
+      </footer>
     </div>
   );
 }

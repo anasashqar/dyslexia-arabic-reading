@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 
 const PATHS = {
@@ -11,6 +11,9 @@ const PATHS = {
   down: '<path d="m6 9 6 6 6-6"/>',
   home: '<path d="M4 11 12 4l8 7v9H4v-9Z"/><path d="M10 20v-6h4v6"/>',
   user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   warn: '<path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4M12 17h.01"/>',
   minus: '<path d="M5 12h14"/>',
@@ -18,7 +21,7 @@ const PATHS = {
   shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
 };
-export const Icon = ({ n, s = 22 }) => (
+export const Icon = ({ n, s = 20 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PATHS[n] }} />
 );
 
@@ -34,17 +37,25 @@ export function Fold({ label, children }) {
   );
 }
 
-// Toast: one short line, auto-hides.
+// Toast: one short line, cancels any prior timer before auto-hiding.
 let pushToast = () => {};
 export const toast = (msg, err = false) => pushToast({ msg, err });
 export const ok = (msg) => pushToast({ msg, err: false, check: true });
 export function Toaster() {
   const [t, setT] = useState(null);
-  useEffect(() => { pushToast = (v) => { setT(v); setTimeout(() => setT(null), 2400); }; }, []);
+  const timer = useRef(null);
+  useEffect(() => {
+    pushToast = (v) => {
+      setT(v);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setT(null), 2400);
+    };
+    return () => clearTimeout(timer.current);
+  }, []);
   return t ? <div class={`toast ${t.err ? "err" : ""}`} role={t.err ? "alert" : "status"}>{t.check && <Icon n="chk" s={16} />} {t.msg}</div> : null;
 }
 
-export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar", { day: "numeric", month: "numeric" });
+export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric" });
 
 export const STAGE = {
   analyzed: ["يحتاج قرارك", "a"], reviewed: ["بانتظار الإسناد", "m"], assigned: ["تدريب مسند", "p"],
@@ -59,7 +70,7 @@ export const ERR = {
   intra_word_addition: "إضافة", unclear_pronunciation: "غير واضح",
 };
 
-// Unified error codes (8): the label the teacher sees and can correct. Older sessions fall back to their error type.
+// Unified error codes (8): the label the teacher sees and can correct.
 export const CODE = {
   hesitation: "تردد", omission: "حذف", self_correction: "تصحيح ذاتي", substitution: "إبدال",
   repetition: "تكرار", insertion: "إضافة", reversal: "تبديل مواضع", unclear: "غير واضح",
@@ -72,19 +83,18 @@ const TYPE_CODE = {
 };
 export const codeOf = (d) => d.code || TYPE_CODE[d.error_type] || "substitution";
 
-// Letter-sound grid: the teacher's verdict wins, otherwise the system's (an unmeasured letter is not "correct").
+// Letter-sound grid: teacher verdict wins, otherwise system's (unread is not "correct").
 export const letterUnread = (it) => it.status === "unread";
 export const letterErr = (it) => (it.teacher && it.teacher.error != null ? it.teacher.error : !letterUnread(it) && it.ok !== true);
 export const letterCode = (it) => (it.teacher && it.teacher.code) || it.code || "unclear";
 
-// Short names for the six skills (the long titles are in the plan card's tooltip)
 export const SKILL = {
   phonetic_emphatics: "تمييز الأصوات", vowel_diacritics: "الحركات والمدود", visual_dots: "النقاط والرسم",
   morphological_structure: "الصرف", omission_tracking: "الحذف والإضافة", fluency_hesitation: "الطلاقة",
 };
 export const KIND = { reading: "قراءة نص", letters: "الحروف" };
 export const DECISION = { continue: "استمر", change: "غيّر", refer: "أحِل لمختص" };
-// Status tag of a session row (profile list): the same words as the result page
+
 export const rowStatus = (r) => {
   if (r.type === "letters") {
     if (r.stage === "assigned") return ["بانتظار الطفل", "m"];
@@ -94,7 +104,9 @@ export const rowStatus = (r) => {
   if (r.stage === "analyzed" || r.pending) return [r.pending ? `يحتاج مراجعتك ${r.pending}` : "يحتاج مراجعتك", "a"];
   return r.stage === "reviewed" ? ["راجعتها", ""] : (STAGE[r.stage] || ["", "m"]);
 };
-export const num = (n) => Number(n).toLocaleString("ar");
+
+// Consistent Latin numerals across the entire UI (matches dates, percentages, and scores cleanly).
+export const num = (n) => String(Number(n));
 
 export const BAND = { high: "ثقة عالية", medium: "ثقة متوسطة", low: "ثقة منخفضة" };
 
@@ -152,9 +164,9 @@ export const ErrorBox = ({ msg, retry }) => (msg ? (
   <div class="card row" style="color:var(--amber);border-color:var(--amber)" role="alert"><span>{msg}</span>{retry && <button class="link sp" onClick={retry}>إعادة المحاولة</button>}</div>
 ) : null);
 
-// ---------- Student names: the name (with a coloured initial) is what the teacher sees; the code is only a tooltip ----------
+// ---------- Student names ----------
 let NAMES = {};
-let OWNER = null;  // the login the cache belongs to: another login (teacher, demo) starts empty
+let OWNER = null;
 const subs = new Set();
 let namesReq = null;
 const owner = () => { const t = (session.get() || {}).token || null; if (t !== OWNER) { OWNER = t; NAMES = {}; namesReq = null; } };
@@ -175,7 +187,6 @@ export function useNames() {
   return NAMES;
 }
 const codeNo = (code) => { const m = /(\d+)/.exec(code || ""); return m ? Number(m[1]) : null; };
-// the name, or «طالب N» (N from the code) when none was given
 export const nameOf = (code, name) => { owner(); return name || NAMES[code] || (codeNo(code) != null ? `طالب ${num(codeNo(code))}` : code || ""); };
 
 export function Who({ code, name, size = "", href }) {

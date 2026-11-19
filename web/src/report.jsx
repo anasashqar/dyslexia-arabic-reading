@@ -3,10 +3,9 @@ import { api, session } from "./api.js";
 import { NextBar } from "./decisions.jsx";
 import { DecisionBar } from "./result.jsx";
 import { measureRows, AUTO_TIP } from "./measures.jsx";
-import { CODE, ErrorBox, Icon, Skeleton, Who, codeOf, num, useLoad } from "./ui.jsx";
+import { CODE, ErrorBox, Icon, Skeleton, Who, codeOf, num, speak, useLoad } from "./ui.jsx";
 
-// «التقرير»: a classic printable page. Header block, measures (first vs latest), the confirmed words, the re-reading line.
-// The teacher's decision sits under the page (screen only). The parent version drops the technical columns.
+// «التقرير»: printable teacher & parent report. Parent view drops technical columns and adds calm home practice audio.
 const AFTER = { ok: "سليمة", unmeasured: "غير مقيسة" };
 
 export function Report({ sid }) {
@@ -26,13 +25,14 @@ export function Report({ sid }) {
   const re = data.rereads[0];
   const after = {};
   if (re) (re.comparisons || []).forEach((c) => { after[c.word] = c.after_status; });
-  const date = new Date(sm.created_at * 1000).toLocaleDateString("ar");
+  const date = new Date(sm.created_at * 1000).toLocaleDateString("ar-u-nu-latn");
   const rows = measureRows(sum.progress, "first");
   const anyAuto = rows.some((r) => r.last.endsWith("*") || r.from.endsWith("*"));
   const teacher = (session.get() || {}).email || "—";
   const demo = data.meta.data_origin === "demo";
   const total = re ? re.total_confirmed || 0 : 0, left = re ? Math.max(total - (re.improved_count || 0), 0) : 0;
   const words = confirmed.map((d) => d.clean_word).join("، ");
+  const refText = (res.events || []).map((e) => e.word).join(" ");
 
   return (
     <div class="body">
@@ -41,9 +41,9 @@ export function Report({ sid }) {
         <button class={`btn sm ${tab === "t" ? "sel" : ""}`} onClick={() => setTab("t")}>معلم</button>
         <button class={`btn sm ${tab === "p" ? "sel" : ""}`} onClick={() => setTab("p")}>أهل</button>
         {parent && <label class="chk sp"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>راجعه المعلم</span></label>}
-        <button class={`btn ${parent ? "" : "sp"}`} disabled={parent && !ack} onClick={() => window.print()}><Icon n="lines" s={18} /> طباعة</button></div>
+        <button class={`btn sm ${parent ? "" : "sp"}`} disabled={parent && !ack} onClick={() => window.print()}><Icon n="lines" s={16} /> طباعة</button></div>
 
-      <div class="paper fill" data-sec="paper" data-v={parent ? "parent" : "teacher"}>
+      <div class="paper" data-sec="paper" data-v={parent ? "parent" : "teacher"}>
         <div class="row"><b class="rp-title">تقرير القراءة</b>{demo && <span class="tag p">بالغ / تجريبي</span>}<span class="muted sp">نبرة</span></div>
         <table class="tbl meta" data-sec="meta"><tbody>
           <tr><th>الطالب</th><td><Who code={res.student_id} /></td><th>الصف</th><td>{sum.student.grade || "—"}</td></tr>
@@ -60,7 +60,10 @@ export function Report({ sid }) {
         {anyAuto && !parent && <div class="muted" style="font-size:.85rem">{AUTO_TIP}</div>}
 
         {parent ? (
-          <div data-sec="parent-note">قرأ الطفل اليوم جملة قصيرة.{confirmed.length ? ` اشتغلنا على ${confirmed.length === 1 ? "كلمة" : "كلمات"}: ${words}.` : " لم نحتج إلى تدريب خاص."} ننصح بقراءة قصيرة يومية معه، بلا استعجال.</div>
+          <div class="parent-note" data-sec="parent-note">
+            <div>قرأ الطفل اليوم جملة قصيرة.{confirmed.length ? ` اشتغلنا على ${confirmed.length === 1 ? "كلمة" : "كلمات"}: ${words}.` : " لم نحتج إلى تدريب خاص."} ننصح بقراءة قصيرة يومية معه، بلا استعجال.</div>
+            {refText && <div class="row no-print"><button class="btn p sm" onClick={() => speak(refText)}><Icon n="spk" s={16} /> اسمع الجملة</button></div>}
+          </div>
         ) : null}
 
         <h4>الكلمات</h4>

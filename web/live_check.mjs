@@ -10,8 +10,8 @@ p.on("response", (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url
 await p.goto(url + "/", { timeout: 60000 });
 await p.getByRole("button", { name: "تجربة" }).click({ timeout: 60000 });
 await p.getByRole("heading", { name: "الرئيسية" }).waitFor({ timeout: 90000 });
-await p.locator("a.card.dec").first().waitFor({ timeout: 30000 });  // demo inbox is never empty
-const items = await p.locator("a.card.dec").count();
+await p.locator("a.dec").first().waitFor({ timeout: 30000 });  // demo inbox is never empty
+const items = await p.locator("a.dec").count();
 await p.goto(url + "/#/students");
 await p.getByRole("heading", { name: "الطلاب" }).waitFor({ timeout: 30000 });
 await p.goto(url + "/#/student/c3");

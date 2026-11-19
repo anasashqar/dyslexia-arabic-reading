@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api } from "./api.js";
+import { api, session as authSession } from "./api.js";
 import { playClip, stopClip } from "./player.js";
 import { NextBar, refreshDecisions } from "./decisions.jsx";
-import { Art, BAND, Btn, CODE, CODES, DECISION, ERR, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, ok, opsText, toast, useLoad } from "./ui.jsx";
+import { Art, BAND, Btn, CODE, CODES, DECISION, ERR, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "./ui.jsx";
 
-// «النتيجة»: one layout for every assessment. summary line -> text chips or letter grid -> selected item -> «الخلاصة».
+// «النتيجة»: summary line -> word chips / letter grid -> selected item (auto-saved) -> «الخلاصة» with direct hand-off.
 
 function usePlayer() {
-  const ref = useRef(null); // kept for the existing <audio> slots; playback goes through player.js
+  const ref = useRef(null);
   const [playing, setPlaying] = useState(false);
   useEffect(() => stopClip, []);
   const play = (url, start, end) => {
@@ -23,14 +23,13 @@ const Head = ({ code, demo, ts }) => (
     {ts ? <span class="muted">{fmtDate(ts)}</span> : null}{demo && <span class="tag p">بالغ / تجريبي</span>}</div>
 );
 
-// score on top: «x/y», speed (reading), review status, incomplete
 function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   return (
     <div class="card row" style="gap:12px" data-sec="summary">
       <Icon n={type === "letters" ? "grid" : "lines"} s={20} /><span class="muted">{KIND[type]}</span>
       <b style="font-size:1.6rem" aria-label="الصحيح من المقروء" data-score>{score}</b>
-      {speed != null && <span class="tag m" title="كلمة في الدقيقة">{speed} ك/د</span>}
-      {(left > 0 || !incomplete) && <span class={`tag ${left ? "a" : ""}`} title={left ? "بانتظار قرارك على المعلَّم" : "راجعت كل المعلَّم"} data-status={left ? "open" : "done"}>{left ? `يحتاج مراجعتك ${left}` : "راجعتها"}</span>}
+      {speed != null && <span class="tag m" title="كلمة في الدقيقة">{num(speed)} ك/د</span>}
+      {(left > 0 || !incomplete) && <span class={`tag ${left ? "a" : ""}`} title={left ? "بانتظار قرارك على المعلَّم" : "راجعت كل المعلَّم"} data-status={left ? "open" : "done"}>{left ? `يحتاج مراجعتك ${num(left)}` : "راجعتها"}</span>}
       {incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}
       {(sets || []).map((x) => <span class="tag a" key={x.id}>{x.label}</span>)}
       {children}
@@ -38,20 +37,20 @@ function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   );
 }
 
-// the selected word or letter: listen, what the system heard, code, confidence, verdict, code change under «المزيد»
-function ItemPanel({ big, heard, heardTip, code, tags, band, canPlay, onPlay, playing, verdict, onDecide, onNext, more }) {
+function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, onPlay, playing, verdict, onDecide, onNext, more }) {
   return (
     <div class="card" style="display:flex;flex-direction:column;gap:12px" data-sec="panel">
       <div class="row"><b class="item-big">{big}</b>
         {code && <span class="tag a">{code}</span>}{tags}
         {band && <span class={`tag ${band === "low" ? "m" : ""}`} title="غير معايَرة">{BAND[band]}</span>}</div>
+      {dialectNote && <div class="muted" style="font-size:0.86rem">{dialectNote}</div>}
       <div class="row">
         {canPlay && <button class="btn p" onClick={onPlay}><Icon n="play" s={18} /> {playing ? "…" : "اسمع"}</button>}
-        <span class="muted" title={heardTip}>سمع النظام: <b>{heard || "لم يُسمع"}</b></span>
+        <span class="muted" title={heardTip}>سمع النظام: <b style="color:var(--ink)">{heard || "لم يُسمع"}</b></span>
       </div>
       <div class="row">
-        <button class={`btn ${verdict === true ? "sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={18} /> خطأ</button>
-        <button class={`btn ${verdict === false ? "sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={18} /> سليم</button>
+        <button class={`btn ${verdict === true ? "a sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={18} /> خطأ</button>
+        <button class={`btn ${verdict === false ? "g sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={18} /> سليم</button>
         <button class="btn sp" onClick={onNext}><Icon n="next" s={18} /> التالي</button>
       </div>
       <Fold label="المزيد">{more}</Fold>
@@ -66,7 +65,6 @@ const CodePicker = ({ value, onPick }) => (
   </div>
 );
 
-// one line of meaning + the next step; shown when everything is reviewed
 function Khulasa({ line, primary, secondary }) {
   return (
     <div class="card khulasa" data-sec="khulasa">
@@ -77,7 +75,6 @@ function Khulasa({ line, primary, secondary }) {
   );
 }
 
-// the teacher's call after a re-reading: continue / change / refer. Opening it also marks the re-reading results as seen (they leave the inbox).
 export function DecisionBar({ sid, session, rereads }) {
   const [dec, setDec] = useState(session.reread_decision ? session.reread_decision.decision : "");
   useEffect(() => {
@@ -94,7 +91,6 @@ export function DecisionBar({ sid, session, rereads }) {
   );
 }
 
-// the re-reading of the same sentence: before -> after, and the teacher's call
 export function RereadCard({ sid, session, rereads }) {
   const re = rereads[0];
   const total = re.total_confirmed || 0, after = Math.max(total - (re.improved_count || 0), 0);
@@ -103,8 +99,8 @@ export function RereadCard({ sid, session, rereads }) {
     <div class="card" style="display:flex;flex-direction:column;gap:10px" data-sec="reread">
       <div class="row"><h3 class="sec">إعادة القراءة</h3>
         <span class="ico-tip" tabIndex={0} aria-label="تغيّر ملحوظ لا يعني أثراً مثبتاً" title="تغيّر ملحوظ لا يعني أثراً مثبتاً: إعادة الجملة بعد التدريب مباشرة تتأثر بالذاكرة القريبة"><Icon n="info" s={16} /></span>
-        <span class="tag m">قبل {total}</span><Icon n="next" s={16} /><span class={`tag ${after < total ? "" : "a"}`}>بعد {after}</span><span class="muted">متعثرة</span>
-        {re.wcpm_before != null && re.wcpm_after != null && <span class="row" style="gap:4px" title="كلمة في الدقيقة"><span class="tag m">{re.wcpm_before}</span><Icon n="next" s={14} /><span class="tag m">{re.wcpm_after} ك/د</span></span>}</div>
+        <span class="tag m">قبل {num(total)}</span><Icon n="next" s={16} /><span class={`tag ${after < total ? "" : "a"}`}>بعد {num(after)}</span><span class="muted">متعثرة</span>
+        {re.wcpm_before != null && re.wcpm_after != null && <span class="row" style="gap:4px" title="كلمة في الدقيقة"><span class="tag m">{num(re.wcpm_before)}</span><Icon n="next" s={14} /><span class="tag m">{num(re.wcpm_after)} ك/د</span></span>}</div>
       {(re.comparisons || []).length > 0 && (
         <div class="row" style="gap:6px">{re.comparisons.map((c) => {
           const [ic, lab, cls] = ST[c.after_status] || ["x", "متعثرة", "a"];
@@ -133,6 +129,7 @@ export function Review({ sid }) {
   const [missed, setMissed] = useState([]);
   const [complete, setComplete] = useState(false);
   const [codes, setCodes] = useState({});
+  const [savedAt, setSavedAt] = useState(0);
   const [audio, playing, play] = usePlayer();
 
   useEffect(() => {
@@ -144,18 +141,50 @@ export function Review({ sid }) {
     setComplete(!!data.session.review_complete);
   }, [data]);
 
+  const res = data ? data.session : null;
+  const diags = res ? (res.diagnostics || []) : [];
+  const cur = diags[sel];
+
+  const persist = async (nextDec = dec, nextCodes = codes, nextMissed = missed, nextComplete = complete) => {
+    if (!res) return;
+    const idx = [...new Set([...Object.keys(nextDec), ...Object.keys(nextCodes)].map(Number))];
+    await api("/api/confirm", {
+      method: "POST",
+      body: {
+        session_id: sid,
+        student_id: res.student_id,
+        decisions: idx.map((k) => ({ diag_index: k, confirmed: nextDec[k], code: nextCodes[k] })),
+        missed: nextMissed,
+        review_complete: nextComplete,
+      },
+    });
+    setSavedAt(Date.now());
+    refreshDecisions();
+  };
+
+  // Keyboard shortcuts for fast teacher review (Space: listen, 1: error, 2: ok).
+  useEffect(() => {
+    if (!cur) return undefined;
+    const onKey = (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target || {}).tagName)) return;
+      if (e.code === "Space" && res.audio_url) { e.preventDefault(); play(res.audio_url, cur.play_start, cur.play_end); }
+      else if (e.key === "1") decide(true);
+      else if (e.key === "2") decide(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cur, dec, codes, missed, complete]);
+
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!data) return <div class="body"><Skeleton rows={3} /></div>;
-  const res = data.session;
-  const diags = res.diagnostics || [];
+
   const total = (res.events || []).length;
   const byEvent = {};
   diags.forEach((d) => { byEvent[d.event_index] = d; });
-  const cur = diags[sel];
   const codeFor = (d) => codes[d.diag_index] || codeOf(d);
   const curCode = cur ? codeFor(cur) : "";
   const left = diags.filter((d) => dec[d.diag_index] === undefined).length;
-  const wrong = diags.filter((d) => dec[d.diag_index] !== false).length + missed.filter((i) => !byEvent[i]).length;  // undecided flags count until you decide
+  const wrong = diags.filter((d) => dec[d.diag_index] !== false).length + missed.filter((i) => !byEvent[i]).length;
   const confirmed = diags.filter((d) => dec[d.diag_index] === true);
   const rereads = data.rereads || [];
 
@@ -166,64 +195,92 @@ export function Review({ sid }) {
   const decide = (v) => {
     const nd = { ...dec, [cur.diag_index]: v };
     setDec(nd);
+    persist(nd, codes, missed, complete).catch((e) => toast(e.message, true));
     const n = diags.findIndex((d, i) => i !== sel && nd[d.diag_index] === undefined);
-    if (n >= 0) setTimeout(() => setSel(n), 260); // move on by itself: one tap per word
+    if (n >= 0) setTimeout(() => setSel(n), 240);
   };
-  const rest = () => { const d = { ...dec }; diags.forEach((x) => { if (d[x.diag_index] === undefined) d[x.diag_index] = true; }); setDec(d); };
-  const save = async () => {
-    const idx = [...new Set([...Object.keys(dec), ...Object.keys(codes)].map(Number))];
-    await api("/api/confirm", { method: "POST", body: { session_id: sid, student_id: res.student_id, decisions: idx.map((k) => ({ diag_index: k, confirmed: dec[k], code: codes[k] })), missed, review_complete: complete } });
-    refreshDecisions();
+  const rest = () => {
+    const d = { ...dec };
+    diags.forEach((x) => { if (d[x.diag_index] === undefined) d[x.diag_index] = true; });
+    setDec(d);
+    persist(d, codes, missed, complete).catch((e) => toast(e.message, true));
   };
   const finish = (to) => async () => {
-    try { await save(); go(to); } catch (e) { toast(e.message, true); }
+    try { await persist(); go(to); } catch (e) { toast(e.message, true); }
+  };
+  const deliverNow = async () => {
+    try {
+      await persist();
+      const pr = await api(`/api/practice/${sid}`);
+      const ids = (pr.items || []).map((i) => i.item_id);
+      if (!ids.length) { go(`student/${res.student_id}`); return; }
+      await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: ids } });
+      authSession.enterChild(await api("/api/child-token", { method: "POST", body: { student_id: res.student_id, text_id: null } }));
+      go("child");
+    } catch (e) { toast(e.message, true); }
   };
   const saveOnly = async () => {
-    try { await save(); ok("حُفظ"); reload(); } catch (e) { toast(e.message, true); }
+    try { await persist(); ok("حُفظ"); reload(); } catch (e) { toast(e.message, true); }
   };
 
   return (
     <div class="body">
       <audio ref={audio} preload="none" />
       <Head code={res.student_id} demo={data.meta.data_origin === "demo"} ts={data.meta.created_at} />
-      <SummaryLine type="reading" score={`${total - wrong}/${total}`} speed={data.summary.speed_wpm} left={left} />
+      <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left}>
+        {savedAt > 0 && <span class="muted sp" style="font-size:0.82rem">حُفظ تلقائياً</span>}
+      </SummaryLine>
       {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
       <div class="cols w">
-      <div class="pane"><div class="card"><div class="row" style="gap:8px">
-        {(res.events || []).map((ev, i) => {
-          const d = byEvent[i];
-          const st = d ? (dec[d.diag_index] === undefined ? "flag" : dec[d.diag_index] ? "done" : "no") : "";
-          const isMissed = !d && missed.includes(i);
-          const click = () => (d ? setSel(diags.indexOf(d)) : mm ? setMissed(isMissed ? missed.filter((x) => x !== i) : [...missed, i]) : null);
-          return <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm ? 0 : -1}>{ev.word}</button>;
-        })}
-      </div></div></div>
-      <div class="pane">
-      {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
-      {cur && (
-        <ItemPanel big={cur.clean_word || cur.word} code={CODE[curCode]}
-          tags={<>{ERR[cur.error_type] && ERR[cur.error_type] !== CODE[curCode] && <span class="tag m">{ERR[cur.error_type]}</span>}
-            {cur.dialect_alert && <span class="tag p" title={cur.dialect_note_ar}>نطق لهجي محتمل</span>}</>}
-          band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-          canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
-          verdict={dec[cur.diag_index]} onDecide={decide} onNext={next}
-          more={<div style="display:flex;flex-direction:column;gap:8px">
-            <CodePicker value={curCode} onPick={(c) => setCodes({ ...codes, [cur.diag_index]: c })} />
-            <div class="row">
-              <button class={`btn sm ${mm ? "sel" : ""}`} aria-pressed={mm} onClick={() => setMm(!mm)} title="اضغط الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ</button>
-              <label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" checked={complete} onChange={(e) => setComplete(e.target.checked)} /><span>راجعت كل الكلمات</span></label>
+        <div class="pane">
+          <div class="card">
+            <div class="row" style="gap:8px">
+              {(res.events || []).map((ev, i) => {
+                const d = byEvent[i];
+                const v = d ? dec[d.diag_index] : undefined;
+                const st = d ? (v === undefined ? "flag" : v ? "done" : "no") : "";
+                const isMissed = !d && missed.includes(i);
+                const click = () => (d ? setSel(diags.indexOf(d)) : mm ? setMissed(isMissed ? missed.filter((x) => x !== i) : [...missed, i]) : null);
+                return (
+                  <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm ? 0 : -1}>
+                    {v === true && <Icon n="x" s={14} />}
+                    {v === false && <Icon n="chk" s={14} />}
+                    {ev.word}
+                  </button>
+                );
+              })}
             </div>
-          </div>} />
-      )}
-      <div class="row">
-        {left > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
-        <Btn class="sp" onClick={saveOnly}>حفظ</Btn>
-      </div>
-      </div>
+          </div>
+        </div>
+        <div class="pane">
+          {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
+          {cur && (
+            <ItemPanel big={cur.clean_word || cur.word} code={CODE[curCode]}
+              tags={<>{ERR[cur.error_type] && ERR[cur.error_type] !== CODE[curCode] && <span class="tag m">{ERR[cur.error_type]}</span>}
+                {cur.dialect_alert && <span class="tag p">نطق لهجي محتمل</span>}</>}
+              dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
+              band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
+              canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
+              verdict={dec[cur.diag_index]} onDecide={decide} onNext={next}
+              more={<div style="display:flex;flex-direction:column;gap:8px">
+                <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
+                <div class="row">
+                  <button class={`btn sm ${mm ? "sel" : ""}`} aria-pressed={mm} onClick={() => setMm(!mm)} title="اضغط الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ</button>
+                  <label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" checked={complete} onChange={(e) => setComplete(e.target.checked)} /><span>راجعت كل الكلمات</span></label>
+                </div>
+              </div>} />
+          )}
+          <div class="row">
+            {left > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
+            <Btn class="sp" onClick={saveOnly}>حفظ</Btn>
+          </div>
+        </div>
       </div>
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}
-          primary={confirmed.length > 0 ? <Btn class="p" onClick={finish(`assign/${sid}`)}>إسناد تدريب</Btn> : <Btn class="p" onClick={finish(`student/${res.student_id}`)}>الملف</Btn>}
+          primary={confirmed.length > 0
+            ? <><Btn class="p" onClick={finish(`assign/${sid}`)}>إسناد تدريب</Btn><Btn class="g" onClick={deliverNow}><Icon n="lock" s={18} /> سلّم للتدريب الآن</Btn></>
+            : <Btn class="p" onClick={finish(`student/${res.student_id}`)}>الملف</Btn>}
           secondary={confirmed.length > 0 ? <Btn onClick={finish(`student/${res.student_id}`)}>الملف</Btn> : <Btn onClick={finish(`assess/${res.student_id}`)}>تقييم جديد</Btn>} />
       )}
       {rereads.length > 0 && <RereadCard sid={sid} session={res} rereads={rereads} />}
@@ -271,7 +328,7 @@ export function Letters({ sid }) {
       const r = await api(`/api/probes/letters/${sid}/review`, { method: "POST", body: { decisions: [{ index, ...patch }] } });
       setRes(r.session);
       refreshDecisions();
-      if (advance) { const n = pendingAfter(r.session.items, index); if (n != null && n !== index) setTimeout(() => setSel(n), 260); }
+      if (advance) { const n = pendingAfter(r.session.items, index); if (n != null && n !== index) setTimeout(() => setSel(n), 240); }
     } catch (e) { toast(e.message, true); }
   };
   const redo = async () => {
@@ -289,32 +346,34 @@ export function Letters({ sid }) {
       {res.stage === "assigned" && <div class="card muted">بانتظار الطفل</div>}
       {res.stage === "recorded" && (
         <>
-          <SummaryLine type="letters" score={`${sm.correct}/${sm.read != null ? sm.read : sm.total}`} left={sm.pending} incomplete={sm.incomplete} sets={sm.error_sets}>
+          <SummaryLine type="letters" score={`${num(sm.correct)}/${num(sm.read != null ? sm.read : sm.total)}`} left={sm.pending} incomplete={sm.incomplete} sets={sm.error_sets}>
             {sm.incomplete && <Btn class="sm sp" onClick={redo}><Icon n="next" s={16} /> إعادة</Btn>}
           </SummaryLine>
           <div class="cols w">
-          <div class="pane">
-          <div class="lgrid" role="group" aria-label="الحروف">
-            {items.map((x) => (
-              <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterUnread(x) ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
-                title={letterUnread(x) ? "لم يُقرأ" : undefined}
-                aria-label={`${x.vocalized} ${letterUnread(x) ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
-            ))}
-          </div>
-          </div>
-          <div class="pane">
-          {it && letterUnread(it) && (
-            <div class="card row"><b class="item-big">{it.vocalized}</b><span class="tag m">لم يُقرأ</span></div>
-          )}
-          {it && !letterUnread(it) && (
-            <ItemPanel big={it.vocalized} code={letterErr(it) ? CODE[letterCode(it)] : null} band={it.band}
-              heard={it.heard} canPlay={!!res.audio_url && it.play_end > it.play_start} onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
-              verdict={it.teacher && it.teacher.error != null ? it.teacher.error : undefined}
-              onDecide={(v) => decide(it.index, { error: v }, true)}
-              onNext={() => { const n = pendingAfter(items, it.index); setSel(n != null ? n : (it.index + 1) % items.length); }}
-              more={<CodePicker value={letterErr(it) ? letterCode(it) : ""} onPick={(c) => decide(it.index, letterErr(it) ? { code: c } : { code: c, error: true })} />} />
-          )}
-          </div>
+            <div class="pane">
+              <div class="card">
+                <div class="lgrid" role="group" aria-label="الحروف">
+                  {items.map((x) => (
+                    <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterUnread(x) ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
+                      title={letterUnread(x) ? "لم يُقرأ" : undefined}
+                      aria-label={`${x.vocalized} ${letterUnread(x) ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              {it && letterUnread(it) && (
+                <div class="card row"><b class="item-big">{it.vocalized}</b><span class="tag m">لم يُقرأ</span></div>
+              )}
+              {it && !letterUnread(it) && (
+                <ItemPanel big={it.vocalized} code={letterErr(it) ? CODE[letterCode(it)] : null} band={it.band}
+                  heard={it.heard} canPlay={!!res.audio_url && it.play_end > it.play_start} onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
+                  verdict={it.teacher && it.teacher.error != null ? it.teacher.error : undefined}
+                  onDecide={(v) => decide(it.index, { error: v }, true)}
+                  onNext={() => { const n = pendingAfter(items, it.index); setSel(n != null ? n : (it.index + 1) % items.length); }}
+                  more={<CodePicker value={letterErr(it) ? letterCode(it) : ""} onPick={(c) => decide(it.index, letterErr(it) ? { code: c } : { code: c, error: true })} />} />
+              )}
+            </div>
           </div>
           {done && (
             <Khulasa line={line}
@@ -342,17 +401,19 @@ export function Reports() {
       <h2>التقارير</h2>
       <ErrorBox msg={err} />
       {!data && !err && <Skeleton rows={3} />}
-      {data && rows.length === 0 && <div class="empty"><Art n="empty-data" w={200} /><b>لا توجد بيانات بعد</b></div>}
-      <div class="fit" style="display:flex;flex-direction:column;gap:10px">
-        {rows.map((x) => (
-          <a class="card row" style="text-decoration:none;color:inherit" href={`#/report/${x.id}`} key={x.id}>
-            <Who code={x.student_id} name={x.name} /><span class="muted">{fmtDate(x.created_at)}</span>
-            {x.accuracy != null && <span class="tag m">{x.accuracy}٪</span>}
-            {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
-            <span class="sp"><Icon n="next" s={18} /></span>
-          </a>
-        ))}
-      </div>
+      {data && rows.length === 0 && <div class="empty"><Art n="empty-data" w={180} /><b>لا توجد بيانات بعد</b></div>}
+      {rows.length > 0 && (
+        <div style="display:flex;flex-direction:column;gap:10px">
+          {rows.map((x) => (
+            <a class="card row" style="text-decoration:none;color:inherit" href={`#/report/${x.id}`} key={x.id}>
+              <Who code={x.student_id} name={x.name} /><span class="muted">{fmtDate(x.created_at)}</span>
+              {x.accuracy != null && <span class="tag m">{num(x.accuracy)}٪</span>}
+              {x.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
+              <span class="sp"><Icon n="next" s={18} /></span>
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

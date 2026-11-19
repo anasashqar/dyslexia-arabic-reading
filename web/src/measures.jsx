@@ -3,7 +3,7 @@ import { fmtDate, num } from "./ui.jsx";
 // The three measures as a plain table: letters (x/20), reading accuracy (%), speed (words/min).
 // Used by the profile (latest vs previous) and the report (first vs latest). Values with no teacher review yet carry «*».
 const r1 = (x) => Math.round(x * 10) / 10;
-const delta = (d, unit = "") => (d === 0 ? "٠" : `${d > 0 ? "+" : "−"}${num(r1(Math.abs(d)))}${unit}`);
+const delta = (d, unit = "") => (d === 0 ? "0" : `${d > 0 ? "+" : "−"}${num(r1(Math.abs(d)))}${unit}`);
 
 const MEASURES = [
   { id: "letters", label: "الحروف", pts: (pr) => pr.letters, show: (p) => `${num(p.correct)}/${num(p.read)}`,
@@ -14,7 +14,6 @@ const MEASURES = [
 
 const cell = (m, p) => (p ? `${m.show(p)}${p.auto ? " *" : ""}` : "—");
 
-// mode "prev": [the one before the latest, the latest]; mode "first": [the first, the latest]
 export function measureRows(pr, mode = "prev") {
   return MEASURES.map((m) => {
     const a = m.pts(pr);
@@ -26,16 +25,20 @@ export function measureRows(pr, mode = "prev") {
 
 export const AUTO_TIP = "* بلا مراجعتك بعد";
 
-// profile: «المقياس | آخر قياس | السابق | التغيّر | التاريخ»
 export function MeasureTable({ pr }) {
+  const rows = measureRows(pr);
+  const anyAuto = rows.some((r) => r.last.endsWith("*") || r.from.endsWith("*"));
   return (
-    <table class="tbl" data-sec="measures">
-      <thead><tr><th>المقياس</th><th title={AUTO_TIP}>آخر قياس</th><th>السابق</th><th>التغيّر</th><th>التاريخ</th></tr></thead>
-      <tbody>
-        {measureRows(pr).map((r) => (
-          <tr key={r.id} data-m={r.id}><td><b>{r.label}</b></td><td data-c="last">{r.last}</td><td>{r.from}</td><td><bdi dir="ltr">{r.change}</bdi></td><td>{r.ts ? fmtDate(r.ts) : "—"}</td></tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <table class="tbl" data-sec="measures">
+        <thead><tr><th>المقياس</th><th title={AUTO_TIP}>آخر قياس</th><th>السابق</th><th>التغيّر</th><th>التاريخ</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} data-m={r.id}><td><b>{r.label}</b></td><td data-c="last">{r.last}</td><td>{r.from}</td><td><bdi dir="ltr">{r.change}</bdi></td><td>{r.ts ? fmtDate(r.ts) : "—"}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {anyAuto && <div class="muted" style="font-size:.82rem;margin-top:6px">{AUTO_TIP}</div>}
+    </>
   );
 }
