@@ -57,6 +57,9 @@ function sessionBadge(x) {
 }
 
 function practicalStepLine(d, stg, confirmedErrors) {
+  if (!(d.sessions || []).length) {
+    return "لم يُجرَ تقييم بعد — ابدأ بقياس الحروف أو قراءة نص قصير لتحديد نقطة البداية.";
+  }
   const topErr = confirmedErrors[0];
   if (stg.idx === 1) {
     return "لديك قراءة بانتظار المراجعة — راجِع الكلمات المعلَّمة لتوليد تدريب مخصص من كلمات الطالب.";
@@ -78,8 +81,8 @@ function practicalStepLine(d, stg, confirmedErrors) {
 }
 
 export function Profile({ code }) {
-  const [d, err, reload] = useLoad(() => api(`/api/students/${code}/summary`), [code]);
-  const [skills] = useLoad(() => api(`/api/student/${code}`), [code]);
+  const [d, err, reload] = useLoad(`/api/students/${code}/summary`, [code]);
+  const [skills] = useLoad(`/api/student/${code}`, [code]);
   const [editingName, setEditingName] = useState(false);
   const [nm, setNm] = useState("");
   const [tab, setTab] = useState("sum");
@@ -129,6 +132,7 @@ export function Profile({ code }) {
   const firstLet = pr.letters.length ? pr.letters[0] : null;
   const lastLet = pr.letters.length ? pr.letters[pr.letters.length - 1] : null;
   const latestReread = pr.rereads.length ? pr.rereads[pr.rereads.length - 1] : null;
+  const hasSessions = (d.sessions || []).length > 0;
 
   return (
     <div class="body">
@@ -150,32 +154,64 @@ export function Profile({ code }) {
           )}
           {me.grade && <span class="tag m">الصف {me.grade}</span>}
           {!me.consent && <span class="tag a">موافقة ناقصة</span>}
-          <div class="row sp">
-            {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={15} /> تقرير</a>}
-            {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
-              ? <a class="btn sm" href={`#/assess/${code}`}><Icon n="play" s={15} /> تقييم جديد</a>
-              : <button class="btn sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={15} /> تقييم جديد</button>)}
-          </div>
+          {hasSessions && (
+            <div class="row sp">
+              {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={15} /> تقرير</a>}
+              {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
+                ? <a class="btn sm" href={`#/assess/${code}`}><Icon n="play" s={15} /> تقييم جديد</a>
+                : <button class="btn sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={15} /> تقييم جديد</button>)}
+            </div>
+          )}
         </div>
-        <div class="row" style="gap:10px">
-          <div class="stepper" style="flex:1;min-width:260px" aria-label="المرحلة الحالية">
-            {CYCLE.map((l, i) => (
-              <>
-                <div class={`st-it ${i < stg.idx ? "done" : i === stg.idx ? "now" : ""}`} key={l}>
-                  <span class="st-d">{i < stg.idx ? "✓" : num(i + 1)}</span>
-                  <span>{l}</span>
-                </div>
-                {i < CYCLE.length - 1 && <div class={`st-l ${i < stg.idx ? "done" : ""}`} />}
-              </>
-            ))}
+        {hasSessions && (
+          <div class="row" style="gap:10px">
+            <div class="stepper" style="flex:1;min-width:260px" aria-label="المرحلة الحالية">
+              {CYCLE.map((l, i) => (
+                <>
+                  <div class={`st-it ${i < stg.idx ? "done" : i === stg.idx ? "now" : ""}`} key={l}>
+                    <span class="st-d">{i < stg.idx ? "✓" : num(i + 1)}</span>
+                    <span>{l}</span>
+                  </div>
+                  {i < CYCLE.length - 1 && <div class={`st-l ${i < stg.idx ? "done" : ""}`} />}
+                </>
+              ))}
+            </div>
+            {me.consent && stg.act && <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>}
           </div>
-          {me.consent && stg.act && <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>}
-        </div>
+        )}
       </div>
 
-      <div class="tabs" role="tablist" aria-label="الملف">
-        {TABS.map(([k, t]) => <button class={`tab ${tab === k ? "on" : ""}`} key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>{t}</button>)}
-      </div>
+      {!hasSessions ? (
+        <div class="card empty-profile" data-sec="empty-profile">
+          <div class="row" data-sec="screening" style="justify-content:center;gap:8px">
+            <PriorityTag screening={scr} />
+            {scr.sensory_alert && <span class="tag a">تحقق من السمع والبصر</span>}
+          </div>
+          <h3>لم يُجرَ تقييم قراءة بعد</h3>
+          <p class="muted">ابدأ بأول قياس (الحروف أو قراءة نص قصير) لتظهر خريطة المهارات وخطة التدريب.</p>
+          <div class="row" style="justify-content:center;gap:10px;margin-top:4px">
+            {me.consent
+              ? <a class="btn g lg" href={`#/assess/${code}`}><Icon n="play" s={18} /> ابدأ التقييم الأول</a>
+              : <button class="btn g lg" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={18} /> ابدأ التقييم الأول</button>}
+            <button type="button" class="btn" onClick={() => setEditIntake(!editIntake)}>
+              {editIntake ? "إغلاق بطاقة البداية" : "بطاقة البداية"}
+            </button>
+          </div>
+          {editIntake && (
+            <div class="empty-intake">
+              <IntakeFields value={draftIntake || d.intake || EMPTY_INTAKE()} onChange={setDraftIntake} />
+              <div class="row" style="margin-top:10px">
+                <Btn class="g sm" onClick={saveIntake}>حفظ البطاقة</Btn>
+                <button type="button" class="btn sm" onClick={() => { setDraftIntake(d.intake); setEditIntake(false); }}>إلغاء</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div class="tabs" role="tablist" aria-label="الملف">
+            {TABS.map(([k, t]) => <button class={`tab ${tab === k ? "on" : ""}`} key={k} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => setTab(k)}>{t}</button>)}
+          </div>
 
       {tab === "sum" && (
         <div class="cols w profile-sum" data-sec="summary" role="tabpanel">
@@ -312,6 +348,8 @@ export function Profile({ code }) {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

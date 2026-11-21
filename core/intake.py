@@ -17,7 +17,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-GRADES = ("روضة", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس")
+# Early-screening primary grades (IDA / MTSS K-3 + Grade 4 bridge): fixed controlled list.
+GRADES = ("روضة", "الأول", "الثاني", "الثالث", "الرابع")
 
 DIALECTS = {
     "gulf": "خليجية",
@@ -143,6 +144,8 @@ def screening_priority(intake: Optional[Dict[str, Any]], summary: Dict[str, Any]
         tier, label = "priority", "أولوية مختص"
     elif len(flags) >= 2 or reading_struggle or (bg_risk >= 1 and len(flags) >= 1):
         tier, label = "watch", "دعم صفي"
+    elif acc is None and let_pct is None:
+        tier, label = "unmeasured", "بانتظار التقييم الأول"
     else:
         tier, label = "normal", "متابعة عادية"
 

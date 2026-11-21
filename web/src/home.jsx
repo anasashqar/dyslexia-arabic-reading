@@ -1,50 +1,61 @@
 import { useEffect } from "preact/hooks";
-import { api } from "./api.js";
 import { LABEL, HINT, ago, refreshDecisions } from "./decisions.jsx";
 import { Art, ErrorBox, Icon, SKILL, Skeleton, Who, num, rememberNames, useLoad } from "./ui.jsx";
 
-// «الرئيسية»: one unified metrics strip + two calm panels (decisions inbox & class skill summary).
-const TILES = [["all", "الطلاب", "user"], ["week", "قُيّموا هذا الأسبوع", "chk"], ["training", "يتدربون", "grid"], ["waiting", "بانتظار الطفل", "lock"]];
+// «الرئيسية»: MTSS/RTI classroom tier breakdown (IDA) + teacher inbox + subskill small-group clustering.
+const TIERS = [
+  ["priority", "أولوية مختص", "مراجعة مكثّفة", "p"],
+  ["watch", "دعم صفي", "تدريب موجَّه", "a"],
+  ["normal", "متابعة عادية", "ضمن الصف", "g"],
+  ["unmeasured", "لم يُقَس بعد", "بانتظار البداية", "m"],
+];
 
 export function Home() {
-  const [dec, derr, reload] = useLoad(() => api("/api/decisions"));
-  const [stu] = useLoad(() => api("/api/students"));
+  const [dec, derr, reload] = useLoad("/api/decisions");
+  const [stu] = useLoad("/api/students");
   useEffect(() => {
     const f = () => { if (!document.hidden) reload(); };
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
   useEffect(() => { if (dec) refreshDecisions(); }, [dec]);
+
   const items = dec ? dec.items : null;
   const rows = stu ? stu.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [stu]);
-  const count = (k) => (rows ? (k === "all" ? rows.length : rows.filter((r) => r.flags && r.flags[k]).length) : null);
 
-  // Real class-level skill distribution derived solely from stored student summaries.
-  const skillCounts = {};
+  const tierCount = (t) => (rows ? rows.filter((r) => (r.screening || {}).tier === t).length : null);
+
+  // MTSS subskill small-group clustering: groups students sharing the same weak reading skill for targeted instruction.
+  const groupsMap = {};
   (rows || []).forEach((r) => {
     const sk = r.level && r.level.skill_id;
-    if (sk) skillCounts[sk] = (skillCounts[sk] || 0) + 1;
+    if (!sk) return;
+    if (!groupsMap[sk]) groupsMap[sk] = [];
+    groupsMap[sk].push(r);
   });
-  const skillList = Object.entries(skillCounts).sort((a, b) => b[1] - a[1]);
-  const measuredAcc = (rows || []).map((r) => r.level && r.level.accuracy && r.level.accuracy.value).filter((v) => v != null);
-  const avgAcc = measuredAcc.length ? Math.round(measuredAcc.reduce((a, b) => a + b, 0) / measuredAcc.length) : null;
+  const skillGroups = Object.entries(groupsMap).sort((a, b) => b[1].length - a[1].length);
 
   return (
     <div class="body">
       <div class="row">
         <h2>الرئيسية</h2>
-        <div class="row sp">
-          <a class="btn sm" href="#/new"><Icon n="plus" s={16} /> طالب</a>
+        <div class="row sp" style="gap:8px">
+          <a class="btn sm" href="#/classrooms"><Icon n="grid" s={15} /> الصفوف</a>
+          <a class="btn g sm" href="#/new"><Icon n="plus" s={16} /> إضافة طالب</a>
         </div>
       </div>
 
       {(!rows || rows.length > 0) && (
-        <div class="tiles">
-          {TILES.map(([k, t, ic]) => (
-            <a class="tile" href={`#/students/${k}`} data-k={k} key={k}>
-              <span class="tile-n">{count(k) == null ? "…" : num(count(k))}</span>
-              <span class="tile-t"><Icon n={ic} s={15} /> {t}</span>
+        <div class="rti-tiles" aria-label="مستويات الدعم في الصف">
+          {TIERS.map(([k, title, sub, tone]) => (
+            <a class={`rti-tile ${tone}`} href={`#/students/${k}`} data-k={k} key={k}>
+              <div class="rti-top">
+                <span class="rti-n">{tierCount(k) == null ? "…" : num(tierCount(k))}</span>
+                <span class={`rti-dot ${tone}`} aria-hidden="true" />
+              </div>
+              <b>{title}</b>
+              <span class="muted">{sub}</span>
             </a>
           ))}
         </div>
@@ -54,13 +65,17 @@ export function Home() {
         <div class="pane">
           <div class="card">
             <div class="row" style="margin-bottom:8px">
-              <h3 class="sec">ينتظرك</h3>
+              <h3 class="sec">ينتظر قرارك</h3>
               {items && items.length > 0 && <span class="tag a">{num(items.length)}</span>}
             </div>
             <ErrorBox msg={derr} retry={reload} />
             {!items && !derr && <Skeleton rows={2} />}
             {items && items.length === 0 && (
-              <div class="empty"><Art n="empty-data" w={140} /><b>لا قرارات</b><a class="btn g sm" href="#/assess"><Icon n="plus" s={16} /> تقييم جديد</a></div>
+              <div class="empty">
+                <Art n="empty-data" w={120} />
+                <b>لا قرارات معلّقة</b>
+                <a class="btn g sm" href="#/students"><Icon n="user" s={16} /> اختر طالباً للتقييم</a>
+              </div>
             )}
             {items && items.length > 0 && (
               <div class="dec-list">
@@ -82,23 +97,36 @@ export function Home() {
         <div class="pane">
           <div class="card">
             <div class="row" style="margin-bottom:10px">
-              <h3 class="sec">الصف</h3>
-              {avgAcc != null && <span class="tag">متوسط الدقة {num(avgAcc)}٪</span>}
-              <a class="link sp" href="#/students/all">الكل <Icon n="next" s={15} /></a>
+              <h3 class="sec">مجموعات الدعم الصغيرة</h3>
+              <a class="link sp" href="#/students/all">كل الطلاب <Icon n="next" s={15} /></a>
             </div>
             {rows && rows.length === 0 && (
-              <div class="empty"><Art n="empty-class" w={140} /><b>لا طلاب بعد</b><a class="btn g sm" href="#/new"><Icon n="plus" s={16} /> طالب</a></div>
+              <div class="empty">
+                <Art n="empty-class" w={120} />
+                <b>لا طلاب بعد</b>
+                <a class="btn g sm" href="#/new"><Icon n="plus" s={16} /> إضافة طالب</a>
+              </div>
             )}
-            {rows && rows.length > 0 && skillList.length === 0 && (
-              <div class="muted" style="padding:10px 0">تظهر المهارات المستهدفة بعد أول مراجعة.</div>
+            {rows && rows.length > 0 && skillGroups.length === 0 && (
+              <div class="muted" style="padding:10px 0">
+                تُجمَّع المجموعات تلقائياً بعد تأكيد أخطاء القراءة لمساعدتك في تدريب الطلاب ذوي الصعوبة المشتركة.
+              </div>
             )}
-            {rows && rows.length > 0 && skillList.length > 0 && (
-              <div>
-                {skillList.map(([sk, n]) => (
-                  <div class="sbar" key={sk}>
-                    <span>{SKILL[sk] || sk}</span>
-                    <div class="sbar-t"><i class={n >= 2 ? "low" : ""} style={`width:${Math.round((n / rows.length) * 100)}%`} /></div>
-                    <b>{num(n)}</b>
+            {rows && rows.length > 0 && skillGroups.length > 0 && (
+              <div class="grp-list">
+                {skillGroups.map(([sk, members]) => (
+                  <div class="grp-item" key={sk}>
+                    <div class="row" style="gap:8px">
+                      <b>{SKILL[sk] || sk}</b>
+                      <span class="tag m sp">{num(members.length)} {members.length === 1 ? "طالب" : "طلاب"}</span>
+                    </div>
+                    <div class="grp-chips">
+                      {members.map((m) => (
+                        <a class="grp-chip" href={`#/student/${m.code}`} key={m.code}>
+                          <Who code={m.code} name={m.name} size="sm" />
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

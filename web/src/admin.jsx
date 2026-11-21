@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, session } from "./api.js";
-import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, nameOf, num, ok, toast, useLoad } from "./ui.jsx";
+import { refreshDecisions } from "./decisions.jsx";
+import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, go, nameOf, num, ok, toast, useLoad } from "./ui.jsx";
 
 const Err = ErrorBox;
 
@@ -157,8 +158,9 @@ const PLAIN_DISCLOSURE = [
   },
 ];
 
-export function AdminDisclosure() {
-  const [data] = useLoad(() => api("/api/disclosure"));
+export function AdminDisclosure({ onReset }) {
+  const [data] = useLoad("/api/disclosure");
+  const isDemo = (session.get() || {}).ws === "demo";
   const items = (data && data.models_and_libraries ? data.models_and_libraries : [])
     .filter((m) => !/camel|areta/i.test(m.name || ""))
     .map((m) => {
@@ -169,11 +171,22 @@ export function AdminDisclosure() {
         tech: m.name,
       };
     });
+
+  const clearDemo = async () => {
+    try {
+      await api("/api/reset", { method: "POST", body: {} });
+      ok("تم مسح البيانات التجريبية وإعادتها لحالة البداية");
+      refreshDecisions();
+      go("home");
+      if (onReset) onReset();
+    } catch (e) { toast(e.message, true); }
+  };
+
   return (
     <div class="body" style="max-width:860px">
       <div class="row">
-        <h2>إفصاح تقني</h2>
-        <span class="muted sp" style="font-size:0.84rem">أدوات مساعدة للمعلم — بلا ادعاء تشخيصي أو علاجي</span>
+        <h2>عن نبرة</h2>
+        <span class="muted sp" style="font-size:0.84rem">أداة مساعدة لمربي الصف — بلا ادعاء تشخيصي أو علاجي</span>
       </div>
       <div class="disc-list">
         {items.map((it) => (
@@ -184,13 +197,26 @@ export function AdminDisclosure() {
           </div>
         ))}
       </div>
+      {isDemo && (
+        <div class="card row" style="border-color:rgba(180,83,9,0.35);background:var(--amber-soft)">
+          <div>
+            <b>مسح البيانات التجريبية</b>
+            <div class="muted" style="font-size:0.84rem">يعيد المساحة التجريبية إلى حالة البداية الافتراضية دون المساس بأي بيانات حقيقية.</div>
+          </div>
+          <span class="sp">
+            <ConfirmBtn class="btn sm a" confirmLabel="تأكيد المسح؟" onConfirm={clearDemo}>
+              <Icon n="trash" s={15} /> مسح
+            </ConfirmBtn>
+          </span>
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------- texts library ---------- */
 export function Library() {
-  const [data, err, reload] = useLoad(() => api("/api/texts"));
+  const [data, err, reload] = useLoad("/api/texts");
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");

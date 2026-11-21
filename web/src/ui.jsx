@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, session } from "./api.js";
+import { api, peekCache, session } from "./api.js";
 
 const PATHS = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>',
@@ -21,6 +21,7 @@ const PATHS = {
   shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
   pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
 };
 export const Icon = ({ n, s = 20 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PATHS[n] }} />
@@ -159,17 +160,27 @@ export function ConfirmBtn({ onConfirm, children, confirmLabel = "تأكيد؟",
   );
 }
 
-export function useLoad(fn, deps = []) {
-  const [data, setData] = useState(null);
+export function useLoad(fnOrPath, deps = []) {
+  const isPath = typeof fnOrPath === "string";
+  const initial = isPath ? peekCache(fnOrPath) : null;
+  const [data, setData] = useState(initial);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
   useEffect(() => {
     let live = true;
     setErr("");
-    fn().then((d) => live && setData(d)).catch((e) => live && setErr(e.message));
+    if (isPath) {
+      const cached = peekCache(fnOrPath);
+      if (cached !== null) setData(cached);
+    }
+    const req = isPath ? api(fnOrPath) : fnOrPath();
+    req.then((d) => live && setData(d)).catch((e) => {
+      if (!live) return;
+      if (!isPath || peekCache(fnOrPath) === null) setErr(e.message);
+    });
     return () => { live = false; };
-  }, [...deps, n]);
-  return [data, err, () => setN(n + 1)];
+  }, [...deps, isPath ? fnOrPath : "", n]);
+  return [data, err, () => setN((x) => x + 1)];
 }
 
 export const Skeleton = ({ rows = 3 }) => (

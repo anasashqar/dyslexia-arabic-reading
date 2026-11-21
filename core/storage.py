@@ -31,7 +31,8 @@ _CODE_RE = re.compile(r"^c\d{1,4}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL, name TEXT);
+CREATE TABLE IF NOT EXISTS classrooms(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, grade TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS students(code TEXT PRIMARY KEY, age INTEGER, grade TEXT, created_at INTEGER NOT NULL, name TEXT, classroom_id INTEGER);
 CREATE TABLE IF NOT EXISTS student_intake(student TEXT PRIMARY KEY, home_dialect TEXT DEFAULT '',
   vision_hearing TEXT DEFAULT 'unknown', schooling TEXT DEFAULT 'regular', family_history INTEGER DEFAULT 0,
   speech_delay INTEGER DEFAULT 0, teacher_flags TEXT DEFAULT '[]', notes TEXT DEFAULT '', updated_at INTEGER NOT NULL);
@@ -100,17 +101,23 @@ class Store:
             self.db.execute("ALTER TABLE students ADD COLUMN name TEXT")
         except sqlite3.OperationalError:
             pass
+        try:  # older databases: optional classroom assignment
+            self.db.execute("ALTER TABLE students ADD COLUMN classroom_id INTEGER")
+        except sqlite3.OperationalError:
+            pass
         self.db.commit()
         self._trackers: Dict[str, SkillTracker] = {}
         self._seen: Dict[str, set] = {}
         self._load_trackers()
         self._seed_texts()
-        if ws == "demo" and not self.students():
-            for code in DEMO_STUDENTS:
-                self._insert_student(code, None, "", ["demo"], "system")
         if ws == "demo":
+            default_cid = self._ensure_demo_classroom()
+            if not self.students():
+                for code in DEMO_STUDENTS:
+                    self._insert_student(code, None, "الثاني", ["demo"], "system", classroom_id=default_cid)
             for code, nm in DEMO_NAMES.items():  # only fills a missing name; never overwrites a rename
                 self.db.execute("UPDATE students SET name=? WHERE code=? AND name IS NULL", (nm, code))
+            self.db.execute("UPDATE students SET classroom_id=?, grade=CASE WHEN grade='' OR grade IS NULL THEN 'الثاني' ELSE grade END WHERE classroom_id IS NULL", (default_cid,))
             self.db.commit()
             self._seed_demo_intakes()
             self._seed_demo_probe()
@@ -248,6 +255,52 @@ class Store:
             self._seen[student] = set()
             self.save_tracker(student)
 
+    # ---- classrooms ----
+    def _ensure_demo_classroom(self) -> int:
+        row = self.db.execute("SELECT id FROM classrooms ORDER BY id LIMIT 1").fetchone()
+        if row:
+            return int(row["id"])
+        cur = self.db.execute(
+            "INSERT INTO classrooms(name, grade, created_at) VALUES(?, ?, ?)",
+            ("الثاني أ", "الثاني", int(time.time())),
+        )
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def classrooms(self) -> List[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT id, name, grade, created_at FROM classrooms ORDER BY id").fetchall()
+            return [{"id": int(r["id"]), "name": r["name"], "grade": r["grade"], "created_at": r["created_at"]} for r in rows]
+
+    def get_classroom(self, cid: int) -> Optional[dict]:
+        with self.lock:
+            r = self.db.execute("SELECT id, name, grade, created_at FROM classrooms WHERE id=?", (int(cid),)).fetchone()
+            return {"id": int(r["id"]), "name": r["name"], "grade": r["grade"], "created_at": r["created_at"]} if r else None
+
+    def create_classroom(self, name: str, grade: str = "الثاني") -> dict:
+        from core.intake import GRADES
+
+        clean_name = " ".join((name or "").split())[:30]
+        if not clean_name:
+            raise ValueError("اسم الصف مطلوب")
+        clean_grade = (grade or "").strip()
+        if clean_grade not in GRADES:
+            clean_grade = "الثاني"
+        now = int(time.time())
+        with self.lock:
+            cur = self.db.execute(
+                "INSERT INTO classrooms(name, grade, created_at) VALUES(?, ?, ?)",
+                (clean_name, clean_grade, now),
+            )
+            self._commit()
+            return self.get_classroom(int(cur.lastrowid))  # type: ignore[return-value]
+
+    def delete_classroom(self, cid: int) -> None:
+        with self.lock:
+            self.db.execute("UPDATE students SET classroom_id=NULL WHERE classroom_id=?", (int(cid),))
+            self.db.execute("DELETE FROM classrooms WHERE id=?", (int(cid),))
+            self._commit()
+
     # ---- students and consent ----
     def _consent_row(self, code: str) -> Optional[sqlite3.Row]:
         return self.db.execute(
@@ -256,11 +309,18 @@ class Store:
 
     def _student_dict(self, row: sqlite3.Row) -> dict:
         c = self._consent_row(row["code"])
+        cid = row["classroom_id"] if "classroom_id" in row.keys() else None
+        cname = ""
+        if cid is not None:
+            cr = self.db.execute("SELECT name FROM classrooms WHERE id=?", (cid,)).fetchone()
+            cname = cr["name"] if cr else ""
         return {
             "code": row["code"],
             "age": row["age"],
             "grade": row["grade"],
             "name": row["name"] or "",
+            "classroom_id": int(cid) if cid is not None else None,
+            "classroom_name": cname,
             "created_at": row["created_at"],
             "consent": c is not None,
             "consent_scopes": json.loads(c["scopes"]) if c else [],
@@ -294,11 +354,12 @@ class Store:
     def clean_name(name: Optional[str]) -> str:
         return " ".join((name or "").split())[:NAME_MAX]
 
-    def _insert_student(self, code: Optional[str], age: Optional[int], grade: str, scopes: List[str], by: str, name: str = "") -> dict:
+    def _insert_student(self, code: Optional[str], age: Optional[int], grade: str, scopes: List[str], by: str, name: str = "", classroom_id: Optional[int] = None) -> dict:
         code = code or self._next_code()
         now = int(time.time())
         self.db.execute(
-            "INSERT INTO students(code, age, grade, created_at, name) VALUES(?, ?, ?, ?, ?)", (code, age, grade, now, self.clean_name(name) or None)
+            "INSERT INTO students(code, age, grade, created_at, name, classroom_id) VALUES(?, ?, ?, ?, ?, ?)",
+            (code, age, grade, now, self.clean_name(name) or None, classroom_id),
         )
         self.db.execute(
             "INSERT INTO consents(student, version, scopes, by_role, ts) VALUES(?, ?, ?, ?, ?)",
@@ -307,7 +368,7 @@ class Store:
         self._commit()
         return self.get_student(code)  # type: ignore[return-value]
 
-    def register_student(self, age: Optional[int], grade: str, consent: bool, scopes: Optional[List[str]], by: str, name: str = "") -> dict:
+    def register_student(self, age: Optional[int], grade: str, consent: bool, scopes: Optional[List[str]], by: str, name: str = "", classroom_id: Optional[int] = None) -> dict:
         """Create the next child code. Parental consent must be explicitly confirmed and is recorded."""
         if not consent:
             raise ValueError("يجب تأكيد موافقة ولي الأمر قبل تسجيل الطالب")
@@ -315,7 +376,15 @@ class Store:
         if "record" not in scopes:
             scopes.insert(0, "record")
         with self.lock:
-            row = self._insert_student(None, age, (grade or "").strip()[:20], scopes, by, name)
+            cid = None
+            clean_grade = (grade or "").strip()[:20]
+            if classroom_id is not None:
+                cr = self.get_classroom(classroom_id)
+                if cr:
+                    cid = cr["id"]
+                    if not clean_grade:
+                        clean_grade = cr["grade"]
+            row = self._insert_student(None, age, clean_grade, scopes, by, name, classroom_id=cid)
             self.save_tracker(row["code"])
             return row
 

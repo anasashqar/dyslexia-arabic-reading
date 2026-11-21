@@ -449,10 +449,16 @@ class ChildTokenRequest(BaseModel):
     text_id: Optional[int] = None
 
 
+class ClassroomCreateRequest(BaseModel):
+    name: str
+    grade: str = "الثاني"
+
+
 class StudentRegisterRequest(BaseModel):
     age: Optional[int] = None
     grade: str = ""
     name: str = ""
+    classroom_id: Optional[int] = None
     consent: bool = False
     scopes: List[str] = ["record", "store"]
     intake: Optional[dict] = None
@@ -1344,11 +1350,36 @@ def student_summary(code: str, claims: dict = Depends(need("teacher"))) -> dict:
     return _summary_for(st, _require_student(st, code))
 
 
+@app.get("/api/classrooms")
+def list_classrooms(claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    return {"classrooms": st.classrooms()}
+
+
+@app.post("/api/classrooms")
+def create_classroom(body: ClassroomCreateRequest, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    try:
+        cr = st.create_classroom(name=body.name, grade=body.grade)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"classroom": cr, "classrooms": st.classrooms()}
+
+
+@app.delete("/api/classrooms/{cid}")
+def delete_classroom(cid: int, claims: dict = Depends(need("teacher"))) -> dict:
+    st = _store(claims)
+    if st.get_classroom(cid) is None:
+        raise HTTPException(status_code=404, detail="الصف غير موجود")
+    st.delete_classroom(cid)
+    return {"classrooms": st.classrooms()}
+
+
 @app.post("/api/students")
 def create_student(body: StudentRegisterRequest, claims: dict = Depends(need("teacher"))) -> dict:
     st = _store(claims)
     try:
-        row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"], name=body.name)
+        row = st.register_student(age=body.age, grade=body.grade, consent=body.consent, scopes=body.scopes, by=claims["role"], name=body.name, classroom_id=body.classroom_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if body.intake is not None:

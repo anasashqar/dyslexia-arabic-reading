@@ -1,7 +1,7 @@
 import { Icon } from "./ui.jsx";
 
-// First-time baseline screening intake (IDA / RTI / Arabic diglossia — descriptive, never diagnostic).
-export const GRADES = ["روضة", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+// Early-screening primary grades (IDA / MTSS K–3 + Grade 4 bridge — descriptive, never diagnostic).
+export const GRADES = ["روضة", "الأول", "الثاني", "الثالث", "الرابع"];
 
 export const DIALECTS = [
   ["gulf", "خليجية"],
@@ -45,7 +45,7 @@ export const flagLabel = (k) => (TEACHER_FLAGS.find(([id]) => id === k) || ["", 
 
 export function PriorityTag({ screening }) {
   if (!screening) return null;
-  const cls = screening.tier === "priority" ? "p" : screening.tier === "watch" ? "a" : "";
+  const cls = screening.tier === "priority" ? "p" : screening.tier === "watch" ? "a" : screening.tier === "unmeasured" ? "m" : "";
   return <span class={`tag ${cls}`} title={screening.disclaimer || "مؤشر أولوية للمتابعة الصفّية وليس تشخيصاً"}>{screening.label}</span>;
 }
 

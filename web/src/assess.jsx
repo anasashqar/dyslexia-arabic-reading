@@ -1,20 +1,25 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { refreshDecisions } from "./decisions.jsx";
-import { ConfirmBtn, ErrorBox, Icon, Skeleton, Btn, Who, go, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
+import { ConfirmBtn, ErrorBox, Icon, Skeleton, Btn, Who, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
-// «تقييم جديد»: student -> type -> «سلّم للطفل». Shows text word counts & previews, and visible waiting tags for touch devices.
+// «تقييم»: launched from a student's profile or table row; scales cleanly to 30+ students via instant search.
 const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
 
 export function Assess({ code }) {
-  const [data, err, reload] = useLoad(() => api("/api/students"));
-  const [texts] = useLoad(() => api("/api/texts"));
+  const [data, err, reload] = useLoad("/api/students");
+  const [texts] = useLoad("/api/texts");
   const [stu, setStu] = useState(code || "");
+  const [q, setQ] = useState("");
+  const [picking, setPicking] = useState(!code);
   const [kind, setKind] = useState("");
   const [textId, setTextId] = useState("");
+  useEffect(() => { if (code) { setStu(code); setPicking(false); } }, [code]);
   const rows = data ? data.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [data]);
   const me = rows && rows.find((r) => r.code === stu);
+  const query = q.trim().toLowerCase();
+  const filtered = rows ? rows.filter((r) => !query || nameOf(r.code, r.name).toLowerCase().includes(query) || (r.code || "").toLowerCase().includes(query)) : [];
 
   const lettersWaiting = !!(me && me.letters && me.letters.stage === "assigned");
   const taskWaiting = !!(me && me.latest && ["assigned", "practiced"].includes(me.latest.stage));
@@ -41,23 +46,52 @@ export function Assess({ code }) {
 
   return (
     <div class="body" style="max-width:780px">
-      <h2>تقييم جديد</h2>
+      <div class="row">
+        <h2>بدء تقييم</h2>
+        {me && <a class="btn sm sp" href={`#/student/${me.code}`}>ملف الطالب</a>}
+      </div>
       <ErrorBox msg={err} />
       {!rows && !err && <Skeleton rows={2} />}
       {rows && (
         <div class="card" style="display:flex;flex-direction:column;gap:16px">
-          <div>
-            <h3 class="sec" style="margin-bottom:8px">الطالب</h3>
-            {rows.length === 0 && <div class="empty"><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> طالب</a></div>}
-            <div class="row pick" role="group" aria-label="الطالب">
-              {rows.map((r) => (
-                <button class={`btn ${stu === r.code ? "sel" : ""}`} key={r.code} disabled={!r.consent} aria-pressed={stu === r.code}
-                  title={r.consent ? "" : "موافقة ولي الأمر مطلوبة"} onClick={() => setStu(r.code)}><Who code={r.code} name={r.name} size="sm" /></button>
-              ))}
+          {me && !picking ? (
+            <div class="row" style="padding-bottom:10px;border-bottom:1px solid var(--line)">
+              <Who code={me.code} name={me.name} size="lg" />
+              {me.grade && <span class="tag m">الصف {me.grade}</span>}
+              <button type="button" class="link sp" onClick={() => setPicking(true)}>تغيير الطالب</button>
             </div>
-          </div>
+          ) : (
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="row">
+                <h3 class="sec">اختر الطالب</h3>
+                {me && <button type="button" class="link sp" onClick={() => setPicking(false)}>إلغاء</button>}
+              </div>
+              {rows.length === 0 ? (
+                <div class="empty"><b>لا طلاب بعد</b><a class="btn g" href="#/new"><Icon n="plus" s={18} /> إضافة طالب</a></div>
+              ) : (
+                <>
+                  <div class="search-wrap">
+                    <Icon n="search" s={16} />
+                    <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="ابحث باسم الطالب..." aria-label="بحث عن طالب" autoFocus />
+                    {q && <button type="button" class="search-x" aria-label="مسح البحث" onClick={() => setQ("")}>×</button>}
+                  </div>
+                  <div class="stu-pick-list" role="group" aria-label="الطالب">
+                    {filtered.slice(0, 12).map((r) => (
+                      <button type="button" class={`stu-pick-row ${stu === r.code ? "sel" : ""}`} key={r.code} disabled={!r.consent}
+                        title={r.consent ? "" : "موافقة ولي الأمر مطلوبة"} onClick={() => { setStu(r.code); setPicking(false); setQ(""); }}>
+                        <Who code={r.code} name={r.name} size="sm" />
+                        {r.grade && <span class="muted" style="font-size:0.82rem">الصف {r.grade}</span>}
+                        {!r.consent && <span class="tag a sp">موافقة ناقصة</span>}
+                      </button>
+                    ))}
+                    {filtered.length === 0 && <div class="muted" style="padding:10px 4px">لا طالب بهذا الاسم</div>}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
-          {me && (
+          {me && !picking && (
             <>
               <div>
                 <div class="row" style="margin-bottom:8px">

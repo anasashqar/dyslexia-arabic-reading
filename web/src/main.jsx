@@ -6,10 +6,10 @@ import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles.css";
 import { api, session, setUnauthorizedHandler } from "./api.js";
-import { refreshDecisions } from "./decisions.jsx";
-import { Art, ConfirmBtn, Icon, Toaster, go, num, ok, toast } from "./ui.jsx";
+import { Art, Icon, Toaster, go, num, toast } from "./ui.jsx";
 import Login from "./login.jsx";
 import { Home } from "./home.jsx";
+import { Classrooms } from "./classrooms.jsx";
 import { Students, NewStudent } from "./students.jsx";
 import { Profile } from "./profile.jsx";
 import { Assess } from "./assess.jsx";
@@ -33,42 +33,44 @@ const useRoute = () => {
 
 const out = () => { session.clear(); go("login"); };
 
-// Teacher platform shell: full-screen workspace with a calm 3-item side navigation.
-function TeacherShell({ s, here, rk, onReset, children }) {
+// Teacher platform shell: full-screen workspace with a calm 3-item side navigation (الرئيسية، الطلاب، النصوص).
+function TeacherShell({ s, here, rk, children }) {
   const [pending, setPending] = useState(0);
+  const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const demo = s.ws === "demo";
   useEffect(() => {
     let live = true;
     const load = () => api("/api/decisions").then((d) => live && setPending(d.items.length)).catch(() => {});
     load();
     const f = () => { if (!document.hidden) load(); };
+    const onOff = () => setOffline(true);
+    const onOn = () => { setOffline(false); load(); };
     window.addEventListener("nabrah:decisions", load);
     document.addEventListener("visibilitychange", f);
-    return () => { live = false; window.removeEventListener("nabrah:decisions", load); document.removeEventListener("visibilitychange", f); };
+    window.addEventListener("offline", onOff);
+    window.addEventListener("online", onOn);
+    return () => {
+      live = false;
+      window.removeEventListener("nabrah:decisions", load);
+      document.removeEventListener("visibilitychange", f);
+      window.removeEventListener("offline", onOff);
+      window.removeEventListener("online", onOn);
+    };
   }, [rk]);
 
   const nav = [
     ["home", "الرئيسية", "home"],
+    ["classrooms", "الصفوف", "grid"],
     ["students", "الطلاب", "user"],
-    ["assess", "تقييم جديد", "play"],
+    ["texts", "النصوص", "book"],
   ];
-  const navKey = { student: "students", new: "students", report: "students", reports: "students", review: "home", letters: "home", assign: "home", texts: "assess" }[here] || here;
-
-  const resetDemo = async () => {
-    try {
-      await api("/api/reset", { method: "POST", body: {} });
-      ok("أُعيد ضبط العرض");
-      refreshDecisions();
-      go("home");
-      onReset();
-    } catch (e) { toast(e.message, true); }
-  };
+  const navKey = { classroom: "classrooms", student: "students", new: "students", assess: "students", report: "students", reports: "students", review: "home", letters: "home", assign: "home" }[here] || here;
 
   return (
     <div class="app-shell">
       <aside class="side">
         <div class="side-head">
-          <a class="side-brand" href="#/home">
+          <a class="side-brand" href="#/landing" title="الصفحة الرئيسية لنبرة">
             <span class="side-logo"><Art n="logo-mark" w={20} cls="invert" /></span>
             <span>نبرة</span>
           </a>
@@ -84,26 +86,27 @@ function TeacherShell({ s, here, rk, onReset, children }) {
           ))}
         </nav>
         <div class="side-foot">
-          {demo && (
-            <ConfirmBtn class="snav" confirmLabel="تأكيد إعادة الضبط؟" onConfirm={resetDemo}>
-              <Icon n="next" s={18} /><span>إعادة ضبط العرض</span>
-            </ConfirmBtn>
-          )}
           {!demo && s.role === "admin" && (
             <a href="#/admin/eval" class="snav" data-to="admin" title="الإدارة والبحث">
               <Icon n="shield" s={18} /><span>الإدارة</span>
             </a>
           )}
+          <a href="#/disclosure" class={`snav ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined}>
+            <Icon n="info" s={18} /><span>عن نبرة</span>
+          </a>
           <button class="snav" onClick={out} title="خروج" aria-label="خروج">
             <Icon n="out" s={18} /><span>خروج</span>
           </button>
-          <a href="#/disclosure" class={`side-meta ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined}>
-            إفصاح تقني
-          </a>
         </div>
       </aside>
       <main class="main-col">
-        <div class="view" key={rk}>{children}</div>
+        {offline && (
+          <div class="offline-bar" role="status">
+            <Icon n="warn" s={15} />
+            <span>انقطع الاتصال — تُعرض آخر نسخة محفوظة محلياً (تحليل الصوت يحتاج اتصالاً).</span>
+          </div>
+        )}
+        <div class="view">{children}</div>
       </main>
       <Toaster />
     </div>
@@ -162,7 +165,7 @@ function App() {
   useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
   const [page, a] = [parts[0] || "home", parts[1]];
-  const TITLES = { home: "الرئيسية", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم جديد", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "إفصاح النماذج", admin: "إدارة", child: "نبرة" };
+  const TITLES = { landing: "نبرة", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "عن نبرة", admin: "إدارة", child: "نبرة" };
   useEffect(() => {
     document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
     const h = document.querySelector("h2");
@@ -184,8 +187,9 @@ function App() {
     return <div class="shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
   }
   if (s.role === "child") return <div class="shell"><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /><Toaster /></div>;
+  if (page === "landing") return <div class="shell"><Login signedIn onDone={() => go("home")} /><Toaster /></div>;
   if (page === "login" || page === "decisions") { go("home"); return null; }
-  if (page === "class") { go("students"); return null; }
+  if (page === "class") { go("classrooms"); return null; }
   if (page === "accuracy") { go(s.role === "admin" && s.ws !== "demo" ? "admin/accuracy" : "home"); return null; }
 
   if (page === "admin") {
@@ -196,8 +200,10 @@ function App() {
 
   let view;
   if (page === "home") view = <Home />;
+  else if (page === "classrooms") view = <Classrooms />;
+  else if (page === "classroom") view = <Students classroomId={a} />;
   else if (page === "students" || page === "child") view = <Students filter={a || "all"} />;
-  else if (page === "new") view = <NewStudent />;
+  else if (page === "new") view = <NewStudent classroomId={a || null} />;
   else if (page === "student") view = <Profile code={a} />;
   else if (page === "assess") view = <Assess code={a} />;
   else if (page === "texts") view = <Library />;
@@ -206,10 +212,10 @@ function App() {
   else if (page === "assign") view = <Assign sid={a} />;
   else if (page === "reports") view = <Reports />;
   else if (page === "report") view = <Report sid={a} />;
-  else if (page === "disclosure") view = <AdminDisclosure />;
+  else if (page === "disclosure") view = <AdminDisclosure onReset={() => force((x) => x + 1)} />;
   else view = <Home />;
 
-  return <TeacherShell s={s} here={page} rk={`${parts.join("/")}:${rev}`} onReset={() => force((x) => x + 1)}>{view}</TeacherShell>;
+  return <TeacherShell s={s} here={page} rk={`${parts.join("/")}:${rev}`}>{view}</TeacherShell>;
 }
 
 render(<App />, document.getElementById("app"));

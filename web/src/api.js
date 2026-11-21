@@ -26,13 +26,48 @@ async function fetchRemote(url, init) {
 
 const KEY = "nabrah.session";
 const TEACHER_KEY = "nabrah.teacher";
+const CACHE_PREFIX = "nabrah.cache.v1.";
+const memCache = new Map();
+
+function cacheScope() {
+  const s = session.get();
+  return s ? `${s.ws || "real"}:${s.email || s.student || "u"}:` : "anon:";
+}
+
+export function peekCache(path) {
+  const k = cacheScope() + path;
+  if (memCache.has(k)) return memCache.get(k);
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + k);
+    if (!raw) return null;
+    const val = JSON.parse(raw);
+    memCache.set(k, val);
+    return val;
+  } catch { return null; }
+}
+
+function writeCache(path, val) {
+  const k = cacheScope() + path;
+  memCache.set(k, val);
+  try { localStorage.setItem(CACHE_PREFIX + k, JSON.stringify(val)); } catch { /* quota */ }
+}
+
+export function clearApiCache() {
+  memCache.clear();
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CACHE_PREFIX)) localStorage.removeItem(k);
+    }
+  } catch { /* ignore */ }
+}
 
 export const session = {
   get() {
     try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
   },
-  set(v) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
-  clear() { sessionStorage.removeItem(KEY); sessionStorage.removeItem(TEACHER_KEY); },
+  set(v) { clearApiCache(); sessionStorage.setItem(KEY, JSON.stringify(v)); },
+  clear() { clearApiCache(); sessionStorage.removeItem(KEY); sessionStorage.removeItem(TEACHER_KEY); },
   // Child mode swaps the token; the teacher's session is kept to come back to.
   enterChild(childSession) {
     sessionStorage.setItem(TEACHER_KEY, sessionStorage.getItem(KEY) || "");
@@ -42,6 +77,7 @@ export const session = {
     const t = sessionStorage.getItem(TEACHER_KEY);
     if (t) sessionStorage.setItem(KEY, t);
     sessionStorage.removeItem(TEACHER_KEY);
+    clearApiCache();
   },
 };
 
@@ -57,17 +93,29 @@ export async function api(path, { method = "GET", body, form, token } = {}) {
   if (form) payload = form;
   else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   const init = { method, headers, body: payload };
-  const res = BASE ? await fetchRemote(`${BASE}${path}`, init) : await fetch(path, init);
-  if (res.status === 401) onUnauthorized();
-  if (!res.ok) {
-    let detail = "تعذّر تنفيذ الطلب";
-    try { detail = (await res.json()).detail || detail; } catch { /* keep default */ }
-    const err = new Error(typeof detail === "string" ? detail : "تعذّر تنفيذ الطلب");
-    err.status = res.status;
-    throw err;
+  const isGet = method === "GET" && !form;
+  try {
+    const res = BASE ? await fetchRemote(`${BASE}${path}`, init) : await fetch(path, init);
+    if (res.status === 401) onUnauthorized();
+    if (!res.ok) {
+      let detail = "تعذّر تنفيذ الطلب";
+      try { detail = (await res.json()).detail || detail; } catch { /* keep default */ }
+      const err = new Error(typeof detail === "string" ? detail : "تعذّر تنفيذ الطلب");
+      err.status = res.status;
+      throw err;
+    }
+    const type = res.headers.get("content-type") || "";
+    const out = type.includes("application/json") ? await res.json() : res;
+    if (isGet && type.includes("application/json")) writeCache(path, out);
+    if (!isGet) clearApiCache();
+    return out;
+  } catch (e) {
+    if (isGet && !e.status) {
+      const cached = peekCache(path);
+      if (cached !== null) return cached;
+    }
+    throw e;
   }
-  const type = res.headers.get("content-type") || "";
-  return type.includes("application/json") ? res.json() : res;
 }
 
 export const audioUrl = (url) => {

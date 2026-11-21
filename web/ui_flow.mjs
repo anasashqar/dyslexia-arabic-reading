@@ -476,8 +476,9 @@ try {
 
   // ---------------- new student with a name; without a name the fallback is «طالب N»
   await go_to(page, `${BASE}/#/new`);
-  await page.locator("label", { hasText: "الاسم" }).locator("input").fill("  نور   الهدى  ");
+  await page.locator("label", { hasText: "اسم الطالب" }).locator("input").fill("  نور   الهدى  ");
   await page.locator("label.chk", { hasText: "موافقة ولي الأمر" }).locator("input").check();
+  await page.getByRole("button", { name: /بطاقة البداية/ }).click();
   await page.getByRole("button", { name: "خليجية", exact: true }).click();
   await page.getByRole("button", { name: "حفظ" }).click();
   await page.getByRole("heading", { name: "نور الهدى" }).waitFor();
