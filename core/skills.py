@@ -1,14 +1,24 @@
 """Arabic dyslexia error taxonomy (evidence-informed), skill map, and targeted interventions.
 
-Maps detected reading discrepancies to error patterns reported in the Arabic dyslexia literature,
-skill IDs for BKT tracking, and targeted practice guidance without diagnostic claims.
+Maps detected reading discrepancies to error patterns reported in peer-reviewed Arabic
+dyslexia literature, skill IDs for BKT tracking, and targeted practice guidance without
+diagnostic claims.
 
-Verified sources (read in the 18 Nov 2026 literature check):
-- Abu-Rabia & Taha (2004), Reading and Writing: error profiles of Arabic dyslexic readers
-  resemble younger reading-level controls (morphological / semi-phonetic errors prominent).
-- Friedmann & Haddad-Hanna (2012, 2014): letter-position and other dyslexia types in Arabic.
+Verified peer-reviewed sources:
+- Abu-Rabia & Taha (2004), Reading and Writing: reading & spelling error profiles of native
+  Arabic dyslexic readers (phonetic, morphological, visual-orthographic: ta marbuta/ha,
+  alif maqsura, hamza seats, tanween, shadda).
+- Saiegh-Haddad (2007), Applied Psycholinguistics 28(4), 607-625: CV-body + C-coda Arabic
+  syllable structure and linguistic constraints on phoneme isolation/deletion.
+- Saiegh-Haddad (2018), MAWRID model & Schiff & Saiegh-Haddad (2017): diacritics,
+  morphology, diglossia, allography, and connectivity in Arabic word reading.
+- Taha, Ibrahim, & Khateb (2013), Writing Systems Research: internal orthographic
+  connectivity (22 dual-connectors vs 6 right-only non-connectors) & positional allography.
+- Friedmann & Haddad-Hanna (2012, 2014): Arabic Letter Position Dyslexia (form-preserving
+  medial letter migrations) and vowel letter dyslexia.
+- Tibi & Kirby (2018, 2019): phonological & morphological awareness predictors in Arabic
+  (syllable deletion, gemination/shadda, tanween, sun/moon lam assimilation).
 - Alamri & Teahan (2017), WANLP: DECA error annotation scheme (omission/addition/substitution/transposition).
-- Schiff & Saiegh-Haddad (2017): diglossia and voweled/unvoweled reading in dyslexic children.
 
 STATUS: the rule tables below are literature-inspired heuristics. They were NOT validated on
 children and NOT reviewed by a dyslexia specialist. Error type alone cannot identify dyslexia.
@@ -17,10 +27,19 @@ children and NOT reviewed by a dyslexia specialist. Error type alone cannot iden
 from __future__ import annotations
 
 import difflib
+import re
 from dataclasses import dataclass
-from typing import Dict, List, Set, Tuple
+from typing import Dict, FrozenSet, List, Set, Tuple
 
-# Arabic visual similarity groups (differing mainly by dots / shape)
+_STRIP_MARKS_RE = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0640]")
+
+# Verified Arabic orthographic-phonological letter sets (Saiegh-Haddad 2018; Taha et al. 2013; Tibi & Kirby 2018)
+SUN_LETTERS: FrozenSet[str] = frozenset("تثدذرزسشصضطظلن")
+MOON_LETTERS: FrozenSet[str] = frozenset("ابجحخعغفقكمهويأإآ")
+NON_CONNECTORS: FrozenSet[str] = frozenset("اأإآدذرزوؤةىء")
+HIGH_ALLOGRAPH_LETTERS: Tuple[str, ...] = ("ه", "ع", "غ", "ك", "م", "ي", "ق", "ف", "ج", "ح", "خ", "ن")
+
+# Arabic visual & orthographic similarity groups (dots, allographic shapes, ta marbuta, alif maqsura, hamza)
 VISUAL_GROUPS: Tuple[Set[str], ...] = (
     {"ب", "ت", "ث", "ن", "ي"},
     {"ج", "ح", "خ"},
@@ -32,6 +51,12 @@ VISUAL_GROUPS: Tuple[Set[str], ...] = (
     {"ع", "غ"},
     {"ف", "ق"},
     {"ه", "ة"},
+    {"ة", "ت", "ه"},  # Taa Marbuta / Taa Maftuha / Haa (Abu-Rabia & Taha 2004)
+    {"ى", "ي", "ا"},  # Alif Maqsura / Yaa / Alif (Abu-Rabia & Taha 2004)
+    {"أ", "إ", "آ", "ؤ", "ئ", "ء", "ا"},  # Hamza seats & Alif forms (Abu-Rabia & Taha 2004)
+    {"ك", "ل"},  # Cursive vertical-stem allograph similarity (Taha, Ibrahim & Khateb 2013)
+    {"د", "ر"},  # Right-only non-connector curved shape similarity
+    {"ف", "و"},  # Looped-head similarity in isolated/final form
 )
 
 # Arabic articulatory / phonetic proximity groups (emphatics, velars, dentals, glottals)
@@ -42,7 +67,9 @@ PHONETIC_GROUPS: Tuple[Set[str], ...] = (
     {"ذ", "ظ", "ز"},
     {"ق", "ك"},
     {"ه", "ح"},
-    {"أ", "إ", "ا", "ع"},
+    {"أ", "ع"},
+    {"إ", "ع"},
+    {"ا", "ع"},
     {"ث", "س"},
     {"ذ", "ز"},
 )
@@ -60,7 +87,6 @@ DIALECT_NEUTRAL_PAIRS: Set[Tuple[str, str]] = {
 }
 
 _LONG_VOWEL_CHARS = {"ا", "و", "ي", "ى"}
-_COMMON_AFFIX_CHARS = set("الوفبكلتنةيهم")
 
 
 @dataclass(frozen=True)
@@ -155,16 +181,43 @@ def _is_dialect_pair(pairs: List[Tuple[str, str]]) -> bool:
     return bool(pairs) and all((a, b) in DIALECT_NEUTRAL_PAIRS for a, b in pairs)
 
 
-def _normalize_arabic_for_match(word: str) -> str:
-    return word.replace("إ", "أ").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
+def _strip_marks_keep_orthography(word: str) -> str:
+    """Strip diacritics and tatweel while PRESERVING ة/ه, ى/ي, and Hamza forms for error classification."""
+    return _STRIP_MARKS_RE.sub("", word.strip())
+
+
+def _is_lam_alif_reversal(exp_raw: str, obs_raw: str) -> bool:
+    """Detect common Arabic ال <-> لا ligature reversal (e.g. الإسلام <-> لاسلام, العب <-> لاعب)."""
+    e_lo = exp_raw.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    o_lo = obs_raw.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    if ("ال" in e_lo and "لا" in o_lo and e_lo.replace("ال", "لا", 1) == o_lo) or (
+        "لا" in e_lo and "ال" in o_lo and e_lo.replace("لا", "ال", 1) == o_lo
+    ):
+        return True
+    # Definite prefix ال + hamza-alif (الإسلام -> لاسلام)
+    if e_lo.startswith("الا") and o_lo.startswith("لا") and e_lo[3:] == o_lo[2:]:
+        return True
+    return False
 
 
 def classify_substitution(expected_word: str, observed_word: str) -> dict:
     """Classify a word-level reading discrepancy into evidence-based Arabic dyslexia skills."""
-    exp_norm = _normalize_arabic_for_match(expected_word.strip())
-    obs_norm = _normalize_arabic_for_match(observed_word.strip())
-    exp_chars = list(exp_norm)
-    obs_chars = list(obs_norm)
+    exp_raw = _strip_marks_keep_orthography(expected_word)
+    obs_raw = _strip_marks_keep_orthography(observed_word)
+    exp_chars = list(exp_raw)
+    obs_chars = list(obs_raw)
+
+    # 0. Lam-Alif (ال <-> لا) ligature transposition
+    if exp_raw != obs_raw and _is_lam_alif_reversal(exp_raw, obs_raw):
+        return {
+            "error_type": "letter_transposition",
+            "skill_id": "visual_dots",
+            "confused_pairs": [("ا", "ل")],
+            "focus_letters": ["ا", "ل"],
+            "dialect_alert": False,
+            "dialect_note_ar": "",
+            "intervention": SKILL_CURRICULUM["visual_dots"],
+        }
 
     # 1. Letter-position transposition / vowel migration (same letter multiset, different order)
     if len(exp_chars) >= 3 and len(exp_chars) == len(obs_chars) and exp_chars != obs_chars and sorted(exp_chars) == sorted(obs_chars):
@@ -186,6 +239,20 @@ def classify_substitution(expected_word: str, observed_word: str) -> dict:
             "intervention": SKILL_CURRICULUM[skill],
         }
 
+    # 1b. Tanween-as-Noon orthographic confusion (Abu-Rabia & Taha 2004; Tibi & Kirby 2018):
+    # e.g. قلما -> قلمن, كتاب -> كتابن
+    if len(exp_raw) >= 3 and obs_raw.endswith("ن") and not exp_raw.endswith("ن"):
+        if (exp_raw.endswith("ا") and obs_raw[:-1] == exp_raw[:-1]) or obs_raw[:-1] == exp_raw:
+            return {
+                "error_type": "vowel_length_or_diacritic",
+                "skill_id": "vowel_diacritics",
+                "confused_pairs": [],
+                "focus_letters": ["ن"],
+                "dialect_alert": False,
+                "dialect_note_ar": "",
+                "intervention": SKILL_CURRICULUM["vowel_diacritics"],
+            }
+
     matcher = difflib.SequenceMatcher(None, exp_chars, obs_chars)
     phonetic_hits: List[Tuple[str, str]] = []
     visual_hits: List[Tuple[str, str]] = []
@@ -194,7 +261,7 @@ def classify_substitution(expected_word: str, observed_word: str) -> dict:
     omission_focus: List[str] = []
     unmapped_replaces: List[Tuple[str, str]] = []
 
-    raw_exp_chars = list(expected_word.strip())
+    raw_exp_chars = exp_chars
     n_exp = len(exp_chars)
 
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -215,7 +282,18 @@ def classify_substitution(expected_word: str, observed_word: str) -> dict:
             seg_str = "".join(seg)
             raw_str = "".join(raw_seg)
 
-            if is_medial and all(ch in _LONG_VOWEL_CHARS for ch in seg):
+            # Sun-Lam assimilation / Moon-Lam omission inside initial ال
+            is_lam_in_al = (
+                tag == "delete"
+                and i1 == 1
+                and seg_str == "ل"
+                and exp_raw.startswith("ال")
+                and len(exp_raw) >= 4
+                and exp_raw[2] in (SUN_LETTERS | MOON_LETTERS)
+            )
+            if is_lam_in_al:
+                morph_focus.extend(["ل", exp_raw[2]])
+            elif is_medial and all(ch in _LONG_VOWEL_CHARS for ch in seg):
                 vowel_focus.extend(seg)
             elif at_prefix and seg_str in ("ا", "ال", "و", "ف", "ب", "ك", "ل") and (n_exp - len(seg)) >= 3:
                 morph_focus.extend(seg)
@@ -493,7 +571,6 @@ def _classify_event(event: dict, prev_word: str | None = None) -> dict | None:
     ph = event.get("phonemes", "")
     approx = phonemes_to_approx_arabic(ph) if ph else ""
     if approx:
-        norm_exp = _normalize_arabic_for_match(word)
         res = classify_substitution(word, approx)
         res["word"] = word
         res["observed_approx"] = approx

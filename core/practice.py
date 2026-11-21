@@ -1,11 +1,16 @@
-"""Generate personalized, Orton-Gillingham-aligned practice items from the child's own confirmed errors.
+"""Generate personalized, peer-reviewed Arabic dyslexia practice items from confirmed errors.
 
-Pedagogical principles enforced here:
+Pedagogical & scientific principles enforced here:
 1. Positive orthographic mapping: avoid exposing dyslexic learners to misspelled non-words in UI drills;
    instead provide connected letter-cloze slots (`masked_word`, `letter_options`), Arabic dot metadata
-   (`dot_info`), and real-word passage choices (`real_context_options`).
-2. Multi-channel cues: each item includes `target_display` (contextual full tashkeel), `target_letter`,
-   `confused_with`, and `confusion` (`visual_dots` | `phonetic_emphatics` | `omission_tracking` | `fluency_hesitation`).
+   (`dot_info`), positional allographs (`allograph_info`), and real-word passage choices.
+2. Peer-reviewed Arabic phonological & orthographic features:
+   - Saiegh-Haddad (2007, 2018): CV-body + C-coda syllabification (Sukun closed syllables, Shadda splitting),
+     diglossia-aware cues, allography, and connectivity.
+   - Taha, Ibrahim, & Khateb (2013): 4 positional letter allographs & 6 right-only non-connectors (ا د ذ ر ز و).
+   - Friedmann & Haddad-Hanna (2012, 2014): form-preserving medial letter transpositions (`transposition_info`).
+   - Abu-Rabia & Taha (2004): ta marbuta/ha, alif maqsura, hamza seats, tanween vs noon, shadda.
+   - Tibi & Kirby (2018, 2019): Sun/Moon Lam assimilation, syllable deletion, gemination, nunation.
 """
 
 from __future__ import annotations
@@ -15,14 +20,129 @@ import re
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from core.adapter import DAMMA, FATHA, KASRA, SHADDA, SUKUN, TANWEEN_FATH, split_base_and_marks
-from core.skills import PHONETIC_GROUPS, VISUAL_GROUPS, code_for_error_type
+from core.curriculum import HIGH_FREQ_SIGHT_WORDS
+from core.skills import (
+    HIGH_ALLOGRAPH_LETTERS,
+    MOON_LETTERS,
+    NON_CONNECTORS,
+    PHONETIC_GROUPS,
+    SUN_LETTERS,
+    VISUAL_GROUPS,
+    code_for_error_type,
+)
+
+TANWEEN_DAM = "\u064C"
+TANWEEN_KASR = "\u064D"
+TANWEEN_MARKS = {TANWEEN_FATH, TANWEEN_DAM, TANWEEN_KASR}
+HAMZA_SEAT_CHARS: Tuple[str, ...] = ("أ", "إ", "آ", "ؤ", "ئ", "ء")
+TA_HA_ENDINGS: Tuple[str, ...] = ("ة", "ت", "ه")
+
+# Curated Arabic high-frequency functional / sight words bank (36 vocalized words from core.curriculum)
+SIGHT_WORDS_BANK: Tuple[str, ...] = HIGH_FREQ_SIGHT_WORDS
 
 _ALL_GROUPS: Tuple[Set[str], ...] = VISUAL_GROUPS + PHONETIC_GROUPS
 _DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
 _EDGE_PUNCT = re.compile(r"^[\s،.؟!؛:\"'()\[\]\-–—«»]+|[\s،.؟!؛:\"'()\[\]\-–—«»]+$")
-_NON_LEFT_JOINERS = set("اأإآدذرزوؤةىء")
+_NON_LEFT_JOINERS = set(NON_CONNECTORS)
 _DEFINITE_PREFIXES = ("وال", "فال", "بال", "كال", "لل", "ال")
 _ATTACHED_SUFFIXES = ("ات", "ون", "ين", "ان", "ها", "هم", "ة")
+
+# Contextual positional allograph table (Taha, Ibrahim & Khateb 2013; Saiegh-Haddad 2018)
+# Right-only non-connectors (ا د ذ ر ز و + variants) never join to the left.
+def _allograph_forms_for(ch: str) -> Dict[str, str]:
+    if ch in _NON_LEFT_JOINERS:
+        return {"isolated": ch, "initial": ch, "medial": f"\u0640{ch}", "final": f"\u0640{ch}"}
+    return {"isolated": ch, "initial": f"{ch}\u0640", "medial": f"\u0640{ch}\u0640", "final": f"\u0640{ch}"}
+
+
+_ALLOGRAPH_CONFUSABLES: Dict[str, Tuple[str, ...]] = {
+    "ه": ("م", "ع", "ف"),
+    "ع": ("غ", "ح", "م"),
+    "غ": ("ع", "خ", "ف"),
+    "ك": ("ل", "د", "ت"),
+    "ل": ("ك", "ا", "ن"),
+    "م": ("ه", "ع", "و"),
+    "ي": ("ب", "ن", "ت"),
+    "ق": ("ف", "و", "ع"),
+    "ف": ("ق", "و", "ب"),
+    "ج": ("ح", "خ", "ع"),
+    "ح": ("ج", "خ", "ع"),
+    "خ": ("ح", "ج", "غ"),
+    "ن": ("ب", "ت", "ي"),
+    "ب": ("ت", "ن", "ي"),
+    "ت": ("ب", "ث", "ة"),
+    "ث": ("ت", "ش", "ب"),
+    "س": ("ش", "ص", "ن"),
+    "ش": ("س", "ث", "ض"),
+    "ص": ("ض", "س", "ط"),
+    "ض": ("ص", "ظ", "د"),
+    "ط": ("ظ", "ص", "د"),
+    "ظ": ("ط", "ض", "ذ"),
+    "د": ("ذ", "ر", "و"),
+    "ذ": ("د", "ز", "ر"),
+    "ر": ("ز", "د", "و"),
+    "ز": ("ر", "ذ", "و"),
+    "و": ("ر", "ف", "د"),
+    "ا": ("ل", "د", "أ"),
+    "أ": ("إ", "آ", "ا"),
+    "إ": ("أ", "آ", "ا"),
+    "ة": ("ه", "ت", "و"),
+    "ى": ("ي", "ا", "و"),
+}
+
+_FORM_LABELS_AR: Dict[str, str] = {
+    "isolated": "منفرد",
+    "initial": "أول الكلمة",
+    "medial": "وسط الكلمة",
+    "final": "آخر الكلمة",
+}
+
+# Curated MSA Grade 1-4 rhyme & final-CV-weight families (42 families / 126 vocalized words; Saiegh-Haddad 2007; Tibi & Kirby 2018)
+# Each entry: (match_keys, (rhyme_a, rhyme_b, odd_one_out))
+RHYME_FAMILIES: Tuple[Tuple[Tuple[str, ...], Tuple[str, str, str]], ...] = (
+    (("قلم", "علم", "قلما", "وقلما"), ("قَلَمٌ", "عَلَمٌ", "سَمَكٌ")),
+    (("كتاب", "سحاب", "باب", "بابا"), ("كِتَابٌ", "سَحَابٌ", "عِنَبٌ")),
+    (("المدرسة", "مدرسة", "المكتبة", "مكتبة"), ("مَدْرَسَةٌ", "مَكْتَبَةٌ", "قِطَارٌ")),
+    (("بحر", "نهر", "زهر"), ("بَحْرٌ", "نَهْرٌ", "شَمْسٌ")),
+    (("بيت", "زيت"), ("بَيْتٌ", "زَيْتٌ", "قَمَرٌ")),
+    (("جمل", "جبل", "عسل"), ("جَمَلٌ", "جَبَلٌ", "دِيكٌ")),
+    (("صباح", "صباحا", "مصباح", "مفتاح"), ("صَبَاحٌ", "مِفْتَاحٌ", "دَفْتَرٌ")),
+    (("العلوم", "علوم", "نجوم", "غيوم"), ("عُلُومٌ", "نُجُومٌ", "جِسْرٌ")),
+    (("حصان", "بستان", "رمان", "فنجان"), ("حِصَانٌ", "بُسْتَانٌ", "زَهْرَةٌ")),
+    (("ملعب", "ثعلب"), ("مَلْعَبٌ", "ثَعْلَبٌ", "سَفِينَةٌ")),
+    (("طبل", "حبل"), ("طَبْلٌ", "حَبْلٌ", "نَجْمَةٌ")),
+    (("الشارع", "شارع", "واسع"), ("شَارِعٌ", "وَاسِعٌ", "تُفَّاحٌ")),
+    (("سالم", "عالم", "حالم"), ("سَالِمٌ", "عَالِمٌ", "خَرُوفٌ")),
+    (("صديق", "طريق", "عميق"), ("صَدِيقٌ", "طَرِيقٌ", "غَزَالٌ")),
+    (("قطار", "نهار", "منار"), ("قِطَارٌ", "نَهَارٌ", "ضِفْدَعٌ")),
+    (("شمس", "همس", "خمس"), ("شَمْسٌ", "هَمْسٌ", "قَلَمٌ")),
+    (("قمر", "ثمر", "مطر"), ("قَمَرٌ", "ثَمَرٌ", "كِتَابٌ")),
+    (("رمل", "نمل"), ("رَمْلٌ", "نَمْلٌ", "فَانُوسٌ")),
+    (("فراشة", "شاشة"), ("فَرَاشَةٌ", "شَاشَةٌ", "طَائِرٌ")),
+    (("نحلة", "رحلة"), ("نَحْلَةٌ", "رِحْلَةٌ", "صَقْرٌ")),
+    (("شجرة", "ثمرة", "بقرة"), ("شَجَرَةٌ", "ثَمَرَةٌ", "مِفْتَاحٌ")),
+    (("وردة", "بردة", "زهرة"), ("وَرْدَةٌ", "زَهْرَةٌ", "قَارِبٌ")),
+    (("توت", "حوت", "بيوت"), ("تُوتٌ", "حُوتٌ", "عَسَلٌ")),
+    (("فيل", "نيل", "جميل"), ("فِيلٌ", "نِيلٌ", "بَابٌ")),
+    (("ديك", "شريك"), ("دِيكٌ", "شَرِيكٌ", "وَرْدَةٌ")),
+    (("بطة", "قطة", "محطة"), ("بَطَّةٌ", "قِطَّةٌ", "جَمَلٌ")),
+    (("سفينة", "مدينة", "ثمين"), ("سَفِينَةٌ", "مَدِينَةٌ", "كُرْسِيٌّ")),
+    (("حقيبة", "قريبة", "طبيبة"), ("حَقِيبَةٌ", "قَرِيبَةٌ", "عُصْفُورٌ")),
+    (("حديقة", "صديقة", "دقيقة"), ("حَدِيقَةٌ", "صَدِيقَةٌ", "مَطَرٌ")),
+    (("خروف", "ظروف", "حروف"), ("خَرُوفٌ", "حُرُوفٌ", "نَجْمَةٌ")),
+    (("غزال", "جبال", "رمال"), ("غَزَالٌ", "جِبَالٌ", "ثَلْجٌ")),
+    (("غراب", "تراب", "شراب"), ("غُرَابٌ", "تُرَابٌ", "مِقَصٌّ")),
+    (("طائر", "زائر", "سائر"), ("طَائِرٌ", "زَائِرٌ", "حِصَانٌ")),
+    (("صقر", "بدر", "فجر"), ("صَقْرٌ", "فَجْرٌ", "تُفَّاحٌ")),
+    (("ثلج", "برج", "درج"), ("ثَلْجٌ", "بُرْجٌ", "قَمَرٌ")),
+    (("جسر", "نسر", "قصر"), ("جِسْرٌ", "نَسْرٌ", "زَيْتُونٌ")),
+    (("فانوس", "طاووس", "قاموس"), ("فَانُوسٌ", "قَامُوسٌ", "رَمْلٌ")),
+    (("عصفور", "نور", "طيور"), ("عُصْفُورٌ", "طُيُورٌ", "بَيْتٌ")),
+    (("مصباح", "تفاح", "نجاح"), ("مِصْبَاحٌ", "تُفَّاحٌ", "سَمَكٌ")),
+    (("رمان", "أمان", "مكان"), ("رُمَّانٌ", "مَكَانٌ", "دَفْتَرٌ")),
+    (("شاطئ", "هادئ", "دافئ"), ("شَاطِئٌ", "هَادِئٌ", "قَلْعَةٌ")),
+    (("مسرح", "مسبح", "مطبخ"), ("مَسْرَحٌ", "مَسْبَحٌ", "نَهْرٌ")),
+)
 
 # Arabic dot (I'jam) metadata for multisensory Dot-Constructor game mechanics
 LETTER_DOT_INFO: Dict[str, dict] = {
@@ -175,35 +295,153 @@ def _with_tatweel_joins(bare_word: str, text_slice: str, start: int, end: int) -
     return f"{pre}{text_slice}{suf}"
 
 
+def _detect_definite_prefix(bare_word: str) -> Tuple[str, Optional[str]]:
+    """Detect definite prefix and classify Arabic Sun vs Moon Lam (Tibi & Kirby 2018; Saiegh-Haddad 2018)."""
+    for pref in _DEFINITE_PREFIXES:
+        if bare_word.startswith(pref) and len(bare_word) - len(pref) >= 3:
+            if pref.endswith("ال"):
+                nxt = bare_word[len(pref)]
+                if nxt in SUN_LETTERS:
+                    return pref, "sun"
+                if nxt in MOON_LETTERS:
+                    return pref, "moon"
+            return pref, None
+    return "", None
+
+
+def build_phonological_syllables(target_display: str, bare_word: str) -> List[str]:
+    """Build true spoken Arabic CV/CVC/CVV syllables with Shadda split & Sun-Lam assimilation.
+
+    Grounded in Saiegh-Haddad (2007) CV-body + C-coda structure and Tibi & Kirby (2018):
+    - Shadda consonant CّV expands phonologically into Cْ (closing prior syllable) + CV (opening next).
+    - Sun-Lam (الشَّمْسُ) assimilates /l/ into geminated Sun onset: [أَشْ, شَمْ, سُ].
+    - Moon-Lam (الْمَدْرَسَةِ) keeps audible /l/: [أَلْ, مَدْ, رَ, سَ, ةِ].
+    """
+    pairs = split_base_and_marks(target_display)
+    n = len(bare_word)
+    if not bare_word or len(pairs) != n:
+        return [target_display or bare_word] if (target_display or bare_word) else []
+
+    marked_count = sum(1 for _, m in pairs if m)
+    if marked_count == 0:
+        out: List[str] = []
+        i = 0
+        while i < n:
+            e = min(n, i + 2 if (n - i) > 3 else n)
+            out.append(bare_word[i:e])
+            i = e
+        return out
+
+    stream: List[Tuple[str, str]] = []
+    idx = 0
+    pref, lam_type = _detect_definite_prefix(bare_word)
+    if pref and lam_type in ("sun", "moon"):
+        # Handle attached proclitic (و/ف/ب/ك) before ال
+        lead_len = len(pref) - 2
+        if lead_len == 1:
+            lead_b, lead_m = pairs[0]
+            lead_v = lead_m.replace(SHADDA, "").replace(SUKUN, "") or (KASRA if lead_b == "ب" else FATHA)
+            stream.append((lead_b, lead_v))
+        else:
+            stream.append(("أ", FATHA))
+
+        if lam_type == "sun":
+            sun_b, sun_m = pairs[len(pref)]
+            sun_v = sun_m.replace(SHADDA, "").replace(SUKUN, "") or FATHA
+            stream.append((sun_b, SUKUN))
+            stream.append((sun_b, sun_v))
+            idx = len(pref) + 1
+        else:
+            stream.append(("ل", SUKUN))
+            idx = len(pref)
+
+    while idx < n:
+        ch, marks = pairs[idx]
+        if SHADDA in marks:
+            vowel = marks.replace(SHADDA, "").replace(SUKUN, "") or FATHA
+            stream.append((ch, SUKUN))
+            stream.append((ch, vowel))
+        else:
+            stream.append((ch, marks))
+        idx += 1
+
+    # Group expanded stream into CV / CVC / CVV / CVVC syllables
+    syls: List[str] = []
+    i = 0
+    m = len(stream)
+    while i < m:
+        cur_b, cur_m = stream[i]
+        buf = cur_b + cur_m
+        i += 1
+        while i < m:
+            nb, nm = stream[i]
+            is_coda = SUKUN in nm
+            is_tanween_alif = (i == m - 1) and nb == "ا" and (not nm or TANWEEN_FATH in nm) and (TANWEEN_FATH in buf or not cur_m or FATHA in cur_m)
+            is_long_v = (not nm) and (nb in ("ا", "ى", "و", "ي"))
+            is_bare_final = (i == m - 1) and (not nm)
+            if is_coda:
+                buf += nb + nm
+                i += 1
+                # Handle final CVCC pause form (e.g. بَحْرْ)
+                if i == m - 1 and SUKUN in stream[i][1]:
+                    buf += stream[i][0] + stream[i][1]
+                    i += 1
+                break
+            if is_tanween_alif:
+                buf += nb + (nm if TANWEEN_FATH not in buf else "")
+                i += 1
+                break
+            if is_long_v:
+                buf += nb
+                i += 1
+                # Attach final sukun coda on CVVC (e.g. كِتَابْ)
+                if i == m - 1 and SUKUN in stream[i][1]:
+                    buf += stream[i][0] + stream[i][1]
+                    i += 1
+                break
+            if is_bare_final:
+                buf += nb
+                i += 1
+                break
+            break
+        syls.append(buf)
+    return syls
+
+
 def build_word_segments(target_display: str, bare_word: str) -> Tuple[List[dict], List[str]]:
-    """Segment an Arabic word into connected prefix/syllable/suffix spans preserving full cursive text."""
+    """Segment an Arabic word into connected prefix/syllable/suffix spans preserving full cursive text.
+
+    - `segments` reconstructs exact `target_display` (`''.join(s['text']) == target_display`) and marks
+      `lam_type` ('sun' | 'moon') on definite prefixes.
+    - `chips` (`syllable_chunks`) fuses Sun-Lam with its assimilated Sun syllable so children never see
+      silent Sun `الـ` detached as an independent spoken syllable (Tibi & Kirby 2018; Saiegh-Haddad 2007).
+    """
     pairs = split_base_and_marks(target_display)
     n = len(bare_word)
     if not bare_word or len(pairs) != n:
         chip = target_display or bare_word
         return [{"text": chip, "display_chip": chip, "bare": bare_word, "role": "stem", "start": 0, "end": n}], [chip]
 
-    spans: List[Tuple[int, int, str]] = []
+    spans: List[Tuple[int, int, str, Optional[str]]] = []
     idx = 0
-    for pref in _DEFINITE_PREFIXES:
-        if bare_word.startswith(pref) and n - len(pref) >= 3:
-            spans.append((0, len(pref), "prefix"))
-            idx = len(pref)
-            break
+    pref, lam_type = _detect_definite_prefix(bare_word)
+    if pref:
+        spans.append((0, len(pref), "prefix", lam_type))
+        idx = len(pref)
 
     stem_end = n
-    suffix_span: Optional[Tuple[int, int, str]] = None
+    suffix_span: Optional[Tuple[int, int, str, Optional[str]]] = None
     for suf in _ATTACHED_SUFFIXES:
         if bare_word.endswith(suf) and (n - idx - len(suf)) >= 3:
             stem_end = n - len(suf)
-            suffix_span = (stem_end, n, "suffix")
+            suffix_span = (stem_end, n, "suffix", None)
             break
 
     marked_count = sum(1 for _, m in pairs[idx:stem_end] if m)
     if marked_count == 0:
         while idx < stem_end:
             end = min(stem_end, idx + 2 if (stem_end - idx) > 3 else stem_end)
-            spans.append((idx, end, "syllable"))
+            spans.append((idx, end, "syllable", None))
             idx = end
     else:
         while idx < stem_end:
@@ -220,25 +458,43 @@ def build_word_segments(target_display: str, bare_word: str) -> Tuple[List[dict]
                         break
                 else:
                     break
-            spans.append((start, idx, "syllable"))
+            # Never leave a trailing single Sukun letter detached from the previous syllable
+            if (idx - start == 1) and (SUKUN in pairs[start][1]) and spans and spans[-1][2] == "syllable":
+                ps, _, prole, plam = spans[-1]
+                spans[-1] = (ps, idx, prole, plam)
+            else:
+                spans.append((start, idx, "syllable", None))
 
     if suffix_span is not None:
         spans.append(suffix_span)
 
     segments: List[dict] = []
-    chips: List[str] = []
-    for s, e, role in spans:
+    for s, e, role, ltype in spans:
         seg_text = "".join(b + m for b, m in pairs[s:e])
         chip = _with_tatweel_joins(bare_word, seg_text, s, e)
-        segments.append({
+        seg_obj = {
             "text": seg_text,
             "display_chip": chip,
             "bare": bare_word[s:e],
             "role": role,
             "start": s,
             "end": e,
-        })
-        chips.append(chip)
+        }
+        if ltype:
+            seg_obj["lam_type"] = ltype
+        segments.append(seg_obj)
+
+    # For Sun-Lam words (e.g. الشَّمْسُ), fuse prefix + first Sun syllable in spoken `chips`
+    chips: List[str] = []
+    if len(segments) >= 2 and segments[0].get("role") == "prefix" and segments[0].get("lam_type") == "sun":
+        merged_s = segments[0]["start"]
+        merged_e = segments[1]["end"]
+        merged_txt = segments[0]["text"] + segments[1]["text"]
+        chips.append(_with_tatweel_joins(bare_word, merged_txt, merged_s, merged_e))
+        chips.extend(seg["display_chip"] for seg in segments[2:])
+    else:
+        chips = [seg["display_chip"] for seg in segments]
+
     return segments, chips
 
 
@@ -252,7 +508,7 @@ def build_phrase_context(passage_words: List[str], word_idx: int) -> str:
 
 
 def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
-    """Build same-consonant short-vs-long-vowel or shadda contrast choices for `vowel_diacritics`."""
+    """Build same-consonant short-vs-long-vowel, shadda, or tanween contrast choices for `vowel_diacritics`."""
     pairs = split_base_and_marks(target_display)
     n = len(pairs)
     if not bare_word or n != len(bare_word):
@@ -291,7 +547,24 @@ def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
                 "suffix_display": suf,
             }
 
-    # 3. Fallback: short-vowel contrast on first vowelized internal consonant
+    # 3. Check Tanween ending (Abu-Rabia & Taha 2004; Tibi & Kirby 2018)
+    for idx in range(n - 1, max(-1, n - 3), -1):
+        c_base, c_marks = pairs[idx]
+        if any(tm in c_marks for tm in TANWEEN_MARKS):
+            has_alif = idx + 1 == n - 1 and pairs[idx + 1][0] == "ا"
+            target_opt = f"{c_base}{c_marks}{'ا' if has_alif else ''}"
+            plain_v = FATHA if TANWEEN_FATH in c_marks else DAMMA if TANWEEN_DAM in c_marks else KASRA
+            alt_tm = TANWEEN_KASR if TANWEEN_FATH in c_marks else TANWEEN_DAM if TANWEEN_KASR in c_marks else TANWEEN_KASR
+            pre_raw = "".join(b + m for b, m in pairs[:idx])
+            pre = f"{pre_raw}\u0640" if (idx > 0 and pairs[idx - 1][0] not in _NON_LEFT_JOINERS) else pre_raw
+            return {
+                "target_option": target_opt,
+                "options": [target_opt, f"{c_base}{plain_v}", f"{c_base}{alt_tm}"],
+                "prefix_display": pre,
+                "suffix_display": "",
+            }
+
+    # 4. Fallback: short-vowel contrast on first vowelized internal consonant
     for idx, (c_base, c_marks) in enumerate(pairs):
         if c_base not in ("ا", "و", "ي") and any(v in c_marks for v in (FATHA, DAMMA, KASRA)):
             cur_v = FATHA if FATHA in c_marks else DAMMA if DAMMA in c_marks else KASRA
@@ -306,6 +579,538 @@ def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
                 "suffix_display": suf,
             }
     return None
+
+
+def analyze_sun_moon(target_display: str, bare_word: str, phono_syls: List[str]) -> Optional[dict]:
+    """Return Sun/Moon Lam training metadata when *bare_word* carries definite ال (Tibi & Kirby 2018)."""
+    pref, lam_type = _detect_definite_prefix(bare_word)
+    if not pref or lam_type not in ("sun", "moon"):
+        return None
+    sun_idx = len(pref)
+    sun_letter = bare_word[sun_idx]
+    # Mask diacritics on ل and the first stem letter before solving so Shadda/Sukun doesn't give away the answer
+    pairs = split_base_and_marks(target_display)
+    if len(pairs) == len(bare_word):
+        masked_parts = []
+        for k, (b, m) in enumerate(pairs):
+            if k in (sun_idx - 1, sun_idx):
+                masked_parts.append(b)
+            else:
+                masked_parts.append(b + m)
+        masked_disp = "".join(masked_parts)
+    else:
+        masked_disp = bare_word
+    return {
+        "lam_type": lam_type,
+        "lam_label_ar": "لام شمسية" if lam_type == "sun" else "لام قمرية",
+        "prefix": pref,
+        "target_letter": sun_letter,
+        "masked_display": masked_disp,
+        "phono_preview": " · ".join(phono_syls),
+        "cue_ar": (
+            f"اللام صامتة لا تُنطق، والحرف «{sun_letter}» بعدها مشدّد"
+            if lam_type == "sun"
+            else f"نسمع صوت اللام واضحاً قبل الحرف «{sun_letter}»"
+        ),
+    }
+
+
+def analyze_shadda(target_display: str, bare_word: str, phono_syls: List[str]) -> Optional[dict]:
+    """Return Shadda gemination split metadata (Saiegh-Haddad 2007; Tibi & Kirby 2018)."""
+    pairs = split_base_and_marks(target_display)
+    if not bare_word or len(pairs) != len(bare_word):
+        return None
+    pref, lam_type = _detect_definite_prefix(bare_word)
+    # Prefer lexical (non-Sun-Lam) Shadda first; fallback to Sun-Lam Shadda if only one exists
+    candidates = [idx for idx, (_, m) in enumerate(pairs) if SHADDA in m]
+    if not candidates:
+        return None
+    idx = next((i for i in candidates if not (lam_type == "sun" and i == len(pref))), candidates[0])
+    ch, marks = pairs[idx]
+    vowel = marks.replace(SHADDA, "").replace(SUKUN, "") or FATHA
+    alt_v = KASRA if vowel == FATHA else FATHA
+    gem = f"{ch}{SHADDA}{vowel}"
+    split_pair = [f"{ch}{SUKUN}", f"{ch}{vowel}"]
+    correct_opt = f"{ch}{SUKUN} + {ch}{vowel}"
+    d1 = f"{ch}{vowel}"
+    d2 = f"{ch}{SUKUN} + {ch}{alt_v}"
+    return {
+        "index": idx,
+        "letter": ch,
+        "geminated": gem,
+        "split_pair": split_pair,
+        "correct_option": correct_opt,
+        "options": [correct_opt, d1, d2],
+        "word_split_display": " · ".join(phono_syls),
+        "cue_ar": f"الحرف «{ch}» المشدّد صوتان: الأول ساكن ({ch}{SUKUN}) والثاني متحرّك ({ch}{vowel})",
+    }
+
+
+def analyze_sukun(target_display: str, bare_word: str) -> Optional[dict]:
+    """Return closed CVC Sukun syllable metadata (Saiegh-Haddad 2007 CV-body + C-coda)."""
+    pairs = split_base_and_marks(target_display)
+    if not bare_word or len(pairs) != len(bare_word):
+        return None
+    pref, _ = _detect_definite_prefix(bare_word)
+    start_scan = len(pref) if pref else 1
+    for idx in range(max(1, start_scan), len(pairs)):
+        c_b, c_m = pairs[idx]
+        if SUKUN in c_m:
+            p_b, p_m = pairs[idx - 1]
+            if SHADDA in p_m or SUKUN in p_m or p_b in ("ا", "ى"):
+                continue
+            p_v = p_m or FATHA
+            closed = f"{p_b}{p_v}{c_b}{SUKUN}"
+            open_wrong = f"{p_b}{p_v} + {c_b}{FATHA}"
+            long_wrong = f"{p_b}{p_v}ا + {c_b}"
+            return {
+                "index": idx,
+                "letter": c_b,
+                "onset": f"{p_b}{p_v}",
+                "coda": f"{c_b}{SUKUN}",
+                "closed_syllable": closed,
+                "correct_option": closed,
+                "options": [closed, open_wrong, long_wrong],
+                "cue_ar": f"الحرف الساكن ({c_b}{SUKUN}) لا يُقرأ وحده بل يلتصق بما قبله: «{closed}»",
+            }
+    return None
+
+
+def analyze_tanween(target_display: str, bare_word: str) -> Optional[dict]:
+    """Return Tanween vs real Noon training metadata (Abu-Rabia & Taha 2004; Tibi & Kirby 2018).
+
+    Never emits misspelled non-words (e.g. قلمن): contrasts real spoken ending categories
+    ('تنوين' vs 'حرف النون') plus vocalized Tanween vs bare stem.
+    """
+    pairs = split_base_and_marks(target_display)
+    n = len(bare_word)
+    if not bare_word or n < 3 or len(pairs) != n:
+        return None
+
+    for idx in range(n - 1, max(-1, n - 3), -1):
+        c_b, c_m = pairs[idx]
+        for tm, kind, lbl in (
+            (TANWEEN_FATH, "fath", "تنوين فتح (ـً)"),
+            (TANWEEN_DAM, "damm", "تنوين ضم (ـٌ)"),
+            (TANWEEN_KASR, "kasr", "تنوين كسر (ـٍ)"),
+        ):
+            if tm in c_m:
+                has_alif = idx + 1 == n - 1 and pairs[idx + 1][0] == "ا"
+                stem_end_idx = idx + 1
+                stem_plain = "".join(b + (m.replace(tm, "") if k == idx else m) for k, (b, m) in enumerate(pairs[:stem_end_idx]))
+                masked_prefix = "".join(b + (m.replace(tm, "") if k == idx else m) for k, (b, m) in enumerate(pairs[: idx + 1]))
+                if has_alif:
+                    masked_disp = f"{masked_prefix}[؟]"
+                else:
+                    masked_disp = f"{''.join(b + m for b, m in pairs[:idx])}{c_b}[؟]"
+                return {
+                    "is_tanween": True,
+                    "kind": kind,
+                    "label_ar": lbl,
+                    "choice_answer": "tanween",
+                    "stem_plain": stem_plain,
+                    "masked_display": masked_disp,
+                    "cue_ar": f"عندما نحذف صوت النون تبقى الكلمة مفهومة («{stem_plain}») ← إذاً هو {lbl}",
+                }
+
+    # Real letter Noon at end of a 3+ letter word (e.g. بستان، حصان، رمان، فنجان)
+    if bare_word.endswith("ن") and bare_word not in ("من", "عن", "أن", "إن", "لن", "كان"):
+        pre_raw = "".join(b + m for b, m in pairs[:-1])
+        pre = f"{pre_raw}\u0640" if pairs[-2][0] not in _NON_LEFT_JOINERS else pre_raw
+        return {
+            "is_tanween": False,
+            "kind": "real_noon",
+            "label_ar": "حرف النون (ن)",
+            "choice_answer": "noon",
+            "stem_plain": bare_word[:-1],
+            "masked_display": f"{pre}[؟]",
+            "cue_ar": f"النون هنا أصلية في الكلمة ولا تُحذف عند الوقف ← حرف النون (ن)",
+        }
+    return None
+
+
+def analyze_allograph(bare_word: str, focus_idx: int = -1, preferred_letter: str = "") -> Optional[dict]:
+    """Return contextual Arabic allograph & connectivity metadata (Taha, Ibrahim & Khateb 2013; Saiegh-Haddad 2018)."""
+    if not bare_word or len(bare_word) < 2:
+        return None
+    n = len(bare_word)
+
+    def _form_at(pos: int) -> str:
+        ch = bare_word[pos]
+        jr = pos > 0 and bare_word[pos - 1] not in _NON_LEFT_JOINERS
+        jl = pos + 1 < n and ch not in _NON_LEFT_JOINERS
+        if jr and jl:
+            return "medial"
+        if jl:
+            return "initial"
+        if jr:
+            return "final"
+        return "isolated"
+
+    chosen_idx = -1
+    if preferred_letter and preferred_letter in bare_word and preferred_letter in _ALLOGRAPH_CONFUSABLES:
+        chosen_idx = bare_word.find(preferred_letter)
+    elif 0 <= focus_idx < n and bare_word[focus_idx] in HIGH_ALLOGRAPH_LETTERS:
+        chosen_idx = focus_idx
+    else:
+        # Prefer high-allograph letters inside the word (skipping initial ال if possible)
+        start_pos = 2 if bare_word.startswith("ال") and n > 3 else 0
+        for idx in range(start_pos, n):
+            if bare_word[idx] in HIGH_ALLOGRAPH_LETTERS:
+                chosen_idx = idx
+                break
+        if chosen_idx < 0:
+            for idx in range(start_pos, n):
+                if bare_word[idx] in _ALLOGRAPH_CONFUSABLES:
+                    chosen_idx = idx
+                    break
+        if chosen_idx < 0 and 0 <= focus_idx < n and bare_word[focus_idx] in _ALLOGRAPH_CONFUSABLES:
+            chosen_idx = focus_idx
+
+    if chosen_idx < 0:
+        return None
+
+    ch = bare_word[chosen_idx]
+    form = _form_at(chosen_idx)
+    forms = _allograph_forms_for(ch)
+    contextual = forms[form]
+    # Build 2 visually confusable distractors at the SAME positional form
+    opts: List[str] = [contextual]
+    for alt in _ALLOGRAPH_CONFUSABLES.get(ch, ("ب", "م", "ع")):
+        alt_shape = _allograph_forms_for(alt)[form]
+        if alt_shape not in opts:
+            opts.append(alt_shape)
+        if len(opts) >= 3:
+            break
+    if len(opts) < 3:
+        for fallback_ch in ("م", "ع", "ك", "ه", "ب"):
+            alt_shape = _allograph_forms_for(fallback_ch)[form]
+            if alt_shape not in opts:
+                opts.append(alt_shape)
+            if len(opts) >= 3:
+                break
+
+    pre, suf, _ = build_connected_cloze(bare_word, chosen_idx)
+    is_non_conn = ch in _NON_LEFT_JOINERS
+    return {
+        "index": chosen_idx,
+        "letter": ch,
+        "isolated": ch,
+        "form": form,
+        "form_label_ar": _FORM_LABELS_AR[form],
+        "contextual": contextual,
+        "all_forms": forms,
+        "is_non_connector": is_non_conn,
+        "prefix": pre,
+        "suffix": suf,
+        "options": opts[:3],
+        "cue_ar": (
+            f"الحرف «{ch}» من الحروف الرافسة: يتصل بما قبله فقط ولا يمسك الحرف الذي بعده"
+            if is_non_conn
+            else f"هذا هو شكل الحرف «{ch}» في {_FORM_LABELS_AR[form]}: {contextual}"
+        ),
+    }
+
+
+def analyze_transposition(
+    target_display: str,
+    bare_word: str,
+    focus_letters: List[str],
+    confused_pairs: List[Tuple[str, str]],
+) -> Optional[dict]:
+    """Build real 2-slot medial letter ordering data for Letter Position Dyslexia (Friedmann & Haddad-Hanna 2012)."""
+    pairs = split_base_and_marks(target_display)
+    n = len(bare_word)
+    if n < 3 or len(pairs) != n:
+        return None
+    wanted = list(dict.fromkeys([c for c in focus_letters if c in bare_word]))
+    if len(wanted) < 2 and confused_pairs:
+        for a, b in confused_pairs:
+            for c in (a, b):
+                if c in bare_word and c not in wanted:
+                    wanted.append(c)
+    if len(wanted) < 2:
+        return None
+
+    # Prefer adjacent medial pair inside bare_word (e.g. لم in يعلمون, سر in مسرح, ال in الإسلام)
+    pair_idx: Optional[Tuple[int, int]] = None
+    wset = set(wanted[:2])
+    for i in range(n - 1):
+        if {bare_word[i], bare_word[i + 1]} == wset:
+            pair_idx = (i, i + 1)
+            break
+    if pair_idx is None:
+        i1 = bare_word.find(wanted[0])
+        i2 = bare_word.find(wanted[1])
+        if i1 >= 0 and i2 >= 0 and i1 != i2:
+            lo, hi = (i1, i2) if i1 < i2 else (i2, i1)
+            if hi == lo + 1:
+                pair_idx = (lo, hi)
+    if pair_idx is None:
+        return None
+
+    i1, i2 = pair_idx
+    c1, c2 = bare_word[i1], bare_word[i2]
+    raw_pre = "".join(b + m for b, m in pairs[:i1])
+    raw_suf = "".join(b + m for b, m in pairs[i2 + 1 :])
+    pre = f"{raw_pre}\u0640" if (i1 > 0 and pairs[i1 - 1][0] not in _NON_LEFT_JOINERS) else raw_pre
+    suf = f"\u0640{raw_suf}" if (i2 + 1 < n and pairs[i2][0] not in _NON_LEFT_JOINERS) else raw_suf
+    return {
+        "indices": [i1, i2],
+        "correct_seq": [c1, c2],
+        "letters": [c1, c2],
+        "prefix_display": pre,
+        "suffix_display": suf,
+        "cue_ar": f"رتّب الحرفين من اليمين إلى اليسار: «{c1}» أولاً ثم «{c2}»",
+    }
+
+
+def build_syllable_delete(phono_syls: List[str], bare_word: str) -> Optional[dict]:
+    """Build Arabic syllable deletion puzzle (Tibi & Kirby 2018; Saiegh-Haddad 2007)."""
+    if len(phono_syls) < 3:
+        return None
+    # Prefer removing the first syllable (e.g. أَلْ from أَلْ·مَدْ·رَ·سَ·ةِ -> مَدْرَسَةِ, or كِ from كِ·تَا·بَ -> تَابَ)
+    remove_idx = 0
+    remove_pos = "start"
+    remove_chunk = phono_syls[0]
+    remainder = "".join(phono_syls[1:])
+
+    # Generate 2 distinct plausible syllable-subset distractors from the SAME word (positive phonology)
+    # Avoid joining two identical geminate consonants back-to-back (e.g. أَشْ + شَمْ -> أَشْشَمْ)
+    def _clean_join(parts: List[str]) -> str:
+        joined = "".join(parts)
+        for i in range(len(parts) - 1):
+            a_bare = _strip_tashkeel(parts[i])
+            b_bare = _strip_tashkeel(parts[i + 1])
+            if a_bare and b_bare and a_bare[-1] == b_bare[0] and SUKUN in parts[i]:
+                return ""
+        return joined
+
+    d_candidates: List[str] = [
+        _clean_join(phono_syls[:-1]),
+        _clean_join([phono_syls[0], phono_syls[-1]]),
+        _clean_join(phono_syls[2:]) if len(phono_syls) >= 4 else phono_syls[-1],
+        phono_syls[1],
+        _clean_join([phono_syls[1], phono_syls[0]]),
+    ]
+    opts: List[str] = [remainder]
+    for cand in d_candidates:
+        if cand and cand != remainder and cand not in opts:
+            opts.append(cand)
+        if len(opts) >= 3:
+            break
+    if len(opts) < 2:
+        return None
+
+    return {
+        "full_syllables": phono_syls,
+        "remove_index": remove_idx,
+        "remove_pos": remove_pos,
+        "remove_chunk": remove_chunk,
+        "remainder": remainder,
+        "options": opts[:3],
+        "cue_ar": f"اسمع الكلمة دون المقطع الأول «{remove_chunk}» ← يتبقى «{remainder}»",
+    }
+
+
+def build_rhyme_puzzle(bare_word: str) -> Optional[dict]:
+    """Return a verified MSA rhyme odd-one-out puzzle anchored on *bare_word* or its phonological family."""
+    if not bare_word:
+        return None
+    bare_no_al = bare_word[2:] if bare_word.startswith("ال") and len(bare_word) > 3 else bare_word
+    chosen: Optional[Tuple[str, str, str]] = None
+    for keys, triple in RHYME_FAMILIES:
+        if bare_word in keys or bare_no_al in keys:
+            chosen = triple
+            break
+    if chosen is None:
+        # Deterministic match by final letter weight, or stable family selection for deep phonological practice
+        end_ch = bare_no_al[-1]
+        for _, triple in RHYME_FAMILIES:
+            if _strip_tashkeel(triple[0]).endswith(end_ch):
+                chosen = triple
+                break
+    if chosen is None:
+        h = sum(ord(c) for c in bare_word) % len(RHYME_FAMILIES)
+        chosen = RHYME_FAMILIES[h][1]
+    r1, r2, odd = chosen
+    return {
+        "rhyme_pair": [r1, r2],
+        "odd_word": odd,
+        "options": [r1, r2, odd],
+        "cue_ar": f"كلمتا «{r1}» و«{r2}» لهما نفس النغمة في النهاية، أما «{odd}» فمختلفة",
+    }
+
+
+_HAMZA_SEAT_LABELS: Dict[str, str] = {
+    "أ": "على الألف",
+    "إ": "تحت الألف",
+    "آ": "ألف مدّ",
+    "ؤ": "على الواو",
+    "ئ": "على النبرة",
+    "ء": "على السطر",
+}
+
+
+def analyze_hamza_seat(target_display: str, bare_word: str, focus_idx: int = -1) -> Optional[dict]:
+    """Detect an Arabic Hamza seat (أ/إ/آ/ؤ/ئ/ء), mask only its connected slot, and return 3 real options.
+
+    Grounded in Abu-Rabia & Taha (2004) and Saiegh-Haddad (2018).
+    """
+    bare = clean_target_word(bare_word)
+    if not bare:
+        return None
+    n = len(bare)
+    pairs = split_base_and_marks(target_display) if target_display else []
+    use_display = target_display if len(pairs) == n else bare
+
+    # Choose explicit Hamza focus index if valid; otherwise prefer medial/final Hamza before initial Hamza
+    idx = -1
+    if 0 <= focus_idx < n and bare[focus_idx] in HAMZA_SEAT_CHARS:
+        idx = focus_idx
+    else:
+        for k in range(1, n):
+            if bare[k] in HAMZA_SEAT_CHARS:
+                idx = k
+                break
+        if idx < 0 and bare[0] in HAMZA_SEAT_CHARS:
+            idx = 0
+    if idx < 0:
+        return None
+
+    ch = bare[idx]
+    pre_disp, suf_disp, masked_disp = build_diacritized_cloze(use_display, bare, idx)
+
+    if ch == "أ":
+        opts = ["أ", "إ", "آ"] if idx == 0 else ["أ", "ئ", "ؤ"]
+    elif ch == "إ":
+        opts = ["إ", "أ", "آ"] if idx == 0 else ["إ", "أ", "ئ"]
+    elif ch == "آ":
+        opts = ["آ", "أ", "إ"]
+    elif ch == "ؤ":
+        opts = ["ؤ", "ئ", "أ"]
+    elif ch == "ئ":
+        opts = ["ئ", "ؤ", "أ"] if idx < n - 1 else ["ئ", "ء", "أ"]
+    else:  # "ء"
+        opts = ["ء", "ئ", "ؤ"]
+
+    marks = pairs[idx][1] if len(pairs) == n else ""
+    if ch == "أ":
+        if DAMMA in marks:
+            cue_ar = "الهمزة مضمومة فوق الألف (أ)"
+        elif SUKUN in marks:
+            cue_ar = "الهمزة ساكنة فوق الألف (أ)"
+        else:
+            cue_ar = "الهمزة مفتوحة فوق الألف (أ)"
+    elif ch == "إ":
+        cue_ar = "الهمزة مكسورة تحت الألف (إ)"
+    elif ch == "آ":
+        cue_ar = "همزة مدّ طويلة فوق الألف (آ)"
+    elif ch == "ؤ":
+        cue_ar = "الهمزة على كرسي الواو (ؤ) مع الضمة"
+    elif ch == "ئ":
+        cue_ar = "الهمزة على كرسي الياء (ئ) مع الكسرة"
+    else:
+        cue_ar = "الهمزة على السطر (ء) بعد مدّ أو سكون"
+
+    return {
+        "index": idx,
+        "target_hamza": ch,
+        "correct_option": ch,
+        "seat_label_ar": _HAMZA_SEAT_LABELS[ch],
+        "prefix_display": pre_disp,
+        "suffix_display": suf_disp,
+        "masked_display": masked_disp,
+        "options": opts,
+        "cue_ar": cue_ar,
+    }
+
+
+def analyze_ta_ha(target_display: str, bare_word: str) -> Optional[dict]:
+    """Detect words ending in ة/ت/ه (len >= 3), mask only the final letter, and provide pause-vs-continue cue.
+
+    Grounded in Abu-Rabia & Taha (2004).
+    """
+    bare = clean_target_word(bare_word)
+    n = len(bare)
+    if n < 3 or bare[-1] not in TA_HA_ENDINGS:
+        return None
+    pairs = split_base_and_marks(target_display) if target_display else []
+    use_display = target_display if len(pairs) == n else bare
+
+    idx = n - 1
+    ch = bare[idx]
+    pre_disp, _, masked_disp = build_diacritized_cloze(use_display, bare, idx)
+
+    if ch == "ة":
+        label_ar = "تاء مربوطة"
+        pause_sound, move_sound = "هاء", "تاء"
+        cue_ar = "تُنطق هاءً عند الوقف وتاءً عند الحركة ← تاء مربوطة (ة)"
+    elif ch == "ت":
+        label_ar = "تاء مفتوحة"
+        pause_sound, move_sound = "تاء", "تاء"
+        cue_ar = "تبقى تاءً واضحة عند الوقف وعند الحركة ← تاء مفتوحة (ت)"
+    else:
+        label_ar = "هاء"
+        pause_sound, move_sound = "هاء", "هاء"
+        cue_ar = "تبقى هاءً دائماً عند الوقف وعند الحركة ← هاء (ه)"
+
+    return {
+        "index": idx,
+        "target_ending": ch,
+        "correct_option": ch,
+        "ending_label_ar": label_ar,
+        "prefix_display": pre_disp,
+        "suffix_display": "",
+        "masked_display": masked_disp,
+        "options": ["ة", "ت", "ه"],
+        "pause_sound": pause_sound,
+        "move_sound": move_sound,
+        "cue_ar": cue_ar,
+    }
+
+
+_SIGHT_WORD_MAP: Dict[str, str] = {_strip_tashkeel(w): w for w in SIGHT_WORDS_BANK}
+
+
+def is_sight_word(word: str) -> bool:
+    """Return True if *word* (bare or vocalized) belongs to the curated 36-word Arabic sight-word bank."""
+    return clean_target_word(word) in _SIGHT_WORD_MAP
+
+
+def generate_sight_word_practice(
+    words: Optional[List[str]] = None,
+    count: int = 4,
+    rng_seed: Optional[int] = 42,
+) -> List[dict]:
+    """Generate calm high-frequency Arabic sight-word practice items from `SIGHT_WORDS_BANK`."""
+    selected: List[str] = []
+    for raw in words or ():
+        bare = clean_target_word(raw)
+        if bare in _SIGHT_WORD_MAP and _SIGHT_WORD_MAP[bare] not in selected:
+            selected.append(_SIGHT_WORD_MAP[bare])
+    for w in SIGHT_WORDS_BANK:
+        if len(selected) >= count:
+            break
+        if w not in selected:
+            selected.append(w)
+    selected = selected[:count]
+    errs = [
+        {
+            "word": _strip_tashkeel(w),
+            "error_type": "lexical_or_guessing_substitution",
+            "skill_id": "fluency_hesitation",
+            "confused_pairs": [],
+            "focus_letters": [],
+        }
+        for w in selected
+    ]
+    return build_practice_items(
+        confirmed_errors=errs,
+        passage_text=" ".join(_strip_tashkeel(w) for w in SIGHT_WORDS_BANK),
+        diacritize_word_fn=lambda b: _SIGHT_WORD_MAP.get(b, b),
+        rng_seed=rng_seed,
+    )
 
 
 def generate_letter_options(
@@ -398,7 +1203,7 @@ def build_practice_items(
     diacritize_word_fn: Optional[Callable[[str], str]] = None,
     rng_seed: Optional[int] = 42,
 ) -> List[dict]:
-    """Build practice items matching the upgraded `docs/game_contract.md` schema."""
+    """Build structured practice items from teacher-confirmed reading errors (no misspelled distractors)."""
     if passage_words is None:
         passage_words = passage_text.split()
     bare_passage_words = [_normalize_passage_token(w) for w in passage_words]
@@ -463,9 +1268,17 @@ def build_practice_items(
             rng.shuffle(letter_opts)
 
         # Real-word context alternatives from the same passage (never misspelled non-words)
+        is_sight = bare_word in _SIGHT_WORD_MAP
         other_real = [w for w in dict.fromkeys(bare_passage_words) if w and w != bare_word and len(w) >= 3]
         if len(other_real) < 2:
             other_real = [w for w in dict.fromkeys(bare_passage_words) if w and w != bare_word and len(w) >= 2]
+        if is_sight and len(other_real) < 2:
+            for sw in SIGHT_WORDS_BANK:
+                sb = _strip_tashkeel(sw)
+                if sb != bare_word and sb not in other_real:
+                    other_real.append(sb)
+                if len(other_real) >= 2:
+                    break
         real_choices = [bare_word] + other_real[:2]
         rng.shuffle(real_choices)
 
@@ -488,13 +1301,37 @@ def build_practice_items(
             word_idx = -1
 
         target_display = diacritize_word_fn(bare_word) if diacritize_word_fn else bare_word
+        if target_display == bare_word and bare_word in _SIGHT_WORD_MAP:
+            target_display = _SIGHT_WORD_MAP[bare_word]
         prefix_disp, suffix_disp, masked_disp = build_diacritized_cloze(target_display, bare_word, focus_idx)
         morph_segments, syllable_chunks = build_word_segments(target_display, bare_word)
+        phonological_syllables = build_phonological_syllables(target_display, bare_word)
+        sun_moon = analyze_sun_moon(target_display, bare_word, phonological_syllables)
+        shadda_info = analyze_shadda(target_display, bare_word, phonological_syllables)
+        sukun_info = analyze_sukun(target_display, bare_word)
+        tanween_info = analyze_tanween(target_display, bare_word)
+        allograph_info = analyze_allograph(bare_word, focus_idx, preferred_letter=target_letter if skill_id == "visual_dots" else "")
+        transposition_info = (
+            analyze_transposition(target_display, bare_word, focus_letters, confused_pairs)
+            if error_type == "letter_transposition"
+            else None
+        )
+        syllable_delete = build_syllable_delete(phonological_syllables, bare_word)
+        rhyme_info = build_rhyme_puzzle(bare_word)
+        for info_dict in (shadda_info, sukun_info, allograph_info, syllable_delete, rhyme_info):
+            if info_dict and isinstance(info_dict.get("options"), list) and len(info_dict["options"]) >= 2:
+                rng.shuffle(info_dict["options"])
+
         vowel_contrast = build_vowel_contrast(target_display, bare_word) if skill_id == "vowel_diacritics" else None
         if vowel_contrast and len(vowel_contrast["options"]) >= 2:
             rng.shuffle(vowel_contrast["options"])
         elif practice_mode == "vowel_contrast":
             practice_mode = "context_word_pick"
+
+        hamza_info = analyze_hamza_seat(target_display, bare_word, focus_idx=focus_idx)
+        if hamza_info and len(hamza_info["options"]) >= 2:
+            rng.shuffle(hamza_info["options"])
+        ta_ha_info = analyze_ta_ha(target_display, bare_word)
 
         phrase_context = build_phrase_context(passage_words, word_idx)
         left_end_focus = error_type == "intra_word_omission"
@@ -514,6 +1351,7 @@ def build_practice_items(
             "target_display": target_display,
             "letters": list(bare_word),
             "focus_index": focus_idx,
+            "focus_letters": focus_letters,
             "target_letter": target_letter,
             "confused_with": confused_with,
             "dot_info": build_positional_dot_info(bare_word, focus_idx) if error_type != "letter_transposition" else None,
@@ -525,6 +1363,18 @@ def build_practice_items(
             "masked_display": masked_disp,
             "morph_segments": morph_segments,
             "syllable_chunks": syllable_chunks,
+            "phonological_syllables": phonological_syllables,
+            "sun_moon": sun_moon,
+            "shadda_info": shadda_info,
+            "sukun_info": sukun_info,
+            "tanween_info": tanween_info,
+            "allograph_info": allograph_info,
+            "transposition_info": transposition_info,
+            "syllable_delete": syllable_delete,
+            "rhyme_info": rhyme_info,
+            "hamza_info": hamza_info,
+            "ta_ha_info": ta_ha_info,
+            "is_sight_word": is_sight,
             "phrase_context": phrase_context,
             "left_end_focus": left_end_focus,
             "vowel_contrast": vowel_contrast,
@@ -544,60 +1394,91 @@ def build_practice_items(
 
 
 # ---------------------------------------------------------------- Unseen skill-transfer word bank
-# Curated vocalized Arabic words mapped to the 6 skills & 9 confusable letter groups.
+# 144 curated vocalized Arabic words (24 per skill across all 6 Arabic dyslexia skills; Grades 1-4).
 # Strictly filtered at runtime so NONE overlap with the original reading passage.
 TRANSFER_BANK_BY_SKILL: Dict[str, List[Tuple[str, str]]] = {
     "phonetic_emphatics": [
         ("صَقْرٌ", "ص"), ("ضِفْدَعٌ", "ض"), ("طَائِرٌ", "ط"), ("ظَرْفٌ", "ظ"),
         ("قَمَرٌ", "ق"), ("عُصْفُورٌ", "ص"), ("ضَوْءٌ", "ض"), ("طَبِيبٌ", "ط"),
-        ("سَمَكٌ", "س"), ("دَفْتَرٌ", "د"),
+        ("سَمَكٌ", "س"), ("دَفْتَرٌ", "د"), ("صَحْنٌ", "ص"), ("صَارُوخٌ", "ص"),
+        ("ضِرْسٌ", "ض"), ("ضَابِطٌ", "ض"), ("طَاوِلَةٌ", "ط"), ("طَبْلٌ", "ط"),
+        ("ظِلٌّ", "ظ"), ("ظَبْيٌ", "ظ"), ("قَارِبٌ", "ق"), ("كُوبٌ", "ك"),
+        ("حَمَامَةٌ", "ح"), ("هِلَالٌ", "ه"), ("تَمْرٌ", "ت"), ("ذِئْبٌ", "ذ"),
     ],
     "visual_dots": [
         ("تُفَّاحٌ", "ت"), ("ثَعْلَبٌ", "ث"), ("بُسْتَانٌ", "ب"), ("نَجْمَةٌ", "ن"),
         ("جَمَلٌ", "ج"), ("خَرُوفٌ", "خ"), ("حَدِيقَةٌ", "ح"), ("غَزَالٌ", "غ"),
-        ("فَرَاشَةٌ", "ف"), ("زَهْرَةٌ", "ز"),
+        ("فَرَاشَةٌ", "ف"), ("زَهْرَةٌ", "ز"), ("بَطَّةٌ", "ب"), ("نَحْلَةٌ", "ن"),
+        ("خَيْمَةٌ", "خ"), ("جَبَلٌ", "ج"), ("ذُرَةٌ", "ذ"), ("زَرَافَةٌ", "ز"),
+        ("شَمْسٌ", "ش"), ("غُرَابٌ", "غ"), ("فِيلٌ", "ف"), ("يَمَامَةٌ", "ي"),
+        ("هُدْهُدٌ", "ه"), ("لَوْحَةٌ", "ل"), ("كُرَةٌ", "ك"), ("سَلْمَى", "ى"),
     ],
     "vowel_diacritics": [
         ("جِبَالٌ", "ب"), ("شُمُوسٌ", "ش"), ("عِنَبٌ", "ع"), ("رُمَّانٌ", "ر"),
         ("كُرْسِيٌّ", "ك"), ("سَحَابٌ", "س"), ("مِفْتَاحٌ", "ف"), ("حِصَانٌ", "ص"),
-        ("بُيُوتٌ", "ب"), ("قِطَارٌ", "ق"),
+        ("بُيُوتٌ", "ب"), ("قِطَارٌ", "ق"), ("فَانُوسٌ", "ف"), ("زَيْتُونٌ", "ز"),
+        ("رَغِيفٌ", "غ"), ("دِيكٌ", "د"), ("تُوتٌ", "ت"), ("حُوتٌ", "ح"),
+        ("رِيشَةٌ", "ر"), ("دَوَاءٌ", "و"), ("سَاعَةٌ", "س"), ("خَاتَمٌ", "خ"),
+        ("سُلَّمٌ", "ل"), ("سُكَّرٌ", "ك"), ("مُدَرِّسٌ", "ر"), ("مُلَوَّنٌ", "و"),
     ],
     "morphological_structure": [
         ("مَلْعَبٌ", "ل"), ("مَطْبَخٌ", "ط"), ("مِظَلَّةٌ", "ظ"), ("مِقَصٌّ", "ق"),
         ("مَزْرَعَةٌ", "ز"), ("مَسْبَحٌ", "س"), ("شَجَرَةٌ", "ش"), ("وَرْدَةٌ", "و"),
+        ("مَكْتَبَةٌ", "ك"), ("مَسْرَحٌ", "ر"), ("مَحَطَّةٌ", "ح"), ("مِسْطَرَةٌ", "ط"),
+        ("مُعَلِّمٌ", "ع"), ("طَالِبَةٌ", "ط"), ("كَاتِبٌ", "ك"), ("رَسَّامٌ", "ر"),
+        ("الشَّمْسُ", "ش"), ("السَّحَابُ", "س"), ("الطَّائِرُ", "ط"), ("النَّهْرُ", "ن"),
+        ("الْقَمَرُ", "ق"), ("الْبَحْرُ", "ب"), ("الْجَبَلُ", "ج"), ("الْبَيْتُ", "ب"),
     ],
     "omission_tracking": [
         ("مِنْدِيلٌ", "ن"), ("مِصْبَاحٌ", "ص"), ("صُنْدُوقٌ", "د"), ("عُنْقُودٌ", "ع"),
         ("فِنْجَانٌ", "ف"), ("شُرْطِيٌّ", "ش"), ("حَقِيبَةٌ", "ح"), ("سَفِينَةٌ", "س"),
+        ("تِمْسَاحٌ", "م"), ("نَافِذَةٌ", "ف"), ("وِسَادَةٌ", "س"), ("يَقْطِينٌ", "ط"),
+        ("عَصَافِيرُ", "ص"), ("بَرْقُوقٌ", "ق"), ("زَوْرَقٌ", "ز"), ("مِنْظَارٌ", "ظ"),
+        ("مُخْتَبَرٌ", "خ"), ("خَرِيطَةٌ", "ر"), ("مَدِينَةٌ", "د"), ("طَبِيعَةٌ", "ب"),
+        ("ابْتِسَامَةٌ", "س"), ("مِهْرَجَانٌ", "ه"), ("أَصْدَافٌ", "ص"), ("قَطَرَاتٌ", "ط"),
     ],
     "fluency_hesitation": [
         ("بَحْرٌ", "ب"), ("نَهْرٌ", "ن"), ("قَلْعَةٌ", "ق"), ("غَيْمَةٌ", "غ"),
         ("جِسْرٌ", "ج"), ("ثَلْجٌ", "ث"), ("ذَهَبٌ", "ذ"), ("مَطَرٌ", "ط"),
+        ("بَيْتٌ", "ب"), ("رَمْلٌ", "ر"), ("خُبْزٌ", "خ"), ("عَسَلٌ", "ع"),
+        ("جَزَرٌ", "ج"), ("عَلَمٌ", "ع"), ("تَاجٌ", "ت"), ("ثَوْبٌ", "ث"),
+        ("دُرْجٌ", "د"), ("ذَيْلٌ", "ذ"), ("غَابَةٌ", "غ"), ("شَاطِئٌ", "ش"),
+        ("حَبْلٌ", "ح"), ("نَمْلٌ", "ن"), ("فَجْرٌ", "ف"), ("وَرَقَةٌ", "و"),
     ],
 }
 
+# 180 curated vocalized words (6 per letter across all 28 Arabic letters + ة and ى)
 TRANSFER_BANK_BY_LETTER: Dict[str, List[str]] = {
-    "ب": ["بُسْتَانٌ", "بَطَّةٌ", "بَحْرٌ", "بَيْتٌ"],
-    "ت": ["تُفَّاحٌ", "تَمْرٌ", "تَاجٌ", "تِمْسَاحٌ"],
-    "ث": ["ثَعْلَبٌ", "ثَلْجٌ", "ثَوْبٌ", "ثَمَرٌ"],
-    "ن": ["نَجْمَةٌ", "نَحْلَةٌ", "نَهْرٌ", "نَافِذَةٌ"],
-    "ج": ["جَمَلٌ", "جِسْرٌ", "جَبَلٌ", "جَزَرٌ"],
-    "ح": ["حَدِيقَةٌ", "حِصَانٌ", "حَقِيبَةٌ", "حَمَامَةٌ"],
-    "خ": ["خَرُوفٌ", "خَيْمَةٌ", "خُبْزٌ", "خَاتَمٌ"],
-    "د": ["دَفْتَرٌ", "دُرْجٌ", "دِيكٌ", "دَوَاءٌ"],
-    "ذ": ["ذُرَةٌ", "ذِئْبٌ", "ذَيْلٌ", "ذَهَبٌ"],
-    "ر": ["رُمَّانٌ", "رِيشَةٌ", "رَمْلٌ", "رَغِيفٌ"],
-    "ز": ["زَهْرَةٌ", "زَرَافَةٌ", "زَيْتُونٌ", "زَوْرَقٌ"],
-    "س": ["سَمَكٌ", "سَحَابٌ", "سَفِينَةٌ", "سَاعَةٌ"],
-    "ش": ["شَجَرَةٌ", "شَمْسٌ", "شُرْطِيٌّ", "شَاطِئٌ"],
-    "ص": ["صَقْرٌ", "صُنْدُوقٌ", "صَحْنٌ", "صَارُوخٌ"],
-    "ض": ["ضِفْدَعٌ", "ضَوْءٌ", "ضَابِطٌ", "ضِرْسٌ"],
-    "ط": ["طَائِرٌ", "طَبِيبٌ", "طَاوِلَةٌ", "طَبْلٌ"],
-    "ظ": ["ظَرْفٌ", "ظِلٌّ", "ظَبْيٌ", "ظُفْرٌ"],
-    "ع": ["عُصْفُورٌ", "عِنَبٌ", "عَسَلٌ", "عَلَمٌ"],
-    "غ": ["غَزَالٌ", "غَيْمَةٌ", "غُرَابٌ", "غَابَةٌ"],
-    "ف": ["فَرَاشَةٌ", "فِنْجَانٌ", "فِيلٌ", "فَانُوسٌ"],
-    "ق": ["قَمَرٌ", "قِطَارٌ", "قَلْعَةٌ", "قَارِبٌ"],
+    "ب": ["بُسْتَانٌ", "بَطَّةٌ", "بَحْرٌ", "بَيْتٌ", "بَابٌ", "بُرْجٌ"],
+    "ت": ["تُفَّاحٌ", "تَمْرٌ", "تَاجٌ", "تِمْسَاحٌ", "تُوتٌ", "تِلْمِيذٌ"],
+    "ث": ["ثَعْلَبٌ", "ثَلْجٌ", "ثَوْبٌ", "ثَمَرٌ", "ثَعْبَانٌ", "ثَقَافَةٌ"],
+    "ن": ["نَجْمَةٌ", "نَحْلَةٌ", "نَهْرٌ", "نَافِذَةٌ", "نَمْلٌ", "نَسْرٌ"],
+    "ج": ["جَمَلٌ", "جِسْرٌ", "جَبَلٌ", "جَزَرٌ", "جَرَسٌ", "جَزِيرَةٌ"],
+    "ح": ["حَدِيقَةٌ", "حِصَانٌ", "حَقِيبَةٌ", "حَمَامَةٌ", "حَلِيبٌ", "حَبْلٌ"],
+    "خ": ["خَرُوفٌ", "خَيْمَةٌ", "خُبْزٌ", "خَاتَمٌ", "خَرِيطَةٌ", "خَشَبٌ"],
+    "د": ["دَفْتَرٌ", "دُرْجٌ", "دِيكٌ", "دَوَاءٌ", "دَرَّاجَةٌ", "دُبٌّ"],
+    "ذ": ["ذُرَةٌ", "ذِئْبٌ", "ذَيْلٌ", "ذَهَبٌ", "ذَكِيٌّ", "ذِرَاعٌ"],
+    "ر": ["رُمَّانٌ", "رِيشَةٌ", "رَمْلٌ", "رَغِيفٌ", "رِحْلَةٌ", "رَسَّامٌ"],
+    "ز": ["زَهْرَةٌ", "زَرَافَةٌ", "زَيْتُونٌ", "زَوْرَقٌ", "زُجَاجٌ", "زَيْتٌ"],
+    "س": ["سَمَكٌ", "سَحَابٌ", "سَفِينَةٌ", "سَاعَةٌ", "سُلَّمٌ", "سُكَّرٌ"],
+    "ش": ["شَجَرَةٌ", "شَمْسٌ", "شُرْطِيٌّ", "شَاطِئٌ", "شِرَاعٌ", "شَبَكَةٌ"],
+    "ص": ["صَقْرٌ", "صُنْدُوقٌ", "صَحْنٌ", "صَارُوخٌ", "صَبَاحٌ", "صَدِيقٌ"],
+    "ض": ["ضِفْدَعٌ", "ضَوْءٌ", "ضَابِطٌ", "ضِرْسٌ", "ضَيْفٌ", "ضَبَابٌ"],
+    "ط": ["طَائِرٌ", "طَبِيبٌ", "طَاوِلَةٌ", "طَبْلٌ", "طَرِيقٌ", "طَقْسٌ"],
+    "ظ": ["ظَرْفٌ", "ظِلٌّ", "ظَبْيٌ", "ظُفْرٌ", "ظُهْرٌ", "ظَرِيفٌ"],
+    "ع": ["عُصْفُورٌ", "عِنَبٌ", "عَسَلٌ", "عَلَمٌ", "عُنْقُودٌ", "عُلُومٌ"],
+    "غ": ["غَزَالٌ", "غَيْمَةٌ", "غُرَابٌ", "غَابَةٌ", "غِطَاءٌ", "غِلَافٌ"],
+    "ف": ["فَرَاشَةٌ", "فِنْجَانٌ", "فِيلٌ", "فَانُوسٌ", "فَجْرٌ", "فَرِيقٌ"],
+    "ق": ["قَمَرٌ", "قِطَارٌ", "قَلْعَةٌ", "قَارِبٌ", "قَلَمٌ", "قِصَّةٌ"],
+    "ك": ["كِتَابٌ", "كُرْسِيٌّ", "كُرَةٌ", "كُوبٌ", "كَاتِبٌ", "كَعْكَةٌ"],
+    "ل": ["لَيْمُونٌ", "لَعِبَ", "لَوْحَةٌ", "لِسَانٌ", "لَبَنٌ", "لُعْبَةٌ"],
+    "م": ["مَلْعَبٌ", "مِفْتَاحٌ", "مَطَرٌ", "مِصْبَاحٌ", "مَكْتَبَةٌ", "مَسْرَحٌ"],
+    "ه": ["هِلَالٌ", "هُدْهُدٌ", "هَدِيَّةٌ", "هَرَمٌ", "هَادِئٌ", "هَاتِفٌ"],
+    "ة": ["شَجَرَةٌ", "زَهْرَةٌ", "وَرْدَةٌ", "نَجْمَةٌ", "مَدْرَسَةٌ", "حَدِيقَةٌ"],
+    "و": ["وَرْدَةٌ", "وَلَدٌ", "وَرَقَةٌ", "وِسَادَةٌ", "وَقْتٌ", "وَاسِعٌ"],
+    "ي": ["يَدٌ", "يَمَامَةٌ", "يَقْطِينٌ", "يَوْمٌ", "يَاسَمِينٌ", "يَمِينٌ"],
+    "أ": ["أَرْنَبٌ", "أَسَدٌ", "أَزْرَقُ", "أَخْضَرُ", "أَلْوَانٌ", "أَمْوَاجٌ"],
+    "ى": ["مُوسَى", "سَلْمَى", "لَيْلَى", "مَرْعًى", "مَبْنًى", "مَقْهًى"],
 }
 
 
@@ -634,6 +1515,16 @@ def select_transfer_words(
             "focus_letter": focus_letter,
         })
         return True
+
+    # 0. If the student stumbled on a high-frequency functional sight word, include 1 unseen sight word first
+    has_sight_err = any(
+        clean_target_word(str(err.get("clean_word") or err.get("word") or "")) in _SIGHT_WORD_MAP
+        for err in (confirmed_errors or ())
+    )
+    if has_sight_err and len(picked) < count:
+        for sw in SIGHT_WORDS_BANK:
+            if try_add(sw, primary_skill or "fluency_hesitation", ""):
+                break
 
     # 1. Prioritize confirmed focus letters / confused pairs
     focus_queue: List[Tuple[str, str]] = []
@@ -687,6 +1578,11 @@ _LETTER_TWINS: Dict[str, Tuple[str, ...]] = {
     "ط": ("ظ", "ت"), "ظ": ("ط", "ذ"),
     "ع": ("غ", "أ"), "غ": ("ع", "ق"),
     "ف": ("ق", "ب"), "ق": ("ف", "غ"),
+    "ك": ("ل", "ق"), "ل": ("ك", "ا"),
+    "م": ("ه", "ع"), "ن": ("ب", "ت", "ي"),
+    "ه": ("ة", "ح", "م"), "ة": ("ه", "ت"),
+    "و": ("ف", "ر"), "ي": ("ب", "ت", "ى"),
+    "أ": ("إ", "ع"), "ى": ("ي", "ا"),
 }
 
 

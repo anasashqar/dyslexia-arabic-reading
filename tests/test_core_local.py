@@ -310,6 +310,236 @@ def test_phase2_adaptive_transfer_and_letters() -> None:
     print("[PASS] phase2: adaptive diacritics, unseen transfer words, letter-probe drills")
 
 
+def test_arabic_orthography_and_phonology_upgrades() -> None:
+    """Peer-reviewed Arabic dyslexia upgrades (Saiegh-Haddad 2007/2018; Taha et al. 2013;
+    Friedmann & Haddad-Hanna 2012; Abu-Rabia & Taha 2004; Tibi & Kirby 2018)."""
+    from core.practice import (
+        analyze_allograph,
+        analyze_shadda,
+        analyze_sukun,
+        analyze_sun_moon,
+        analyze_tanween,
+        analyze_transposition,
+        build_phonological_syllables,
+        build_rhyme_puzzle,
+        build_syllable_delete,
+    )
+
+    # 1. Fixed destructive normalization: ة/ه, ى/ي, Hamza seats, ك/ل, ال<->لا, Tanween-as-Noon
+    r_ta = classify_substitution("مدرسة", "مدرسه")
+    assert r_ta["skill_id"] == "visual_dots" and ("ة", "ه") in r_ta["confused_pairs"], r_ta
+    r_alif = classify_substitution("على", "علي")
+    assert r_alif["skill_id"] == "visual_dots" and ("ى", "ي") in r_alif["confused_pairs"], r_alif
+    r_hamza = classify_substitution("أحمد", "إحمد")
+    assert r_hamza["skill_id"] == "visual_dots" and ("أ", "إ") in r_hamza["confused_pairs"], r_hamza
+    r_kl = classify_substitution("كتاب", "لتـاب")
+    assert r_kl["skill_id"] == "visual_dots" and ("ك", "ل") in r_kl["confused_pairs"], r_kl
+    r_la = classify_substitution("الإسلام", "لاسلام")
+    assert r_la["error_type"] == "letter_transposition" and r_la["skill_id"] == "visual_dots", r_la
+    r_tan = classify_substitution("قلما", "قلمن")
+    assert r_tan["skill_id"] == "vowel_diacritics", r_tan
+    r_sun_drop = classify_substitution("الشمس", "اشمس")
+    assert r_sun_drop["skill_id"] == "morphological_structure" and "ل" in r_sun_drop["focus_letters"], r_sun_drop
+
+    # 2. Phonological CV/CVC syllabification: Shadda split & Sun-Lam assimilation (Saiegh-Haddad 2007; Tibi & Kirby 2018)
+    assert build_phonological_syllables("سَلَّمَ", "سلم") == ["سَلْ", "لَ", "مَ"]
+    assert build_phonological_syllables("تُفَّاحٌ", "تفاح") == ["تُفْ", "فَا", "حٌ"]
+    assert build_phonological_syllables("مُدَرِّسٌ", "مدرس") == ["مُ", "دَرْ", "رِ", "سٌ"]
+    assert build_phonological_syllables("الشَّمْسُ", "الشمس") == ["أَشْ", "شَمْ", "سُ"]
+    assert build_phonological_syllables("الْمَدْرَسَةِ", "المدرسة") == ["أَلْ", "مَدْ", "رَ", "سَ", "ةِ"]
+
+    # Sun-Lam orthographic syllable_chunks fuses silent ال with the Sun syllable
+    sun_segs, sun_chips = build_word_segments("الشَّمْسُ", "الشمس")
+    assert strip_diacritics("".join(s["text"] for s in sun_segs)) == "الشمس" and sun_segs[0]["lam_type"] == "sun", sun_segs
+    assert sun_chips[0].startswith("الش\u0651") and len(sun_chips) == 2, sun_chips
+
+    # 3. Specialized Arabic analyzers (positive orthographic mapping — never emits misspelled non-words!)
+    sm_sun = analyze_sun_moon("الشَّمْسُ", "الشمس", ["أَشْ", "شَمْ", "سُ"])
+    sm_moon = analyze_sun_moon("الْمَدْرَسَةِ", "المدرسة", ["أَلْ", "مَدْ", "رَ", "سَ", "ةِ"])
+    assert sm_sun and sm_sun["lam_type"] == "sun" and sm_moon and sm_moon["lam_type"] == "moon"
+
+    sh = analyze_shadda("سَلَّمَ", "سلم", ["سَلْ", "لَ", "مَ"])
+    assert sh and sh["letter"] == "ل" and sh["split_pair"] == ["لْ", "لَ"], sh
+
+    sk = analyze_sukun("الْمَدْرَسَةِ", "المدرسة")
+    assert sk and sk["closed_syllable"] == "مَدْ", sk
+
+    tw_fath = analyze_tanween("قَلَمًا", "قلما")
+    tw_noon = analyze_tanween("بُسْتَان", "بستان")
+    assert tw_fath and tw_fath["is_tanween"] is True and tw_fath["choice_answer"] == "tanween"
+    assert "قلمن" not in str(tw_fath), "must never emit misspelled non-word"
+    assert tw_noon and tw_noon["is_tanween"] is False and tw_noon["choice_answer"] == "noon"
+
+    ag_ha = analyze_allograph("مهرجان", preferred_letter="ه")
+    ag_dal = analyze_allograph("مدرسة", preferred_letter="د")
+    assert ag_ha and ag_ha["form"] == "medial" and ag_ha["contextual"] == "ـهـ" and len(ag_ha["options"]) == 3
+    assert ag_dal and ag_dal["is_non_connector"] is True
+
+    tr = analyze_transposition("يَعْلَمُونَ", "يعلمون", ["ل", "م"], [("ل", "م")])
+    assert tr and tr["correct_seq"] == ["ل", "م"] and tr["prefix_display"] == "يَعْـ", tr
+
+    sd = build_syllable_delete(["أَلْ", "مَدْ", "رَ", "سَ", "ةِ"], "المدرسة")
+    assert sd and sd["remove_chunk"] == "أَلْ" and sd["remainder"] == "مَدْرَسَةِ" and len(sd["options"]) == 3, sd
+
+    rh = build_rhyme_puzzle("قلما")
+    assert rh and rh["odd_word"] == "سَمَكٌ" and len(rh["options"]) == 3, rh
+
+    print("[PASS] peer-reviewed Arabic orthography & phonology upgrades (normalization, Shadda, Sun/Moon, Tanween, Allographs, LPD, PA)")
+
+
+def test_curriculum_library_and_banks() -> None:
+    """Verify the 18-passage research-leveled Arabic library and expanded practice/rhyme banks."""
+    import tempfile
+    import os
+    from core.curriculum import CURRICULUM_LEVELS, LEVELED_TEXTS, extract_curriculum_diacritic_map
+    from core.practice import RHYME_FAMILIES, TRANSFER_BANK_BY_LETTER, TRANSFER_BANK_BY_SKILL
+    from core.storage import Store
+
+    assert len(LEVELED_TEXTS) == 18, len(LEVELED_TEXTS)
+    levels_present = {t["level"] for t in LEVELED_TEXTS}
+    assert set(CURRICULUM_LEVELS).issubset(levels_present), levels_present
+
+    # Strict 100% alignment between bare `body` and verified `tashkeel` on every passage
+    for t in LEVELED_TEXTS:
+        rw = t["body"].split()
+        dw = t["tashkeel"].split()
+        assert len(rw) == len(dw), (t["code"], len(rw), len(dw))
+        assert strip_diacritics(t["tashkeel"]) == t["body"], (t["code"], strip_diacritics(t["tashkeel"]), t["body"])
+        if t["code"].startswith("g1_"):
+            assert 22 <= len(rw) <= 35, f"Arabi21 Grade 1 length check failed on {t['code']}: {len(rw)} words"
+        if t["code"].startswith("g2_"):
+            assert 48 <= len(rw) <= 62, f"EGRA Grade 2 ORF length check failed on {t['code']}: {len(rw)} words"
+        if t["code"].startswith("g3_"):
+            assert 58 <= len(rw) <= 72, f"EGRA Grade 3 ORF length check failed on {t['code']}: {len(rw)} words"
+        if t["code"].startswith("g4_"):
+            assert 72 <= len(rw) <= 95, f"Grade 4 length check failed on {t['code']}: {len(rw)} words"
+        if t["code"].startswith("nw_"):
+            assert len(rw) == 20, f"EGRA Nonword card must have 20 items: {t['code']} has {len(rw)}"
+
+    # Expanded banks check
+    unique_transfer = {w for v in TRANSFER_BANK_BY_SKILL.values() for w, _ in v}
+    assert len(unique_transfer) >= 140 and all(len(v) == 24 for v in TRANSFER_BANK_BY_SKILL.values()), len(unique_transfer)
+    assert len(TRANSFER_BANK_BY_LETTER) == 30 and sum(len(v) for v in TRANSFER_BANK_BY_LETTER.values()) == 180
+    assert len(RHYME_FAMILIES) == 42
+    assert len(extract_curriculum_diacritic_map()) >= 250
+
+    # Verify SQLite Store._seed_texts() seeds all 18 passages with tashkeel & levels cleanly
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        prev = os.environ.get("DYSLEXIA_DATA_DIR")
+        os.environ["DYSLEXIA_DATA_DIR"] = td
+        try:
+            st = Store("real")
+            rows = st.texts()
+            assert len(rows) == 18, len(rows)
+            assert all(r["tashkeel"] for r in rows), "every seeded passage must have verified tashkeel"
+            assert rows[0]["body"].startswith("ذهب سالم إلى المدرسة"), rows[0]
+            st.db.close()
+        finally:
+            if prev is None:
+                os.environ.pop("DYSLEXIA_DATA_DIR", None)
+            else:
+                os.environ["DYSLEXIA_DATA_DIR"] = prev
+
+    print(f"[PASS] curriculum & banks: {len(LEVELED_TEXTS)} leveled passages, {len(unique_transfer)} transfer words, {len(RHYME_FAMILIES)} rhyme families")
+
+
+def test_phase2_comprehension_sight_hamza_taha() -> None:
+    """Verify EGRA literal comprehension pairs, 36 Arabic sight words, Hamza seat & Ta-Marbuta/Ha analyzers."""
+    from core.curriculum import HIGH_FREQ_SIGHT_WORDS, LEVELED_TEXTS, comprehension_for_body
+    from core.practice import (
+        SIGHT_WORDS_BANK,
+        analyze_hamza_seat,
+        analyze_ta_ha,
+        generate_sight_word_practice,
+        is_sight_word,
+        select_transfer_words,
+    )
+
+    # 1. EGRA literal comprehension questions: 2 per narrative/informational passage (16), [] for 2 nonword cards
+    narrative = [t for t in LEVELED_TEXTS if not t["code"].startswith("nw_")]
+    nonwords = [t for t in LEVELED_TEXTS if t["code"].startswith("nw_")]
+    assert len(narrative) == 16 and len(nonwords) == 2
+    for t in narrative:
+        qs = t["comprehension"]
+        assert len(qs) == 2, (t["code"], qs)
+        for q in qs:
+            assert q["q"].endswith("؟") and strip_diacritics(q["q"]) != q["q"], (t["code"], q)
+            assert len(q["options"]) == 3 and all(strip_diacritics(o) != o for o in q["options"]), (t["code"], q)
+            assert q["answer"] in (0, 1, 2), (t["code"], q)
+        looked = comprehension_for_body(t["body"])
+        assert len(looked) == 2 and looked == qs, (t["code"], looked)
+        # Also matches vocalized text cleanly
+        assert len(comprehension_for_body(t["tashkeel"])) == 2
+    for t in nonwords:
+        assert t["comprehension"] == [] and comprehension_for_body(t["body"]) == [], t["code"]
+    assert comprehension_for_body("نص غير موجود") == []
+
+    # 2. High-frequency Arabic sight words (36 vocalized words) integrated in curriculum & practice
+    assert len(HIGH_FREQ_SIGHT_WORDS) == 36 and SIGHT_WORDS_BANK == HIGH_FREQ_SIGHT_WORDS
+    assert all(strip_diacritics(w) != w for w in HIGH_FREQ_SIGHT_WORDS), "all sight words must be vocalized"
+    assert is_sight_word("عَلَى") and is_sight_word("إلى") and is_sight_word("الذي") and not is_sight_word("كتاب")
+    sw_items = generate_sight_word_practice(["إلى", "على", "هذا", "هذه"], count=4)
+    assert len(sw_items) == 4 and all(it["is_sight_word"] for it in sw_items), sw_items
+    assert sw_items[0]["target_display"] == "إِلَى" and sw_items[0]["hamza_info"] is not None, sw_items[0]
+    assert sw_items[3]["target_display"] == "هَذِهِ" and sw_items[3]["ta_ha_info"] is not None, sw_items[3]
+    sw_tws = select_transfer_words(
+        [{"clean_word": "إلى", "skill_id": "fluency_hesitation", "focus_letters": []}],
+        passage_text="ذهب سالم إلى المدرسة",
+        primary_skill="fluency_hesitation",
+        count=3,
+    )
+    assert len(sw_tws) == 3 and any(is_sight_word(w["target"]) for w in sw_tws), sw_tws
+
+    # 3. Dedicated Hamza Seat analyzer across all 6 Hamza forms (أ إ آ ؤ ئ ء)
+    hamza_cases = [
+        ("أَحْمَدُ", "أحمد", "أ", "", "حْمَدُ"),
+        ("إِلَى", "إلى", "إ", "", "لَى"),
+        ("آدَمُ", "آدم", "آ", "", "دَمُ"),
+        ("رُؤْيَةٌ", "رؤية", "ؤ", "رُ", "يَةٌ"),
+        ("شَاطِئِ", "شاطئ", "ئ", "شَاطِـ", ""),
+        ("بِئْرٌ", "بئر", "ئ", "بِـ", "ـرٌ"),
+        ("ضَوْءِ", "ضوء", "ء", "ضَوْ", ""),
+    ]
+    for disp, bare, expected_ch, exp_pre, exp_suf in hamza_cases:
+        hz = analyze_hamza_seat(disp, bare)
+        assert hz is not None and hz["target_hamza"] == expected_ch and hz["correct_option"] == expected_ch, (bare, hz)
+        assert hz["prefix_display"] == exp_pre and hz["suffix_display"] == exp_suf, (bare, hz)
+        assert len(hz["options"]) == 3 and expected_ch in hz["options"] and len(set(hz["options"])) == 3, (bare, hz)
+        assert hz["cue_ar"] and hz["seat_label_ar"], (bare, hz)
+    assert analyze_hamza_seat("كِتَابٌ", "كتاب") is None
+
+    # 4. Dedicated Taa Marbuta / Taa Maftuha / Haa analyzer (ة / ت / ه, len >= 3)
+    ta_cases = [
+        ("مَدْرَسَة", "مدرسة", "ة", "مَدْرَسَـ", "مَدْرَسَـ[؟]"),
+        ("شَجَرَةٌ", "شجرة", "ة", "شَجَرَ", "شَجَرَ[؟]"),
+        ("بَيْتٌ", "بيت", "ت", "بَيْـ", "بَيْـ[؟]"),
+        ("وَجْهٌ", "وجه", "ه", "وَجْـ", "وَجْـ[؟]"),
+        ("صَدِيقُهُ", "صديقه", "ه", "صَدِيقُـ", "صَدِيقُـ[؟]"),
+    ]
+    for disp, bare, expected_end, exp_pre, exp_mask in ta_cases:
+        th = analyze_ta_ha(disp, bare)
+        assert th is not None and th["target_ending"] == expected_end and th["correct_option"] == expected_end, (bare, th)
+        assert th["prefix_display"] == exp_pre and th["masked_display"] == exp_mask, (bare, th)
+        assert th["options"] == ["ة", "ت", "ه"] and th["cue_ar"], (bare, th)
+    assert analyze_ta_ha("لَهُ", "له") is None  # len < 3
+    assert analyze_ta_ha("كِتَابٌ", "كتاب") is None
+
+    # 5. build_practice_items attaches hamza_info & ta_ha_info cleanly
+    ad = TextAdapter()
+    p_items = build_practice_items(
+        [
+            classify_substitution("شاطئ", "شاطء") | {"word": "شاطئ"},
+            classify_substitution("مدرسة", "مدرسه") | {"word": "مدرسة"},
+        ],
+        passage_text="ذهب سالم إلى شاطئ البحر قرب مدرسة جميلة",
+        diacritize_word_fn=lambda w: ad.diacritize_word(w),
+    )
+    assert len(p_items) == 2
+    assert p_items[0]["hamza_info"] is not None and p_items[0]["hamza_info"]["target_hamza"] == "ئ", p_items[0]
+    assert p_items[1]["ta_ha_info"] is not None and p_items[1]["ta_ha_info"]["target_ending"] == "ة", p_items[1]
+    print("[PASS] phase2 EGRA comprehension (16x2), 36 sight words, Hamza seat (6 forms), Ta-Marbuta/Ha boards")
+
+
 if __name__ == "__main__":
     test_tracker()
     test_adapter()
@@ -319,3 +549,6 @@ if __name__ == "__main__":
     test_classifier_smoke()
     test_selftest_and_summary()
     test_phase2_adaptive_transfer_and_letters()
+    test_arabic_orthography_and_phonology_upgrades()
+    test_curriculum_library_and_banks()
+    test_phase2_comprehension_sight_hamza_taha()

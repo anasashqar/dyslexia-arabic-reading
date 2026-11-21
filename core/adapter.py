@@ -41,6 +41,15 @@ WORD_DIACRITIC_OVERRIDES: Dict[str, str] = {
     "القريبة": "الْقَرِيبَةِ",
 }
 
+# Verified fallback lexicon derived automatically from the 18 manually vocalized curriculum passages
+# (explicit `WORD_DIACRITIC_OVERRIDES` above always take precedence).
+try:
+    from core.curriculum import extract_curriculum_diacritic_map as _extract_curr_map
+    for _k, _v in _extract_curr_map().items():
+        WORD_DIACRITIC_OVERRIDES.setdefault(_k, _v)
+except Exception:
+    pass
+
 
 @dataclass
 class AdaptedText:

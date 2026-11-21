@@ -1,8 +1,8 @@
 """SQLite persistence, one database per workspace (`real` and `demo` never mix).
 
-On Modal the data directory is a persistent Volume; `PERSIST_HOOK` (set by the Modal wrapper) is called
-after every committed write so the Volume survives container restarts. Child recordings are kept as WAV
-files next to the database and are deleted together with the child's data.
+On Hugging Face Spaces `PERSIST_HOOK` (set by `server/hf_entry.py` via `core/hf_sync.py`) is called
+after every committed write so the SQLite database and WAV recordings sync to the private dataset.
+Child recordings are kept as WAV files next to the database and are deleted together with the child's data.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import threading
 import time
@@ -27,7 +26,6 @@ WORKSPACES = ("real", "demo")
 DEMO_STUDENTS = ("c1", "c2", "c3", "c4")
 DEMO_NAMES = {"c1": "سلمى", "c2": "يوسف", "c3": "ليان", "c4": "عمر"}  # demo workspace only (fictional first names)
 NAME_MAX = 30
-_CODE_RE = re.compile(r"^c\d{1,4}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -167,19 +165,34 @@ class Store:
 
     # ---- reading texts ----
     def _seed_texts(self) -> None:
-        """Start every workspace with the three sample passages (real texts the owner already approved)."""
+        """Seed the research-grounded 18-passage leveled Arabic reading library (idempotent & non-destructive).
+
+        Preserves existing rows and any teacher-authored custom texts; fills missing leveled passages
+        and upgrades the original 3 sample rows with manually verified tashkeel & grade levels.
+        """
+        from core.curriculum import LEVELED_TEXTS
+
         with self.lock:
-            if self.db.execute("SELECT 1 FROM texts LIMIT 1").fetchone():
+            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v2_seeded'").fetchone():
                 return
-            try:
-                data = json.loads((ROOT / "tests" / "demo_cases.json").read_text(encoding="utf-8"))
-            except Exception:
-                return
-            for p in data.get("passages", []):
-                self.db.execute(
-                    "INSERT INTO texts(title, body, tashkeel, level, created_at) VALUES(?, ?, NULL, 'sample', ?)",
-                    (p["title"], p["text"], int(time.time())),
-                )
+            existing_rows = self.db.execute("SELECT id, body, tashkeel, level FROM texts").fetchall()
+            by_body = {r["body"].strip(): dict(r) for r in existing_rows}
+            now = int(time.time())
+            for item in LEVELED_TEXTS:
+                body = item["body"].strip()
+                if body in by_body:
+                    row = by_body[body]
+                    if not row.get("tashkeel") or row.get("level") in (None, "", "sample"):
+                        self.db.execute(
+                            "UPDATE texts SET title=?, tashkeel=?, level=? WHERE id=?",
+                            (item["title"], item["tashkeel"], item["level"], row["id"]),
+                        )
+                else:
+                    self.db.execute(
+                        "INSERT INTO texts(title, body, tashkeel, level, created_at) VALUES(?, ?, ?, ?, ?)",
+                        (item["title"], body, item["tashkeel"], item["level"], now),
+                    )
+            self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v2_seeded', '1')")
             self.db.commit()
 
     def texts(self) -> List[dict]:
@@ -337,10 +350,6 @@ class Store:
         with self.lock:
             row = self.db.execute("SELECT * FROM students WHERE code=?", (code,)).fetchone()
             return self._student_dict(row) if row else None
-
-    def has_consent(self, code: str) -> bool:
-        with self.lock:
-            return self._consent_row(code) is not None
 
     def _next_code(self) -> str:
         row = self.db.execute("SELECT v FROM meta WHERE k='next_code'").fetchone()

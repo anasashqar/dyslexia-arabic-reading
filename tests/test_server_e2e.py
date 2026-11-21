@@ -705,7 +705,7 @@ def main() -> None:
             sm3 = jget("/api/students/c3/summary")
             assert sm3["plan"]["active"] is None and sm3["plan"]["assign_sid"] == "s3" and sm3["plan"]["target_skill"]["skill_id"], sm3["plan"]
             dsm3 = jget("/api/students/c3/summary", demo_token)
-            assert dsm3["plan"]["active"]["status"] == "assigned" and dsm3["plan"]["active"]["items"] == 3 and dsm3["flags"]["training"] and dsm3["flags"]["waiting"], dsm3["plan"]
+            assert dsm3["plan"]["active"]["status"] == "assigned" and dsm3["plan"]["active"]["items"] == 5 and dsm3["flags"]["training"] and dsm3["flags"]["waiting"], dsm3["plan"]
             listed = {r_["code"]: r_ for r_ in jget("/api/students")["students"]}
             assert listed["c4"]["level"]["letters"]["correct"] == 18 and listed["c2"]["level"]["accuracy"]["correct"] == rd2["correct"], listed["c4"]["level"]
             assert listed["c3"]["flags"]["training"] is False and listed["c4"]["flags"]["week"] is True and "_selftest" not in listed
