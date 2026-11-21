@@ -5,6 +5,7 @@ import { ConfirmBtn, ErrorBox, Icon, Skeleton, Btn, Who, go, nameOf, num, ok, re
 
 // «تقييم»: launched from a student's profile or table row; scales cleanly to 30+ students via instant search.
 const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
+const LEVEL_CHIPS = ["الكل", "الأول", "الثاني", "الثالث", "الرابع", "مخترعة"];
 
 export function Assess({ code }) {
   const [data, err, reload] = useLoad("/api/students");
@@ -14,10 +15,15 @@ export function Assess({ code }) {
   const [picking, setPicking] = useState(!code);
   const [kind, setKind] = useState("");
   const [textId, setTextId] = useState("");
+  const [levelFilter, setLevelFilter] = useState("الكل");
   useEffect(() => { if (code) { setStu(code); setPicking(false); } }, [code]);
   const rows = data ? data.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [data]);
   const me = rows && rows.find((r) => r.code === stu);
+  useEffect(() => {
+    if (me && me.grade && LEVEL_CHIPS.includes(me.grade)) setLevelFilter(me.grade);
+    else setLevelFilter("الكل");
+  }, [stu, me && me.grade]);
   const query = q.trim().toLowerCase();
   const filtered = rows ? rows.filter((r) => !query || nameOf(r.code, r.name).toLowerCase().includes(query) || (r.code || "").toLowerCase().includes(query)) : [];
 
@@ -122,8 +128,19 @@ export function Assess({ code }) {
                     <h3 class="sec">النص</h3>
                     <a class="link sp" href="#/texts">إدارة النصوص</a>
                   </div>
+                  <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px" role="group" aria-label="مستوى النص">
+                    {LEVEL_CHIPS.map((lv) => {
+                      const cnt = lv === "الكل" ? texts.texts.length : texts.texts.filter((t) => t.level === lv).length;
+                      if (lv !== "الكل" && cnt === 0) return null;
+                      return (
+                        <button key={lv} type="button" class={`btn sm ${levelFilter === lv ? "p sel" : ""}`} aria-pressed={levelFilter === lv} onClick={() => setLevelFilter(lv)}>
+                          {lv} ({num(cnt)})
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div class="grid2" role="group" aria-label="النص">
-                    {texts.texts.map((t) => {
+                    {(levelFilter === "الكل" ? texts.texts : texts.texts.filter((t) => t.level === levelFilter)).map((t) => {
                       const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
                       const preview = (t.tashkeel || t.body || "").slice(0, 62);
                       const picked = String(textId) === String(t.id);
@@ -131,6 +148,7 @@ export function Assess({ code }) {
                         <button class={`text-card ${picked ? "sel" : ""}`} key={t.id} aria-pressed={picked} onClick={() => setTextId(String(t.id))}>
                           <div class="row">
                             <b>{t.title}</b>
+                            {t.level && t.level !== "sample" && <span class="tag">{t.level}</span>}
                             <span class="tag m sp">{num(wc)} كلمة</span>
                           </div>
                           <span class="muted" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%">{preview}</span>

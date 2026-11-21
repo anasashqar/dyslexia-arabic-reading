@@ -133,6 +133,7 @@ const PLAIN_DISCLOSURE = [
   { match: "arabic-diacritizer", title: "التشكيل الآلي" },
   { match: "BKT", title: "تتبع المهارات" },
   { match: "ffmpeg", title: "تجهيز الصوت" },
+  { match: "NouraNeural", title: "النطق المرجعي العربي" },
 ];
 
 export function AdminDisclosure({ onReset }) {
@@ -192,11 +193,16 @@ export function AdminDisclosure({ onReset }) {
   );
 }
 
-/* ---------- texts library ---------- */
+/* ---------- texts library (research-leveled Grades 1-4 + EGRA Pseudowords) ---------- */
+const TEXT_LEVELS = ["الكل", "الأول", "الثاني", "الثالث", "الرابع", "مخترعة"];
+const LEVEL_TAG = { "الأول": "الأول", "الثاني": "الثاني", "الثالث": "الثالث", "الرابع": "الرابع", "مخترعة": "مخترعة", "sample": "عينة", "custom": "مخصّص" };
+
 export function Library() {
   const [data, err, reload] = useLoad("/api/texts");
+  const [filter, setFilter] = useState("الكل");
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
+  const [level, setLevel] = useState("الثاني");
   const [body, setBody] = useState("");
   const [words, setWords] = useState(null);
   const [edit, setEdit] = useState(-1);
@@ -204,19 +210,46 @@ export function Library() {
   const tashkeel = async () => { try { setWords((await api("/api/texts/tashkeel", { method: "POST", body: { text: body } })).words); } catch (e) { toast(e.message, true); } };
   const save = async () => {
     try {
-      await api("/api/texts", { method: "POST", body: { title, body, tashkeel: words ? words.map((w) => w.tashkeel).join(" ") : null } });
+      await api("/api/texts", { method: "POST", body: { title, body, level, tashkeel: words ? words.map((w) => w.tashkeel).join(" ") : null } });
       setAdding(false); setTitle(""); setBody(""); setWords(null); ok("حُفظ النص"); reload();
     } catch (e) { toast(e.message, true); }
   };
   const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); ok("حُذف النص"); reload(); } catch (e) { toast(e.message, true); } };
 
+  const allTexts = (data && data.texts) || [];
+  const shown = filter === "الكل" ? allTexts : allTexts.filter((t) => t.level === filter);
+
   return (
     <div class="body">
-      <div class="row"><h2>النصوص</h2><button class="btn g sp" onClick={() => setAdding(!adding)}><Icon n="plus" s={18} /> نص</button></div>
+      <div class="row">
+        <h2>النصوص</h2>
+        <span class="tag m">{num(allTexts.length)} نصاً</span>
+        <button class="btn g sp" onClick={() => setAdding(!adding)}><Icon n="plus" s={18} /> نص</button>
+      </div>
       <Err msg={err} />
+
+      {/* Fast grade-level filter chips */}
+      <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="تصفية حسب الصف">
+        {TEXT_LEVELS.map((lv) => {
+          const cnt = lv === "الكل" ? allTexts.length : allTexts.filter((t) => t.level === lv).length;
+          return (
+            <button key={lv} type="button" class={`btn sm ${filter === lv ? "p sel" : ""}`} aria-pressed={filter === lv} onClick={() => setFilter(lv)}>
+              {lv} ({num(cnt)})
+            </button>
+          );
+        })}
+      </div>
+
       {adding && (
         <div class="card" style="display:flex;flex-direction:column;gap:10px">
-          <input type="text" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input type="text" style="flex:1;min-width:200px" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
+            <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="المستوى">
+              {["الأول", "الثاني", "الثالث", "الرابع", "مخترعة", "custom"].map((lv) => (
+                <option key={lv} value={lv}>{LEVEL_TAG[lv] || lv}</option>
+              ))}
+            </select>
+          </div>
           <textarea rows={3} value={body} onInput={(e) => { setBody(e.target.value); setWords(null); }} aria-label="النص" placeholder="الصق النص" />
           <div class="row"><Btn class="p" disabled={!body.trim()} onClick={tashkeel}>تشكيل</Btn></div>
           {words && (
@@ -233,17 +266,18 @@ export function Library() {
         </div>
       )}
       <div class="card scroll fit" style="padding:6px 12px"><table>
-        <thead><tr><th>العنوان</th><th>الكلمات</th><th>الحالة</th><th>معاينة</th><th /></tr></thead>
+        <thead><tr><th>العنوان</th><th>المستوى</th><th>الكلمات</th><th>التشكيل</th><th>معاينة</th><th /></tr></thead>
         <tbody>
-        {data && data.texts.map((t) => {
+        {shown.map((t) => {
           const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
           const prev = (t.tashkeel || t.body || "").slice(0, 56);
           return (
             <tr key={t.id}>
               <td><b>{t.title}</b></td>
-              <td>{wc}</td>
-              <td><span class="tag">{t.level === "sample" ? "عينة" : t.tashkeel ? "مشكول" : "نص"}</span></td>
-              <td class="muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
+              <td><span class="tag m">{LEVEL_TAG[t.level] || t.level || "نص"}</span></td>
+              <td>{num(wc)}</td>
+              <td><span class="tag">{t.tashkeel ? "مشكول" : "نص"}</span></td>
+              <td class="muted" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
               <td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td>
             </tr>
           );

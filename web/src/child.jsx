@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "./api.js";
-import { Art, Btn, Icon, num, speak, toast } from "./ui.jsx";
+import { Btn, Icon, num, toast } from "./ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "./rec.jsx";
+import { NabrahBridgeGame } from "./game/NabrahBridgeGame.jsx";
+import { gameUrl, loadGameData, lookupVocabWord } from "./game/assets.js";
+import { playSfx, speakSequence, speakWord, stopVoice } from "./game/sfx.js";
 
 // Child mode: purple doodle header + calm solid paper board inside. No timer, no red errors, no teacher nav.
-const SAFE = ["اليوم", "هنا", "جميل"];
 const DIAC_MODES = [["full", "كامل"], ["adaptive", "تكيّفي"], ["none", "بدون تشكيل"]];
 const MARK_LEGEND = [
   ["fatha", "فتحة"],
@@ -140,33 +142,167 @@ function LetterGrid({ st, onDone, lock, again }) {
   );
 }
 
-function pickOptions(it, rng) {
-  const mode = it.practice_mode;
-  const vc = it.vowel_contrast;
-  let kind = "word", opts = [], answer = it.target, stem = null, prompt = "";
-  if ((mode === "letter_contrast" || mode === "letter_vowel") && (it.letter_options || []).length >= 2) {
-    kind = "letter_probe";
-    opts = [...it.letter_options];
-    answer = it.target_letter || it.target_display || it.target;
-    prompt = it.prompt_ar || "اختر الحرف الصحيح";
-  } else if (mode === "vowel_contrast" && vc && (vc.options || []).length >= 2) {
-    kind = "vowel"; opts = [...vc.options]; answer = vc.target_option; stem = [vc.prefix_display, vc.suffix_display];
-  } else if ((mode === "letter_cloze" || mode === "position_match") && (it.letter_options || []).length >= 2) {
-    kind = "letter"; opts = [...it.letter_options]; answer = it.target_letter; stem = [it.prefix_display, it.suffix_display];
-  } else {
-    opts = [...(it.real_context_options || [])];
-    if (!opts.includes(it.target)) opts.push(it.target);
-    for (const w of SAFE) { if (opts.length >= 3) break; if (!opts.includes(w)) opts.push(w); }
+// Calm BDA-friendly 2-question EGRA literal reading comprehension check (zero red flashes, zero timers).
+function ComprehensionCheck({ name, questions, lock, onDone }) {
+  const [idx, setIdx] = useState(0);
+  const [wrong, setWrong] = useState([]);
+  const [solved, setSolved] = useState(false);
+  const [fb, setFb] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const timerRef = useRef(null);
+
+  const q = (questions || [])[idx] || null;
+
+  const stopSpeech = () => {
+    stopVoice();
+  };
+
+  useEffect(() => {
+    clearTimeout(timerRef.current);
+    setWrong([]);
+    setSolved(false);
+    setFb("");
+    if (q && q.q) {
+      speakWord(q.q, {
+        rate: 0.84,
+        onStart: () => setSpeaking(true),
+        onEnd: () => setSpeaking(false),
+      });
+    }
+    return () => {
+      clearTimeout(timerRef.current);
+      stopSpeech();
+    };
+  }, [idx]);
+
+  if (!q) {
+    onDone();
+    return null;
   }
-  if (!opts.includes(answer)) opts.push(answer);
-  return { kind, opts: opts.sort(() => rng() - 0.5), answer, stem, prompt };
+
+  const advance = () => {
+    clearTimeout(timerRef.current);
+    stopSpeech();
+    if (idx + 1 >= questions.length) {
+      playSfx("card_transition");
+      onDone();
+    } else {
+      playSfx("bird_hop");
+      setIdx((n) => n + 1);
+    }
+  };
+
+  const skip = () => {
+    clearTimeout(timerRef.current);
+    stopSpeech();
+    playSfx("ui_tap");
+    onDone();
+  };
+
+  const readAll = () => {
+    playSfx("ui_tap");
+    speakSequence([q.q, ...(q.options || [])], {
+      rate: 0.84,
+      onStart: () => setSpeaking(true),
+      onEnd: () => setSpeaking(false),
+    });
+  };
+
+  const pick = (optIdx) => {
+    if (solved || wrong.includes(optIdx)) return;
+    if (optIdx === q.answer) {
+      setSolved(true);
+      setFb("أحسنت! إجابة صحيحة");
+      playSfx("star_earned");
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(advance, 950);
+    } else {
+      const nextWrong = [...wrong, optIdx];
+      setWrong(nextWrong);
+      playSfx("try_again_soft");
+      if (nextWrong.length >= Math.max(1, (q.options || []).length - 1)) {
+        setSolved(true);
+        setFb(`الإجابة الصحيحة: ${(q.options || [])[q.answer] || ""}`);
+        clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(advance, 1250);
+      } else {
+        setFb("محاولة قريبة، جرّب إجابة أخرى بهدوء");
+      }
+    }
+  };
+
+  return (
+    <ChildChrome name={name} lock={lock} steps="فهم النص">
+      <div class="calm-board nb-comp-board" data-sec="comprehension">
+        <div class="nb-comp-top">
+          <span class="nb-comp-progress">سؤال {num(idx + 1)} من {num(questions.length)}</span>
+          <button type="button" class="btn sm" data-act="skip-comprehension" onClick={skip}>تخطّي</button>
+        </div>
+
+        <div class="nb-comp-q-row">
+          <img src={gameUrl(solved ? "mascot/bird-cheer.svg" : "mascot/bird-listen.svg")} alt="" width="86" height="86" />
+          <h2 class="nb-comp-q">{q.q}</h2>
+          <button
+            type="button"
+            class={`btn nb-pill-btn listen ${speaking ? "speaking" : ""}`}
+            onClick={readAll}
+            aria-label="اسمع السؤال والخيارات"
+          >
+            <img src={gameUrl("ui/icon-speaker.svg")} alt="" width="22" height="22" />
+            <span>اسمع السؤال والخيارات</span>
+          </button>
+        </div>
+
+        <div class="nb-comp-opts" dir="rtl" role="group" aria-label="إجابات السؤال">
+          {(q.options || []).map((opt, optIdx) => {
+            const isRight = solved && optIdx === q.answer;
+            const isWrong = wrong.includes(optIdx);
+            return (
+              <div key={optIdx} class="nb-comp-opt-wrap">
+                <button
+                  type="button"
+                  class="nb-mini-spk"
+                  onClick={() => { playSfx("ui_tap"); speakWord(opt, { rate: 0.84 }); }}
+                  aria-label={`اسمع الخيار ${opt}`}
+                  title="اسمع"
+                >
+                  <img src={gameUrl("ui/icon-speaker.svg")} alt="" width="18" height="18" />
+                </button>
+                <button
+                  type="button"
+                  class={`opt nb-opt nb-comp-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
+                  disabled={solved || isWrong}
+                  onClick={() => pick(optIdx)}
+                >
+                  <span class="nb-opt-label">{opt}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div class={`nb-comp-fb ${solved ? "ok" : wrong.length ? "try" : ""}`} role="status">
+          {fb}
+        </div>
+
+        {solved && (
+          <button type="button" class="btn g lg nb-next-btn" onClick={advance}>
+            <span>{idx + 1 >= questions.length ? "متابعة" : "السؤال التالي"}</span>
+          </button>
+        )}
+      </div>
+    </ChildChrome>
+  );
 }
 
 function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   const [marks, setMarks] = useState({});
+  const [gData, setGData] = useState(null);
+  useEffect(() => { loadGameData().then(setGData); }, []);
   const allMarked = words.length > 0 && words.every((w) => marks[w.word_id] !== undefined);
   const submit = async () => {
     try {
+      playSfx("card_transition");
       await api("/api/transfer/submit", {
         method: "POST",
         body: {
@@ -188,23 +324,28 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   return (
     <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← إعادة القراءة"}>
       <div class="calm-board" data-sec="transfer-check">
-        <h2 class="center">كلمات جديدة</h2>
+        <div class="nb-transfer-head">
+          <img src={gameUrl("rewards/transfer-scroll.svg")} alt="" width="44" height="44" />
+          <h2 class="center">كلمات جديدة</h2>
+        </div>
         <div class="transfer-grid">
           {words.map((w) => {
             const v = marks[w.word_id];
+            const pic = lookupVocabWord(gData, w.target || w.display);
             return (
               <div class={`transfer-card ${v === true ? "ok" : v === false ? "err" : ""}`} key={w.word_id} data-word={w.target}>
+                {pic && pic.svg && <img src={gameUrl(pic.svg)} alt="" class="nb-transfer-pic" />}
                 <div class="row" style="justify-content:center;gap:8px">
                   <b class="transfer-word">{w.display}</b>
-                  <button type="button" class="btn sm ico" onClick={() => speak(w.display)} aria-label={`اسمع ${w.display}`} title="اسمع">
+                  <button type="button" class="btn sm ico" onClick={() => { playSfx("ui_tap"); speakWord(w.display, { rate: 0.85 }); }} aria-label={`اسمع ${w.display}`} title="اسمع">
                     <Icon n="spk" s={16} />
                   </button>
                 </div>
                 <div class="row" style="justify-content:center;gap:8px">
-                  <button type="button" class={`btn sm ${v === true ? "g sel" : ""}`} aria-pressed={v === true} onClick={() => setMarks({ ...marks, [w.word_id]: true })}>
+                  <button type="button" class={`btn sm ${v === true ? "g sel" : ""}`} aria-pressed={v === true} onClick={() => { playSfx("star_earned"); setMarks({ ...marks, [w.word_id]: true }); }}>
                     <Icon n="chk" s={15} /> قرأها صح
                   </button>
-                  <button type="button" class={`btn sm ${v === false ? "a sel" : ""}`} aria-pressed={v === false} onClick={() => setMarks({ ...marks, [w.word_id]: false })}>
+                  <button type="button" class={`btn sm ${v === false ? "a sel" : ""}`} aria-pressed={v === false} onClick={() => { playSfx("try_again_soft"); setMarks({ ...marks, [w.word_id]: false }); }}>
                     <Icon n="x" s={15} /> تعثّر
                   </button>
                 </div>
@@ -213,124 +354,6 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
           })}
         </div>
         <Btn class="g lg" disabled={!allMarked} onClick={submit}>متابعة</Btn>
-      </div>
-    </ChildChrome>
-  );
-}
-
-function Drill({ s, name, sid, lock, onFinish }) {
-  const [pr, setPr] = useState(null);
-  const [prErr, setPrErr] = useState("");
-  const [retryN, setRetryN] = useState(0);
-  const [i, setI] = useState(0);
-  const [wrong, setWrong] = useState([]);
-  const [okAns, setOkAns] = useState(false);
-  const trials = useRef([]);
-  const t0 = useRef(Date.now());
-
-  useEffect(() => {
-    let live = true;
-    setPrErr("");
-    api(`/api/practice/${sid}?student_id=${s.student}`)
-      .then((d) => live && setPr(d))
-      .catch((e) => { if (live) setPrErr(e.message || "تعذّر تحميل التدريب"); });
-    return () => { live = false; };
-  }, [sid, retryN]);
-  const items = pr ? pr.items || [] : [];
-  const it = items[i];
-  const cfg = useMemo(() => (it ? pickOptions(it, Math.random) : null), [it]);
-  useEffect(() => { if (it) { setWrong([]); setOkAns(false); t0.current = Date.now(); speak(it.target_display || it.target); } }, [i, pr]);
-
-  if (prErr) {
-    return (
-      <ChildChrome name={name} lock={lock}>
-        <div class="calm-board" style="padding:32px 24px">
-          <h2>تعذّر تحميل التدريب</h2>
-          <div class="muted">{prErr}</div>
-          <button class="btn p lg" onClick={() => setRetryN((n) => n + 1)}>إعادة المحاولة</button>
-        </div>
-      </ChildChrome>
-    );
-  }
-  if (!pr) return <ChildChrome name={name} lock={lock}><div class="calm-board muted">…</div></ChildChrome>;
-  if (items.length === 0) {
-    return (
-      <ChildChrome name={name} lock={lock}>
-        <div class="calm-board">
-          <Art n="mascot-reading" w={160} />
-          <h2>لا كلمات تحتاج تدريباً</h2>
-          <button class="btn g lg" onClick={() => onFinish(pr, [])}>التالي</button>
-        </div>
-      </ChildChrome>
-    );
-  }
-
-  const pick = (o) => {
-    if (okAns || wrong.includes(o)) return;
-    const first = wrong.length === 0;
-    if (o === cfg.answer) {
-      setOkAns(true);
-      if (!trials.current.some((t) => t.item_id === it.item_id)) trials.current.push({ target: it.target, chosen: o, correct: first, rt_ms: Math.max(1, Date.now() - t0.current), item_id: it.item_id, skill_id: it.confusion });
-    } else {
-      const w = [...wrong, o];
-      setWrong(w);
-      if (first) trials.current.push({ target: it.target, chosen: o, correct: false, rt_ms: Math.max(1, Date.now() - t0.current), item_id: it.item_id, skill_id: it.confusion });
-      speak(it.target_display || it.target);
-      if (w.length >= 3) setOkAns(true);
-    }
-  };
-  const next = () => (i + 1 >= items.length ? onFinish(pr, trials.current) : setI(i + 1));
-  const sentence = (it.sentence || "").split(" ");
-  const gap = it.sentence_word_index;
-
-  return (
-    <ChildChrome name={name} lock={lock} steps={pr.kind === "letter_drill" ? "تدريب الحروف" : "التدريب ← إعادة القراءة"}>
-      <div class="calm-board">
-        <div class="dots" aria-hidden="true">{items.map((_, k) => <i class={k <= i ? "on" : ""} />)}</div>
-        {wrong.length > 0 && !okAns && <Art n="mascot-help" w={92} />}
-        <button class="btn" style="border-radius:999px" onClick={() => speak(it.target_display || it.target)} aria-label="اسمع">
-          <Icon n="spk" s={24} /> اسمع
-        </button>
-
-        {cfg.kind === "letter_probe" ? (
-          <div class={`drill-word ${okAns ? "solved" : ""}`}>
-            {okAns ? (it.target_display || it.target) : <span class="muted" style="font-size:1.35rem">{cfg.prompt}</span>}
-          </div>
-        ) : cfg.stem ? (
-          <div class={`drill-word ${okAns ? "solved" : ""}`}>
-            {okAns ? (it.target_display || it.target) : <>{cfg.stem[0]}<span class="gap-pill">؟</span>{cfg.stem[1]}</>}
-          </div>
-        ) : (
-          <div class={`drill-word sent ${okAns ? "solved" : ""}`}>
-            {sentence.map((w, k) => (k === gap
-              ? (okAns ? <b key={k}>{w} </b> : <span key={k} class="gap-pill">؟</span>)
-              : <span key={k}>{w} </span>))}
-          </div>
-        )}
-
-        <div class="row" style="justify-content:center;gap:14px">
-          {cfg.opts.map((o) => (
-            <button key={o} class={`opt ${cfg.kind === "word" ? "word-opt" : ""} ${okAns && o === cfg.answer ? "right" : ""} ${wrong.includes(o) ? "soft" : ""}`}
-              disabled={okAns || wrong.includes(o)} onClick={() => pick(o)}>{o}</button>
-          ))}
-        </div>
-
-        <div style={`min-height:26px;font-weight:700;color:${okAns ? "var(--green-ink)" : "var(--amber)"}`}>
-          {okAns ? "أحسنت" : wrong.length ? "مرة ثانية" : ""}
-        </div>
-
-        {okAns && cfg.kind === "letter_probe" && (it.unseen_words || []).length > 0 && (
-          <div class="row" style="justify-content:center;gap:10px">
-            <span class="muted">أمثلة:</span>
-            {it.unseen_words.map((w) => (
-              <button type="button" key={w} class="btn sm" onClick={() => speak(w)}>{w}</button>
-            ))}
-          </div>
-        )}
-        {okAns && it.sentence && cfg.stem && (
-          <div class="card paper-bg" style="padding:10px 16px">{it.sentence}</div>
-        )}
-        {okAns && <button class="btn g lg" onClick={next}>التالي</button>}
       </div>
     </ChildChrome>
   );
@@ -345,6 +368,7 @@ export default function Child({ s, onExit }) {
   const [curLine, setCurLine] = useState(0);
   const [colorMarks, setColorMarks] = useState(false);
   const [diacMode, setDiacMode] = useState("adaptive");
+  const [showReadOpts, setShowReadOpts] = useState(false);
   const [peeking, setPeeking] = useState({});
   const [transferWords, setTransferWords] = useState([]);
   const [isLetterDrill, setIsLetterDrill] = useState(false);
@@ -391,10 +415,10 @@ export default function Child({ s, onExit }) {
     const stepsText = st.mode === "practice" ? "التدريب ← إعادة القراءة" : st.mode === "letter_drill" ? "تدريب الحروف" : "";
     return (
       <ChildChrome name={st.name} lock={lock} steps={stepsText}>
-        <div class="calm-board" style="padding:32px 24px">
-          <Art n="mascot-hello" w={180} />
-          <h2 style="font-size:2.3rem">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
-          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={start}>ابدأ</button>}
+        <div class="nb-hero-board">
+          <img src={gameUrl("mascot/bird-wave.svg")} alt="" width="168" height="168" />
+          <h2 style="font-size:2.3rem;color:#18202c">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
+          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={() => { playSfx("bird_hop"); start(); }}>ابدأ</button>}
         </div>
       </ChildChrome>
     );
@@ -411,26 +435,41 @@ export default function Child({ s, onExit }) {
       <ChildChrome name={st.name} lock={lock} steps={re ? "الخطوة الأخيرة" : ""}>
         <div class="calm-board">
           <div class="row read-tools" style="width:100%">
-            <button class={`btn sm ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-pressed={lf} aria-label="تركيز السطر" title="تركيز السطر">
-              <Icon n="lines" s={15} /> تركيز السطر
+            <button
+              type="button"
+              class={`btn sm ${showReadOpts ? "sel" : ""}`}
+              onClick={() => setShowReadOpts((v) => !v)}
+              aria-expanded={showReadOpts}
+              data-act="read-options"
+            >
+              <Icon n="lines" s={15} /> خيارات العرض
             </button>
-            <button class={`btn sm ${colorMarks ? "sel" : ""}`} onClick={() => setColorMarks(!colorMarks)} aria-pressed={colorMarks} data-act="color-marks">
-              تلوين الحركات
-            </button>
-            <div class="diac-seg" role="group" aria-label="تشكيل ذكي" title="تشكيل ذكي">
-              {DIAC_MODES.map(([k, lbl]) => (
-                <button key={k} type="button" class={`dseg ${diacMode === k ? "on" : ""}`} aria-pressed={diacMode === k} onClick={() => setDiacMode(k)}>
-                  {lbl}
-                </button>
-              ))}
-            </div>
-            {diacMode === "adaptive" && (st.fading_pct || 0) > 0 && (
-              <span class="tag m" title="نسبة الكلمات التي تدرّج فيها التشكيل تلقائياً">تدرّج {num(st.fading_pct)}٪</span>
-            )}
             {lf && lineCount > 1 && (
-              <button class="btn sm sp" onClick={() => setCurLine((curLine + 1) % lineCount)}>السطر التالي</button>
+              <button type="button" class="btn sm sp" onClick={() => setCurLine((curLine + 1) % lineCount)}>
+                السطر التالي ({num(curLine + 1)}/{num(lineCount)})
+              </button>
             )}
           </div>
+          {showReadOpts && (
+            <div class="row read-opts-tray" style="width:100%" role="group" aria-label="إعدادات عرض النص">
+              <button type="button" class={`btn sm ${lf ? "sel" : ""}`} onClick={() => setLf(!lf)} aria-pressed={lf} aria-label="تركيز السطر">
+                تركيز السطر
+              </button>
+              <button type="button" class={`btn sm ${colorMarks ? "sel" : ""}`} onClick={() => setColorMarks(!colorMarks)} aria-pressed={colorMarks} data-act="color-marks">
+                تلوين الحركات
+              </button>
+              <div class="diac-seg" role="group" aria-label="تشكيل ذكي">
+                {DIAC_MODES.map(([k, lbl]) => (
+                  <button key={k} type="button" class={`dseg ${diacMode === k ? "on" : ""}`} aria-pressed={diacMode === k} onClick={() => setDiacMode(k)}>
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              {diacMode === "adaptive" && (st.fading_pct || 0) > 0 && (
+                <span class="tag m" title="نسبة الكلمات التي تدرّج فيها التشكيل تلقائياً">تدرّج {num(st.fading_pct)}٪</span>
+              )}
+            </div>
+          )}
           {colorMarks && (
             <div class="row mark-legend" aria-label="دليل ألوان الحركات">
               {MARK_LEGEND.map(([k, lbl]) => (
@@ -438,7 +477,12 @@ export default function Child({ s, onExit }) {
               ))}
             </div>
           )}
-          {re && <h2 class="center">اقرأ الجملة مرة ثانية</h2>}
+          {re && (
+            <div class="nb-transfer-head">
+              <img src={gameUrl("rewards/reread-mic-badge.svg")} alt="" width="48" height="48" />
+              <h2 class="center">اقرأ الجملة مرة ثانية</h2>
+            </div>
+          )}
           <div class={`read-box ${lf ? "lf" : ""}`}>
             {tokenLines ? tokenLines.map((ln, idx) => (
               <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>
@@ -454,9 +498,25 @@ export default function Child({ s, onExit }) {
             ))}
           </div>
           <Recorder text={text} extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
-            onDone={(r) => { if (!re) setBase(r.session_id); setScreen(re ? "done" : "thanks"); }} />
+            onDone={(r) => {
+              if (!re) setBase(r.session_id);
+              playSfx("session_complete");
+              const hasComp = !re && Array.isArray(st.comprehension) && st.comprehension.length > 0;
+              setScreen(re ? "done" : hasComp ? "comprehension" : "thanks");
+            }} />
         </div>
       </ChildChrome>
+    );
+  }
+
+  if (screen === "comprehension") {
+    return (
+      <ComprehensionCheck
+        name={st.name}
+        questions={st.comprehension || []}
+        lock={lock}
+        onDone={() => setScreen("thanks")}
+      />
     );
   }
 
@@ -467,7 +527,7 @@ export default function Child({ s, onExit }) {
 
   if (screen === "drill") {
     return (
-      <Drill s={s} name={st.name} sid={st.session_id} lock={lock} onFinish={async (pr, trials) => {
+      <NabrahBridgeGame s={s} name={st.name} sid={st.session_id} lock={lock} Chrome={ChildChrome} onFinish={async (pr, trials) => {
         try {
           if (trials.length) await api("/api/drill/submit", { method: "POST", body: { student_id: s.student, session_id: st.session_id, skill_id: pr.skill_id, trials } });
           const letterMode = isLetterDrill || pr.kind === "letter_drill";
@@ -505,9 +565,10 @@ export default function Child({ s, onExit }) {
   if (screen === "lthanks" || screen === "ldone") {
     return (
       <ChildChrome name={st.name} lock={null}>
-        <div class="calm-board" style="padding:32px 24px">
-          <Art n="mascot-cheer" w={180} />
-          <h2 style="font-size:2.2rem">أحسنت</h2>
+        <div class="nb-hero-board celebrate">
+          <img src={gameUrl("rewards/badge-stars.svg")} alt="" width="170" height="70" />
+          <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="165" height="165" />
+          <h2 style="font-size:2.2rem;color:#18202c">أحسنت</h2>
           <LockButton big onExit={() => onExit(`letters/${st.session_id}`)} />
         </div>
       </ChildChrome>
@@ -517,9 +578,9 @@ export default function Child({ s, onExit }) {
   if (screen === "thanks") {
     return (
       <ChildChrome name={st.name} lock={null}>
-        <div class="calm-board" style="padding:32px 24px">
-          <Art n="mascot-reading" w={180} />
-          <h2 style="font-size:2rem">شكراً</h2>
+        <div class="nb-hero-board">
+          <img src={gameUrl("mascot/bird-read-focus.svg")} alt="" width="168" height="168" />
+          <h2 style="font-size:2rem;color:#18202c">شكراً</h2>
           <LockButton big onExit={() => onExit(base ? `review/${base}` : null)} />
         </div>
       </ChildChrome>
@@ -528,10 +589,14 @@ export default function Child({ s, onExit }) {
 
   return (
     <ChildChrome name={st.name} lock={null}>
-      <div class="calm-board" style="padding:28px 24px">
-        <Art n="mascot-cheer" w={175} />
-        <h2 style="font-size:2rem">أحسنت</h2>
-        <Art n="plant-stages" w={240} />
+      <div class="nb-hero-board celebrate">
+        <img src={gameUrl("rewards/badge-stars.svg")} alt="" width="180" height="74" />
+        <div class="nb-reward-trio">
+          <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="145" height="145" />
+          <img src={gameUrl("rewards/treasure-chest-open.svg")} alt="" width="136" height="126" />
+          <img src={gameUrl("rewards/reward-plant-5.svg")} alt="" width="142" height="142" />
+        </div>
+        <h2 style="font-size:2rem;color:#18202c">أحسنت</h2>
         <LockButton big onExit={() => onExit(`report/${st.session_id}`)} />
       </div>
     </ChildChrome>

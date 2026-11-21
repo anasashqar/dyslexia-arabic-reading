@@ -75,36 +75,51 @@ export const Legend = ({ items }) => (
 // Six-skill radar chart from real BKT tracker data (confirmed errors only).
 export function SkillRadar({ skills }) {
   if (!skills || skills.length < 3) return null;
-  const cx = 160, cy = 116, R = 74;
+  const cx = 180, cy = 122, R = 84;
   const n = skills.length;
   const pt = (i, r) => {
     const a = (-Math.PI / 2) + (i * 2 * Math.PI) / n;
     return [cx + Math.cos(a) * R * r, cy + Math.sin(a) * R * r];
   };
   const ring = (r) => skills.map((_, i) => pt(i, r).join(",")).join(" ");
-  const vals = skills.map((k, i) => pt(i, Math.max(0.08, Math.min(1, Number(k.p_known || 0)))).join(",")).join(" ");
+  const vals = skills.map((k, i) => pt(i, Math.max(0.1, Math.min(1, Number(k.p_known || 0)))).join(",")).join(" ");
   return (
-    <svg class="radar" viewBox="0 0 320 232" role="img" aria-label="خريطة المهارات الست">
-      {[0.33, 0.66, 1].map((r) => <polygon key={r} points={ring(r)} fill="none" stroke="var(--line)" stroke-width="1.1" />)}
-      {skills.map((k, i) => {
-        const [x, y] = pt(i, 1);
-        return <line key={k.skill_id} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--line)" stroke-width="1" />;
-      })}
-      <polygon points={vals} fill="rgba(122, 61, 200, 0.16)" stroke="var(--purple)" stroke-width="2.4" stroke-linejoin="round" />
-      {skills.map((k, i) => {
-        const p = Math.round((k.p_known || 0) * 100);
-        const [x, y] = pt(i, Math.max(0.08, Math.min(1, Number(k.p_known || 0))));
-        const [lx, ly] = pt(i, 1.27);
-        const label = SKILL[k.skill_id] || k.title_ar;
-        return (
-          <g key={k.skill_id}>
-            <circle cx={x} cy={y} r="4.5" fill={k.attempts > 0 ? "var(--green)" : "var(--muted)"} stroke="var(--surface)" stroke-width="1.5">
-              <title>{`${label}: ${p}٪`}</title>
-            </circle>
-            <text x={lx} y={ly} font-size="11" font-weight="600" fill="var(--muted)" text-anchor="middle" dominant-baseline="middle">{label}</text>
-          </g>
-        );
-      })}
-    </svg>
+    <div class="radar-box">
+      <svg class="radar" viewBox="0 0 360 246" role="img" aria-label="خريطة المهارات الست">
+        {[0.33, 0.66, 1].map((r) => <polygon key={r} points={ring(r)} fill="none" stroke="var(--line)" stroke-width="1.2" />)}
+        {skills.map((k, i) => {
+          const [x, y] = pt(i, 1);
+          return <line key={k.skill_id} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--line)" stroke-width="1" />;
+        })}
+        <polygon points={vals} fill="rgba(122, 61, 200, 0.16)" stroke="var(--purple)" stroke-width="2.6" stroke-linejoin="round" />
+        {skills.map((k, i) => {
+          const p = Math.round((k.p_known || 0) * 100);
+          const [x, y] = pt(i, Math.max(0.1, Math.min(1, Number(k.p_known || 0))));
+          const [lx, ly] = pt(i, 1.26);
+          const label = SKILL[k.skill_id] || k.title_ar;
+          return (
+            <g key={k.skill_id}>
+              <circle cx={x} cy={y} r="5" fill={k.attempts > 0 ? "var(--green)" : "var(--purple)"} stroke="var(--surface)" stroke-width="1.8">
+                <title>{`${label}: ${p}٪`}</title>
+              </circle>
+              <text x={lx} y={ly} font-size="12" font-weight="700" fill="var(--ink)" text-anchor="middle" dominant-baseline="middle">{label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <div class="radar-legend" aria-label="نسب إتقان المهارات">
+        {skills.map((k) => {
+          const p = Math.round((k.p_known || 0) * 100);
+          const label = SKILL[k.skill_id] || k.title_ar;
+          const tone = k.attempts > 0 ? (p >= 75 ? "g" : p >= 45 ? "a" : "p") : "m";
+          return (
+            <span key={k.skill_id} class={`radar-pill ${tone}`}>
+              <span>{label}</span>
+              <b>{p}٪</b>
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }

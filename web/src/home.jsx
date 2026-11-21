@@ -41,8 +41,8 @@ export function Home() {
       <div class="row">
         <h2>الرئيسية</h2>
         <div class="row sp" style="gap:8px">
-          <a class="btn sm" href="#/classrooms"><Icon n="grid" s={15} /> الصفوف</a>
-          <a class="btn g sm" href="#/new"><Icon n="plus" s={16} /> إضافة طالب</a>
+          <a class="btn sm" href="#/new"><Icon n="plus" s={16} /> إضافة طالب</a>
+          <a class="btn g sm" href="#/assess"><Icon n="play" s={15} /> ابدأ تقييم</a>
         </div>
       </div>
 
@@ -60,7 +60,7 @@ export function Home() {
         </div>
       )}
 
-      <div class="cols w">
+      <div class="cols w home-cols">
         <div class="pane">
           <div class="card">
             <div class="row" style="margin-bottom:8px">
