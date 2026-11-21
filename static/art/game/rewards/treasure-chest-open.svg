@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 240" width="260" height="240" role="img" aria-label="صندوق المكافأة مفتوح">
+  <defs>
+    <radialGradient id="toGlow" cx="50%" cy="54%" r="54%">
+      <stop offset="0%" stop-color="#FFE6A3" stop-opacity=".85"/>
+      <stop offset="55%" stop-color="#F7C96B" stop-opacity=".35"/>
+      <stop offset="100%" stop-color="#FFE6A3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="toWood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#DC9F59"/><stop offset="100%" stop-color="#A3662E"/>
+    </linearGradient>
+    <linearGradient id="toLidRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E6AC65"/><stop offset="100%" stop-color="#B57536"/>
+    </linearGradient>
+    <linearGradient id="toInner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9A5D28"/><stop offset="65%" stop-color="#C98334"/><stop offset="100%" stop-color="#F4C15E"/>
+    </linearGradient>
+    <linearGradient id="toGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE49E"/><stop offset="55%" stop-color="#E8A33D"/><stop offset="100%" stop-color="#B87016"/>
+    </linearGradient>
+    <linearGradient id="toGem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF5D1"/><stop offset="48%" stop-color="#F5BD4E"/><stop offset="100%" stop-color="#CC7A16"/>
+    </linearGradient>
+    <linearGradient id="toLavGem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E5D4FC"/><stop offset="100%" stop-color="#8A57D6"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="130" cy="218" rx="94" ry="12" fill="#4A326E" opacity=".1"/>
+  <!-- Radiant golden aura rising from open chest -->
+  <circle cx="130" cy="96" r="98" fill="url(#toGlow)"/>
+  <!-- Open curved oak lid with warm golden-lit interior (no harsh espresso black!) -->
+  <path d="M44 114 L54 50 Q130 24 206 50 L216 114 Z" fill="url(#toLidRim)"/>
+  <path d="M56 110 L65 62 Q130 42 195 62 L204 110 Z" fill="url(#toInner)"/>
+  <!-- Gold side straps continuing up the open lid -->
+  <path d="M68 46 L86 43 L86 110 L68 110 Z" fill="url(#toGold)" opacity=".92"/>
+  <path d="M174 43 L192 46 L192 110 L174 110 Z" fill="url(#toGold)" opacity=".92"/>
+  <!-- Nestled golden coins & small lavender gem + centerpiece amber gem -->
+  <circle cx="94" cy="112" r="14" fill="#F2B449"/><circle cx="91" cy="108" r="5" fill="#FFF5D1" opacity=".75"/>
+  <circle cx="166" cy="112" r="14" fill="#F2B449"/><circle cx="163" cy="108" r="5" fill="#FFF5D1" opacity=".75"/>
+  <polygon points="104,96 118,86 124,114 98,114" fill="url(#toLavGem)"/>
+  <path d="M130 48 L160 80 L148 118 L112 118 L100 80 Z" fill="url(#toGem)"/>
+  <path d="M130 60 L146 80 L139 106 L121 106 L114 80 Z" fill="#FFFDF2" opacity=".78"/>
+  <!-- Front chest body (exact match to treasure-chest-closed.svg) -->
+  <rect x="44" y="114" width="172" height="94" rx="22" fill="url(#toWood)"/>
+  <rect x="68" y="114" width="22" height="94" rx="6" fill="url(#toGold)"/>
+  <rect x="170" y="114" width="22" height="94" rx="6" fill="url(#toGold)"/>
+  <rect x="38" y="108" width="184" height="18" rx="9" fill="url(#toGold)"/>
+  <!-- Floating warm sparkles -->
+  <path d="M64 26 L69 38 L81 43 L69 48 L64 60 L59 48 L47 43 L59 38 Z" fill="#E8A33D"/>
+  <path d="M198 20 L202 30 L212 34 L202 38 L198 48 L194 38 L184 34 L194 30 Z" fill="#F2B954"/>
+  <path d="M130 14 L133 22 L141 25 L133 28 L130 36 L127 28 L119 25 L127 22 Z" fill="#9A6CE0" opacity=".82"/>
+</svg>

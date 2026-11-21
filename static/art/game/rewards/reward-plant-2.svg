@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="نبتة نبرة المرحلة الثانية">
+  <defs>
+    <linearGradient id="p2Pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A676EC"/><stop offset="52%" stop-color="#8652D1"/><stop offset="100%" stop-color="#6133A6"/>
+    </linearGradient>
+    <linearGradient id="p2Rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BA92F6"/><stop offset="50%" stop-color="#9B6BE4"/><stop offset="100%" stop-color="#7643C2"/>
+    </linearGradient>
+    <linearGradient id="p2Soil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B06C3E"/><stop offset="100%" stop-color="#7D4623"/>
+    </linearGradient>
+    <linearGradient id="p2LeafL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A8DA50"/><stop offset="100%" stop-color="#63961C"/>
+    </linearGradient>
+    <linearGradient id="p2LeafR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9BD044"/><stop offset="100%" stop-color="#568616"/>
+    </linearGradient>
+    <radialGradient id="p2Bud" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#FFF0BA"/><stop offset="58%" stop-color="#F2B449"/><stop offset="100%" stop-color="#CC7A16"/>
+    </radialGradient>
+  </defs>
+  <!-- Grounded soft shadow matching plant-1 -->
+  <ellipse cx="256" cy="456" rx="92" ry="15" fill="#4A326E" opacity=".12"/>
+  <!-- Pot body (tapered rounded silhouette matching reward-plant-1.png) -->
+  <path d="M160 296 L178 418 C182 444 214 456 256 456 C298 456 330 444 334 418 L352 296 Z" fill="url(#p2Pot)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M180 330 Q186 384 198 414" fill="none" stroke="#DFCCFC" stroke-width="14" stroke-linecap="round" opacity=".52"/>
+  <path d="M166 306 Q256 326 346 306" fill="none" stroke="#532B91" stroke-width="8" opacity=".18"/>
+  <!-- Rim collar -->
+  <path d="M140 272 C140 248 192 238 256 238 C320 238 372 248 372 272 L370 294 C370 318 318 330 256 330 C194 330 142 318 142 294 Z" fill="url(#p2Rim)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Top opening with visible warm soil (identical continuity to plant-1) -->
+  <ellipse cx="256" cy="270" rx="98" ry="22" fill="#5D3399"/>
+  <ellipse cx="256" cy="272" rx="90" ry="18" fill="url(#p2Soil)"/>
+  <path d="M186 276 Q256 258 326 276 Q256 288 186 276 Z" fill="#C47D4B" opacity=".68"/>
+  <!-- Growing stem emerging directly from the soil -->
+  <path d="M256 274 Q252 204 256 128" fill="none" stroke="#588917" stroke-width="14" stroke-linecap="round"/>
+  <path d="M254 268 Q251 206 254 134" fill="none" stroke="#8CC239" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+  <!-- Four layered sunlit leaves -->
+  <path d="M253 220 Q184 210 160 162 Q216 144 253 196 Z" fill="url(#p2LeafL)"/>
+  <path d="M251 214 Q210 190 178 168" fill="none" stroke="#487310" stroke-width="3.5" stroke-linecap="round" opacity=".5"/>
+  <path d="M259 206 Q328 194 352 146 Q296 130 259 184 Z" fill="url(#p2LeafR)"/>
+  <path d="M261 200 Q302 176 334 156" fill="none" stroke="#487310" stroke-width="3.5" stroke-linecap="round" opacity=".5"/>
+  <path d="M254 166 Q202 152 186 114 Q230 106 254 146 Z" fill="url(#p2LeafL)"/>
+  <path d="M258 158 Q310 144 326 106 Q282 98 258 140 Z" fill="url(#p2LeafR)"/>
+  <!-- Golden bud at tip -->
+  <path d="M256 76 C278 96 280 122 256 134 C232 122 234 96 256 76 Z" fill="url(#p2Bud)"/>
+  <path d="M256 88 C264 100 264 114 256 124" fill="none" stroke="#FFF8E6" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+  <!-- Tiny warm sparkle -->
+  <path d="M318 82 L322 92 L332 96 L322 100 L318 110 L314 100 L304 96 L314 92 Z" fill="#E8A33D" opacity=".82"/>
+</svg>

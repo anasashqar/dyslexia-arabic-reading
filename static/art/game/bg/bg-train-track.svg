@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="سكة قطار المقاطع">
+  <rect x="0" y="148" width="1200" height="72" fill="#E8DFCE"/>
+  <rect x="0" y="138" width="1200" height="16" rx="8" fill="#8CC03A"/>
+  <g fill="#B68B59">
+    <rect x="30" y="156" width="22" height="28" rx="6"/>
+    <rect x="96" y="156" width="22" height="28" rx="6"/>
+    <rect x="162" y="156" width="22" height="28" rx="6"/>
+    <rect x="228" y="156" width="22" height="28" rx="6"/>
+    <rect x="294" y="156" width="22" height="28" rx="6"/>
+    <rect x="360" y="156" width="22" height="28" rx="6"/>
+    <rect x="426" y="156" width="22" height="28" rx="6"/>
+    <rect x="492" y="156" width="22" height="28" rx="6"/>
+    <rect x="558" y="156" width="22" height="28" rx="6"/>
+    <rect x="624" y="156" width="22" height="28" rx="6"/>
+    <rect x="690" y="156" width="22" height="28" rx="6"/>
+    <rect x="756" y="156" width="22" height="28" rx="6"/>
+    <rect x="822" y="156" width="22" height="28" rx="6"/>
+    <rect x="888" y="156" width="22" height="28" rx="6"/>
+    <rect x="954" y="156" width="22" height="28" rx="6"/>
+    <rect x="1020" y="156" width="22" height="28" rx="6"/>
+    <rect x="1086" y="156" width="22" height="28" rx="6"/>
+    <rect x="1152" y="156" width="22" height="28" rx="6"/>
+  </g>
+  <rect x="0" y="160" width="1200" height="8" fill="#8B7F9E"/>
+  <rect x="0" y="176" width="1200" height="8" fill="#6E6282"/>
+</svg>

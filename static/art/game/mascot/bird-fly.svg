@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 240" width="280" height="240" role="img" aria-label="طائر نبرة يطير">
+  <defs>
+    <radialGradient id="bfBody" cx="35%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#94BB30"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="bfCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="bfWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="bfBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="bfBeak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes flyBob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-9px) rotate(2deg); } }
+    @keyframes flapWing { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(16deg); } }
+    .bird { transform-origin: 140px 124px; animation: flyBob 1.15s ease-in-out infinite; }
+    .wing { transform-origin: 146px 116px; animation: flapWing .5s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .bird, .wing { animation: none; } }
+  </style>
+  <g class="bird">
+    <!-- Far scalloped wing peeking behind top -->
+    <path d="M116 90 C128 60 156 44 170 54 C178 60 172 78 158 92 Z" fill="#46650D"/>
+    <!-- Cute fanned 2-tuft tail -->
+    <path d="M206 122 C230 108 248 110 246 124 C244 134 232 138 224 140 C234 144 234 154 218 154 C204 154 196 144 198 134 Z" fill="#527412"/>
+    <!-- Tucked flying amber feet -->
+    <path d="M150 174 C162 182 174 186 178 180 C180 174 170 168 158 166 Z" fill="#EB8D25"/>
+    <path d="M172 168 C184 176 194 178 198 172 C200 166 190 162 178 160 Z" fill="#D97817"/>
+    <!-- Iconic 3 stepped crest feathers swept gently back -->
+    <rect x="108" y="42" width="14" height="38" rx="7" transform="rotate(-14 115 61)" fill="url(#bfCrest)"/>
+    <rect x="128" y="28" width="15" height="54" rx="7.5" transform="rotate(-10 135 55)" fill="url(#bfCrest)"/>
+    <rect x="149" y="46" width="14" height="36" rx="7" transform="rotate(-6 156 64)" fill="url(#bfCrest)"/>
+    <!-- Streamlined cozy plump flying body facing left (RTL direction!) -->
+    <path d="M138 72 C182 72 214 96 214 132 C214 166 180 188 136 188 C92 188 64 164 64 130 C64 94 94 72 138 72 Z" fill="url(#bfBody)"/>
+    <path d="M96 86 Q138 72 178 88" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <path d="M128 136 C162 136 182 154 176 176 C160 186 138 188 118 186 C94 182 78 168 82 152 C86 140 106 136 128 136 Z" fill="url(#bfBelly)"/>
+    <!-- Near scalloped flapping wing -->
+    <g class="wing">
+      <path d="M134 118 C156 96 188 86 202 98 C208 104 204 118 192 124 C198 132 190 144 176 144 C174 152 160 156 146 150 C134 144 128 130 134 118 Z" fill="url(#bfWing)"/>
+      <path d="M142 122 C160 108 180 104 190 112 C186 126 170 138 152 140 Z" fill="#678C1A" opacity=".55"/>
+    </g>
+    <!-- Expressive forward-looking face -->
+    <path d="M84 94 Q93 88 102 93" fill="none" stroke="#507113" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="94" cy="112" r="14.5" fill="#FFFFFF"/>
+    <circle cx="90" cy="112" r="9" fill="#36281E"/>
+    <circle cx="87" cy="108" r="3.2" fill="#FFFFFF"/>
+    <ellipse cx="106" cy="131" rx="11" ry="6.8" fill="#EF765B" opacity=".88"/>
+    <!-- Curved joyful beak pointing left -->
+    <path d="M68 116 C56 118 44 124 46 129 C48 135 60 138 72 134 Z" fill="url(#bfBeak)"/>
+    <path d="M51 128 Q61 132 70 128" fill="none" stroke="#9C470B" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <!-- Crisp warm breeze trails behind -->
+  <path d="M234 90 Q258 98 244 112" fill="none" stroke="#E8A33D" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>
+  <path d="M244 158 Q264 166 248 178" fill="none" stroke="#F2B954" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+</svg>

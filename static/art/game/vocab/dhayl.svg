@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Soft warm spotlight aura highlighting the fluffy tail so 'ذيل' is immediately unmistakable -->
+  <circle cx="176" cy="126" r="64" fill="#FFF0B8" opacity="0.72"/>
+  <circle cx="176" cy="126" r="52" fill="none" stroke="#FCD53F" stroke-width="5" stroke-dasharray="12 10" stroke-linecap="round"/>
+  <!-- Gentle sparkles framing the tail -->
+  <path d="M222 50 L225 59 L234 62 L225 65 L222 74 L219 65 L210 62 L219 59 Z" fill="#F5B82E"/>
+  <path d="M148 36 L150 42 L156 44 L150 46 L148 52 L146 46 L140 44 L146 42 Z" fill="#FF9F1C"/>
+
+  <!-- Soft ground shadow -->
+  <ellipse cx="118" cy="216" rx="76" ry="12" fill="#E6D9C3"/>
+
+  <!-- Cute sitting friendly fox on left, turning proudly toward its big fluffy tail -->
+  <!-- Back ear -->
+  <path d="M56 88 L46 52 C45 48 50 45 53 48 L77 72 Z" fill="#E3621E"/>
+  <!-- Sitting fox body -->
+  <path d="M72 134 C54 148 48 182 58 206 C64 214 96 216 118 214 C132 212 136 196 130 174 C124 152 106 132 72 134 Z" fill="#FF822D"/>
+  <!-- Cream chest fur -->
+  <path d="M64 142 C54 156 54 184 65 204 C76 206 86 196 86 174 C86 156 76 144 64 142 Z" fill="#FFDEA7"/>
+  <!-- Cute tucked dark front legs & paws -->
+  <rect x="64" y="182" width="14" height="32" rx="7" fill="#3A2A24"/>
+  <rect x="86" y="186" width="14" height="28" rx="7" fill="#3A2A24"/>
+  <!-- Cute fox head looking cheerfully right toward the tail -->
+  <ellipse cx="78" cy="108" rx="34" ry="30" fill="#FF822D"/>
+  <!-- Front ear -->
+  <path d="M78 82 L88 46 C90 42 96 44 96 49 L99 86 Z" fill="#FF822D"/>
+  <path d="M84 78 L90 54 L94 81 Z" fill="#3A2A24"/>
+  <!-- Cream cheek & snout pointing slightly right-down -->
+  <path d="M52 114 C60 128 84 134 106 124 C112 121 116 116 112 111 C100 107 90 109 82 113 C70 118 58 117 52 114 Z" fill="#FFF3D6"/>
+  <!-- Cute dark tip nose -->
+  <circle cx="111" cy="113" r="5" fill="#212121"/>
+  <!-- Happy friendly eye looking toward tail -->
+  <circle cx="88" cy="103" r="4.8" fill="#212121"/>
+  <circle cx="89.5" cy="101.5" r="1.6" fill="#FFFFFF"/>
+  <!-- Sweet tiny smile -->
+  <path d="M95 119 Q102 124 107 119" fill="none" stroke="#3A2A24" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- HERO FEATURE: Big, lush, proud fluffy orange fox tail with iconic white fluffy tip -->
+  <path d="M122 198 C164 206 218 176 220 114 C221 82 204 58 182 58 C156 58 144 92 146 130 C147 152 138 172 118 180 C110 183 112 196 122 198 Z" fill="#FF731D"/>
+  <!-- Warm sunlit inner fur volume on tail -->
+  <path d="M132 188 C166 190 202 162 204 114 C205 90 194 74 180 74 C164 74 156 102 157 132 C158 156 146 178 132 188 Z" fill="#FF9642"/>
+  <!-- Crisp fluffy cream-white tail tip with zigzag fur edge -->
+  <path d="M158 84 C164 66 172 58 182 58 C202 58 218 78 220 104 L204 94 L196 108 L184 94 L174 106 L166 90 Z" fill="#FFFDF7"/>
+</svg>

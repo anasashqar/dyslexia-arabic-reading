@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="طائر نبرة يقرأ بتركيز">
+  <defs>
+    <radialGradient id="brBody" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#92B930"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="brCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="brWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="brBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="brBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+    <linearGradient id="brCover" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9D6FE3"/><stop offset="100%" stop-color="#6737B0"/>
+    </linearGradient>
+    <linearGradient id="brFoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49D30"/><stop offset="100%" stop-color="#D87616"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="130" cy="240" rx="60" ry="10" fill="#4A326E" opacity=".1"/>
+  <g fill="url(#brFoot)">
+    <path d="M104 208 L112 208 L112 224 C119 225 123 229 120 232 C116 234 110 232 106 232 C102 236 95 238 93 234 C92 231 96 229 99 227 C92 227 88 224 91 221 C94 218 100 220 104 222 Z"/>
+    <path d="M148 208 L156 208 L156 224 C163 225 167 229 164 232 C160 234 154 232 150 232 C146 236 139 238 137 234 C136 231 140 229 143 227 C136 227 132 224 135 221 C138 218 144 220 148 222 Z"/>
+  </g>
+  <rect x="99" y="38" width="16" height="44" rx="8" fill="url(#brCrest)"/>
+  <rect x="121" y="21" width="17" height="60" rx="8.5" fill="url(#brCrest)"/>
+  <rect x="144" y="43" width="16" height="40" rx="8" fill="url(#brCrest)"/>
+  <path d="M130 64 C172 64 200 100 200 144 C200 188 172 214 130 214 C88 214 62 186 62 144 C62 100 88 64 130 64 Z" fill="url(#brBody)"/>
+  <path d="M88 84 Q130 64 172 84" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <path d="M130 146 C160 146 176 170 172 196 C158 208 142 212 130 212 C112 212 96 204 88 192 C84 170 100 146 130 146 Z" fill="url(#brBelly)"/>
+  <path d="M90 90 Q100 86 109 91" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M151 91 Q160 86 170 90" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="104" cy="112" r="14.5" fill="#FFFFFF"/>
+  <circle cx="156" cy="112" r="14.5" fill="#FFFFFF"/>
+  <circle cx="106" cy="116" r="9" fill="#36281E"/>
+  <circle cx="154" cy="116" r="9" fill="#36281E"/>
+  <circle cx="103" cy="113" r="3" fill="#FFFFFF"/>
+  <circle cx="151" cy="113" r="3" fill="#FFFFFF"/>
+  <ellipse cx="86" cy="128" rx="10.5" ry="6.6" fill="#EF765B" opacity=".84"/>
+  <ellipse cx="174" cy="128" rx="10.5" ry="6.6" fill="#EF765B" opacity=".84"/>
+  <path d="M116 123 C122 112 138 112 144 123 C138 135 122 135 116 123 Z" fill="url(#brBeak)"/>
+  <path d="M119 125 Q130 131 141 125" fill="none" stroke="#9C470B" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Raised slightly so little orange feet peek out clearly underneath -->
+  <path d="M64 148 Q97 154 130 163 Q163 154 196 148 L188 204 Q159 208 130 214 Q101 208 72 204 Z" fill="url(#brCover)"/>
+  <path d="M74 152 Q101 158 130 166 Q159 158 186 152 L180 197 Q155 201 130 206 Q105 201 80 197 Z" fill="#FFF8E6"/>
+  <path d="M130 166 L130 206" stroke="#DECFA8" stroke-width="3.5"/>
+  <line x1="88" y1="170" x2="118" y2="175" stroke="#C8B6E2" stroke-width="4" stroke-linecap="round"/>
+  <line x1="88" y1="184" x2="118" y2="189" stroke="#C8B6E2" stroke-width="4" stroke-linecap="round"/>
+  <line x1="142" y1="175" x2="172" y2="170" stroke="#E8A33D" stroke-width="4" stroke-linecap="round" opacity=".78"/>
+  <line x1="142" y1="189" x2="172" y2="184" stroke="#C8B6E2" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 150 C54 158 52 174 64 184 C74 190 86 184 84 172 C82 160 74 150 64 150 Z" fill="url(#brWing)"/>
+  <path d="M196 150 C206 158 208 174 196 184 C186 190 174 184 176 172 C178 160 186 150 196 150 Z" fill="url(#brWing)"/>
+</svg>

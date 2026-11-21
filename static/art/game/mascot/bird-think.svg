@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="طائر نبرة يفكّر">
+  <defs>
+    <radialGradient id="btBody" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#92B930"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="btCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="btWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="btBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="76%" stop-color="#F7ECD0"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="btBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+    <linearGradient id="btFoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49D30"/><stop offset="100%" stop-color="#D87616"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="122" cy="238" rx="56" ry="10" fill="#4A326E" opacity=".1"/>
+  <g fill="url(#btFoot)">
+    <path d="M100 206 L108 206 L108 222 C115 223 119 227 116 230 C112 232 106 230 102 230 C98 234 91 236 89 232 C88 229 92 227 95 225 C88 225 84 222 87 219 C90 216 96 218 100 220 Z"/>
+    <path d="M136 206 L144 206 L144 222 C151 223 155 227 152 230 C148 232 142 230 138 230 C134 234 127 236 125 232 C124 229 128 227 131 225 C124 225 120 222 123 219 C126 216 132 218 136 220 Z"/>
+  </g>
+  <path d="M174 178 C192 172 204 176 202 186 C198 194 188 198 176 200 C166 200 160 194 162 188 Z" fill="#527412"/>
+  <rect x="91" y="42" width="16" height="44" rx="8" fill="url(#btCrest)"/>
+  <rect x="113" y="25" width="17" height="60" rx="8.5" fill="url(#btCrest)"/>
+  <rect x="136" y="47" width="16" height="40" rx="8" fill="url(#btCrest)"/>
+  <path d="M68 142 C50 148 44 172 56 188 C62 196 72 198 80 196 Z" fill="url(#btWing)"/>
+  <path d="M120 68 C162 68 190 104 190 148 C190 192 162 218 120 218 C78 218 52 190 52 148 C52 104 78 68 120 68 Z" fill="url(#btBody)"/>
+  <path d="M78 88 Q120 68 162 88" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <path d="M110 152 C140 152 160 176 156 204 C144 214 128 217 112 216 C88 214 70 196 70 176 C70 160 88 152 110 152 Z" fill="url(#btBelly)"/>
+  <!-- Wing lifted softly to chin in clear thinking pose -->
+  <path d="M176 154 C172 138 150 132 132 138 C126 140 128 152 138 156 C142 164 156 174 170 170 C180 168 180 160 176 154 Z" fill="url(#btWing)"/>
+  <path d="M82 95 Q92 92 100 95" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M132 88 Q142 82 152 88" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="92" cy="115" r="15" fill="#FFFFFF"/>
+  <circle cx="140" cy="115" r="15" fill="#FFFFFF"/>
+  <circle cx="96" cy="111" r="9.2" fill="#36281E"/>
+  <circle cx="144" cy="111" r="9.2" fill="#36281E"/>
+  <circle cx="93" cy="107" r="3.2" fill="#FFFFFF"/>
+  <circle cx="141" cy="107" r="3.2" fill="#FFFFFF"/>
+  <ellipse cx="76" cy="133" rx="11" ry="6.8" fill="#EF765B" opacity=".82"/>
+  <ellipse cx="156" cy="133" rx="11" ry="6.8" fill="#EF765B" opacity=".82"/>
+  <path d="M104 129 C110 120 124 120 130 129 C124 139 110 139 104 129 Z" fill="url(#btBeak)"/>
+  <path d="M108 131 Q117 134 126 130" fill="none" stroke="#9C470B" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="192" cy="96" r="6" fill="#F2B954"/>
+  <circle cx="208" cy="78" r="9.5" fill="#FCE2A6"/>
+  <circle cx="228" cy="52" r="20" fill="#FFFDF5" stroke="#E8A33D" stroke-width="3.5"/>
+  <path d="M228 40 L231 49 L240 52 L231 55 L228 64 L225 55 L216 52 L225 49 Z" fill="#8A57D6"/>
+</svg>

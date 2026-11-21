@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="عالم الوادي والقطار">
+  <defs>
+    <linearGradient id="tSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FBF5E6"/>
+      <stop offset="65%" stop-color="#FBF8F1"/>
+      <stop offset="100%" stop-color="#F2EBD9"/>
+    </linearGradient>
+    <radialGradient id="tSun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FCE4A6" stop-opacity=".42"/><stop offset="100%" stop-color="#FCE4A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tMtnFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D4C0F2"/><stop offset="100%" stop-color="#B59BE5"/>
+    </linearGradient>
+    <linearGradient id="tMtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#BCA2E8"/><stop offset="100%" stop-color="#9A7AD6"/>
+    </linearGradient>
+    <linearGradient id="tHill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B8DA7E"/><stop offset="100%" stop-color="#8DBD47"/>
+    </linearGradient>
+    <linearGradient id="tHill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94C34C"/><stop offset="100%" stop-color="#6B9B24"/>
+    </linearGradient>
+    <linearGradient id="tBallast" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E2D7C3"/><stop offset="100%" stop-color="#C9BC9F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#tSky)"/>
+  <circle cx="800" cy="690" r="360" fill="url(#tSun)"/>
+  <!-- Wispy top corner clouds -->
+  <path d="M36 126 Q10 126 10 104 Q10 82 38 82 Q52 56 88 56 Q118 56 134 74 Q162 74 166 98 Q170 126 142 126 Z" fill="#FFFFFF" opacity=".86"/>
+  <path d="M1410 118 Q1384 118 1384 96 Q1384 74 1412 74 Q1428 50 1464 50 Q1494 50 1510 68 Q1540 68 1544 92 Q1548 118 1520 118 Z" fill="#FFFFFF" opacity=".86"/>
+  <!-- Double-layered lavender edge mountains (exact bg-world depth!) -->
+  <path d="M0 618 Q155 562 325 675 Q410 726 495 762 L0 805 Z" fill="url(#tMtnFar)" opacity=".55"/>
+  <path d="M0 662 Q125 606 250 694 Q320 740 400 770 L0 805 Z" fill="url(#tMtn)" opacity=".68"/>
+  <path d="M1600 612 Q1445 556 1275 670 Q1190 726 1105 762 L1600 805 Z" fill="url(#tMtnFar)" opacity=".55"/>
+  <path d="M1600 656 Q1475 602 1350 690 Q1280 738 1200 770 L1600 805 Z" fill="url(#tMtn)" opacity=".68"/>
+  <!-- Layered sunlit olive valley hills -->
+  <path d="M0 738 Q320 686 680 756 Q1120 812 1600 728 L1600 860 L0 860 Z" fill="url(#tHill1)"/>
+  <path d="M0 784 Q420 742 860 788 Q1240 822 1600 774 L1600 860 L0 860 Z" fill="url(#tHill2)"/>
+  <!-- Painterly rounded corner trees & meadow tufts (left & right corners only) -->
+  <g>
+    <rect x="66" y="730" width="14" height="66" rx="6" fill="#9A683B"/>
+    <circle cx="73" cy="706" r="44" fill="#6D9E22"/>
+    <circle cx="58" cy="692" r="24" fill="#92C540" opacity=".72"/>
+    <circle cx="118" cy="734" r="34" fill="#82B632"/>
+    <circle cx="30" cy="758" r="40" fill="#77AA2A"/>
+    <circle cx="152" cy="768" r="24" fill="#B5D872" opacity=".88"/>
+    <circle cx="96" cy="780" r="18" fill="#C4A8F0" opacity=".62"/>
+    <rect x="1520" y="726" width="14" height="70" rx="6" fill="#9A683B"/>
+    <circle cx="1527" cy="702" r="46" fill="#6D9E22"/>
+    <circle cx="1512" cy="688" r="26" fill="#92C540" opacity=".72"/>
+    <circle cx="1482" cy="732" r="34" fill="#82B632"/>
+    <circle cx="1570" cy="756" r="42" fill="#77AA2A"/>
+    <circle cx="1446" cy="768" r="24" fill="#B5D872" opacity=".88"/>
+    <circle cx="1504" cy="780" r="18" fill="#C4A8F0" opacity=".62"/>
+  </g>
+  <!-- Clean wooden railway bed & crisp dual metallic rails along bottom -->
+  <rect x="0" y="838" width="1600" height="62" fill="url(#tBallast)"/>
+  <line x1="0" y1="838" x2="1600" y2="838" stroke="#85B33C" stroke-width="4" opacity=".6"/>
+  <g fill="#B3824E">
+    <rect x="24" y="846" width="22" height="36" rx="5"/><rect x="104" y="846" width="22" height="36" rx="5"/>
+    <rect x="184" y="846" width="22" height="36" rx="5"/><rect x="264" y="846" width="22" height="36" rx="5"/>
+    <rect x="344" y="846" width="22" height="36" rx="5"/><rect x="424" y="846" width="22" height="36" rx="5"/>
+    <rect x="504" y="846" width="22" height="36" rx="5"/><rect x="584" y="846" width="22" height="36" rx="5"/>
+    <rect x="664" y="846" width="22" height="36" rx="5"/><rect x="744" y="846" width="22" height="36" rx="5"/>
+    <rect x="824" y="846" width="22" height="36" rx="5"/><rect x="904" y="846" width="22" height="36" rx="5"/>
+    <rect x="984" y="846" width="22" height="36" rx="5"/><rect x="1064" y="846" width="22" height="36" rx="5"/>
+    <rect x="1144" y="846" width="22" height="36" rx="5"/><rect x="1224" y="846" width="22" height="36" rx="5"/>
+    <rect x="1304" y="846" width="22" height="36" rx="5"/><rect x="1384" y="846" width="22" height="36" rx="5"/>
+    <rect x="1464" y="846" width="22" height="36" rx="5"/><rect x="1544" y="846" width="22" height="36" rx="5"/>
+  </g>
+  <rect x="0" y="852" width="1600" height="7" fill="#8E81A6"/>
+  <rect x="0" y="871" width="1600" height="8" fill="#6F618A"/>
+  <rect x="0" y="852" width="1600" height="2" fill="#D8CEEC" opacity=".8"/>
+</svg>

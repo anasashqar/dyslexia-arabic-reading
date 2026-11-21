@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="نبتة نبرة المرحلة الرابعة">
+  <defs>
+    <linearGradient id="p4Pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A676EC"/><stop offset="52%" stop-color="#8652D1"/><stop offset="100%" stop-color="#6133A6"/>
+    </linearGradient>
+    <linearGradient id="p4Rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BA92F6"/><stop offset="50%" stop-color="#9B6BE4"/><stop offset="100%" stop-color="#7643C2"/>
+    </linearGradient>
+    <linearGradient id="p4Soil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B06C3E"/><stop offset="100%" stop-color="#7D4623"/>
+    </linearGradient>
+    <linearGradient id="p4Trunk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B57A45"/><stop offset="65%" stop-color="#8E5729"/><stop offset="100%" stop-color="#6E411B"/>
+    </linearGradient>
+    <radialGradient id="p4Canopy" cx="42%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#AEE056"/><stop offset="58%" stop-color="#70A323"/><stop offset="100%" stop-color="#4A770E"/>
+    </radialGradient>
+    <radialGradient id="p4Fruit" cx="34%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#FFF0BA"/><stop offset="55%" stop-color="#F2B449"/><stop offset="100%" stop-color="#C97816"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="256" cy="456" rx="94" ry="15" fill="#4A326E" opacity=".12"/>
+  <!-- Pot matching plant-1..3 -->
+  <path d="M160 296 L178 418 C182 444 214 456 256 456 C298 456 330 444 334 418 L352 296 Z" fill="url(#p4Pot)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M180 330 Q186 384 198 414" fill="none" stroke="#DFCCFC" stroke-width="14" stroke-linecap="round" opacity=".52"/>
+  <path d="M166 306 Q256 326 346 306" fill="none" stroke="#532B91" stroke-width="8" opacity=".18"/>
+  <path d="M140 272 C140 248 192 238 256 238 C320 238 372 248 372 272 L370 294 C370 318 318 330 256 330 C194 330 142 318 142 294 Z" fill="url(#p4Rim)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="256" cy="270" rx="98" ry="22" fill="#5D3399"/>
+  <ellipse cx="256" cy="272" rx="90" ry="18" fill="url(#p4Soil)"/>
+  <path d="M186 276 Q256 258 326 276 Q256 288 186 276 Z" fill="#C47D4B" opacity=".68"/>
+  <!-- Sapling trunk emerging cleanly from soil -->
+  <path d="M244 274 C247 232 247 188 244 150 L268 150 C265 188 265 232 268 274 Z" fill="url(#p4Trunk)"/>
+  <!-- Lush layered foliage crown -->
+  <circle cx="188" cy="164" r="56" fill="#6D9E22"/>
+  <circle cx="324" cy="164" r="56" fill="#5E8F19"/>
+  <circle cx="256" cy="126" r="82" fill="url(#p4Canopy)"/>
+  <ellipse cx="232" cy="96" rx="34" ry="19" fill="#C4EA7D" opacity=".52"/>
+  <!-- Three golden fruits with soft leaves -->
+  <circle cx="204" cy="154" r="19" fill="url(#p4Fruit)"/>
+  <circle cx="198" cy="147" r="5" fill="#FFFDF5" opacity=".82"/>
+  <circle cx="306" cy="150" r="19" fill="url(#p4Fruit)"/>
+  <circle cx="300" cy="143" r="5" fill="#FFFDF5" opacity=".82"/>
+  <circle cx="258" cy="96" r="17" fill="url(#p4Fruit)"/>
+  <circle cx="253" cy="90" r="4.5" fill="#FFFDF5" opacity=".82"/>
+  <path d="M142 74 L146 84 L156 88 L146 92 L142 102 L138 92 L128 88 L138 84 Z" fill="#E8A33D" opacity=".82"/>
+  <path d="M368 68 L372 78 L382 82 L372 86 L368 96 L364 86 L354 82 L364 78 Z" fill="#F2B954" opacity=".82"/>
+</svg>

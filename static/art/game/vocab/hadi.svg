@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <clipPath id="hadi-clip">
+      <rect x="18" y="18" width="220" height="220" rx="44"/>
+    </clipPath>
+    <linearGradient id="hadi-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3E5AA8"/>
+      <stop offset="58%" stop-color="#6A93DF"/>
+      <stop offset="100%" stop-color="#A8CEFA"/>
+    </linearGradient>
+    <linearGradient id="hadi-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4AA4E6"/>
+      <stop offset="100%" stop-color="#2769B0"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#hadi-clip)">
+    <!-- Serene twilight sky -->
+    <rect x="18" y="18" width="220" height="148" fill="url(#hadi-sky)"/>
+    <!-- Soft gentle twinkling stars -->
+    <path d="M188 46 L191 54 L199 57 L191 60 L188 68 L185 60 L177 57 L185 54 Z" fill="#FFF1A8"/>
+    <path d="M150 38 L152 43 L157 45 L152 47 L150 52 L148 47 L143 45 L148 43 Z" fill="#FFF1A8" opacity="0.9"/>
+    <circle cx="208" cy="84" r="3.5" fill="#FFF4BF" opacity="0.85"/>
+    <circle cx="52" cy="106" r="3" fill="#FFF4BF" opacity="0.8"/>
+    <!-- Warm golden crescent moon -->
+    <circle cx="72" cy="64" r="30" fill="#FFE680" opacity="0.22"/>
+    <path d="M84 42 C66 42 52 56 52 74 C52 92 66 106 84 106 C92 106 99 103 105 98 C99 99 94 99 88 97 C75 93 67 80 70 66 C72 56 78 48 87 44 C86 43 85 42 84 42 Z" fill="#FCD53F"/>
+    <!-- Tranquil calm water -->
+    <rect x="18" y="160" width="220" height="78" fill="url(#hadi-sea)"/>
+    <!-- Gentle moonlight shimmer & calm ripples -->
+    <rect x="52" y="172" width="54" height="6" rx="3" fill="#FFF0A6" opacity="0.65"/>
+    <rect x="64" y="186" width="32" height="5" rx="2.5" fill="#FFF0A6" opacity="0.45"/>
+    <path d="M40 198 Q84 191 128 198 T216 198" fill="none" stroke="#9ED8FF" stroke-width="5.5" stroke-linecap="round" opacity="0.75"/>
+    <path d="M58 216 Q93 210 128 216 T198 216" fill="none" stroke="#85C7F7" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+    <!-- Peaceful sleeping fluffy cloud floating calmly -->
+    <g transform="translate(8, 6)">
+      <path d="M90 138 H186 C201 138 212 127 212 113 C212 100 202 89 189 88 C186 71 171 58 152 58 C136 58 123 68 118 82 C114 80 109 79 104 79 C88 79 75 92 75 108 C75 125 81 138 90 138 Z" fill="#FFFFFF"/>
+      <!-- Soft periwinkle cloud belly shadow -->
+      <path d="M88 138 H186 C199 138 209 130 211 119 C202 126 191 128 178 128 H96 C88 128 82 125 78 121 C80 131 84 138 88 138 Z" fill="#DCEBFF"/>
+      <!-- Closed serene sleeping eyes -->
+      <path d="M114 104 Q123 113 132 104" fill="none" stroke="#3B4D78" stroke-width="5" stroke-linecap="round"/>
+      <path d="M156 104 Q165 113 174 104" fill="none" stroke="#3B4D78" stroke-width="5" stroke-linecap="round"/>
+      <!-- Soft rosy cheeks -->
+      <ellipse cx="110" cy="115" rx="9" ry="5.5" fill="#FF9BB4" opacity="0.72"/>
+      <ellipse cx="178" cy="115" rx="9" ry="5.5" fill="#FF9BB4" opacity="0.72"/>
+      <!-- Tiny calm smile -->
+      <path d="M137 115 Q144 122 151 115" fill="none" stroke="#3B4D78" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" width="260" height="220" role="img" aria-label="ضفة البداية">
+  <defs>
+    <linearGradient id="crStone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EDE2C8"/><stop offset="48%" stop-color="#D7C7A3"/><stop offset="100%" stop-color="#B9A680"/>
+    </linearGradient>
+    <linearGradient id="crLip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF5"/><stop offset="100%" stop-color="#EDE0BF"/>
+    </linearGradient>
+    <linearGradient id="crGrass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#96BD32"/><stop offset="56%" stop-color="#769D1E"/><stop offset="100%" stop-color="#5B8014"/>
+    </linearGradient>
+    <linearGradient id="crMist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8B2EE" stop-opacity=".42"/><stop offset="100%" stop-color="#C8B2EE" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft pastel-lavender canyon mist beneath carved cliff -->
+  <path d="M260 66 L36 68 Q12 72 22 114 Q36 168 62 220 L260 220 Z" fill="url(#crMist)"/>
+  <!-- Organically terraced storybook cliff wall (not a boxy rectangle!) -->
+  <path d="M260 78 L54 78 Q30 80 38 112 Q44 134 62 148 Q56 172 78 196 Q90 210 104 220 L260 220 Z" fill="url(#crStone)"/>
+  <!-- Carved warm stone strata & highlight ledges -->
+  <path d="M52 118 Q128 134 260 124 L260 144 Q128 152 62 140 Z" fill="#C4B28B" opacity=".48"/>
+  <path d="M74 166 Q146 180 260 172 L260 190 Q146 196 82 184 Z" fill="#AE9B74" opacity=".42"/>
+  <path d="M46 106 Q72 114 96 112 Q92 146 108 188 L88 184 Q66 144 46 106 Z" fill="#F5ECD5" opacity=".35"/>
+  <!-- Sunlit cream beveled isometric terrace rim (exact island-node family!) -->
+  <path d="M260 68 L52 68 Q26 68 32 94 Q38 112 66 115 Q156 122 260 115 Z" fill="url(#crLip)"/>
+  <!-- Lush olive meadow cap -->
+  <path d="M260 72 L60 72 Q42 72 46 88 Q50 102 74 105 Q158 111 260 105 Z" fill="url(#crGrass)"/>
+  <ellipse cx="144" cy="82" rx="46" ry="7" fill="#B5D958" opacity=".45"/>
+  <!-- Delicate grass blades, smooth sunlit pebble & trailing ivy vine -->
+  <path d="M98 92 L94 82 M101 92 L104 84 M162 96 L158 84 M166 96 L172 86 M208 90 L205 80" stroke="#4D7010" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="122" cy="92" rx="14" ry="8" fill="#F8EBC7"/>
+  <ellipse cx="118" cy="89" rx="6" ry="3" fill="#FFFFFF" opacity=".84"/>
+  <!-- Soft trailing olive leaves hanging over cliff rim -->
+  <path d="M88 112 Q82 126 92 132 Q100 124 94 112 Z" fill="#7CA524"/>
+  <path d="M102 114 Q100 124 108 128 Q114 122 108 114 Z" fill="#8FB932"/>
+  <!-- Cozy layered corner bushes on outer right -->
+  <circle cx="228" cy="48" r="30" fill="#648D18"/>
+  <circle cx="196" cy="58" r="24" fill="#7CA524"/>
+  <circle cx="216" cy="40" r="14" fill="#9BC33E" opacity=".68"/>
+  <circle cx="248" cy="64" r="18" fill="#89B22E"/>
+</svg>

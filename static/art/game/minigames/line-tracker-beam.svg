@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 56" width="420" height="56" role="img" aria-label="شعاع تتبّع السطر">
+  <defs>
+    <linearGradient id="beam" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#E8A33D" stop-opacity=".35"/>
+      <stop offset="65%" stop-color="#F7C96B" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#70A323" stop-opacity=".30"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="404" height="40" rx="20" fill="url(#beam)" stroke="#E8A33D" stroke-width="3" stroke-opacity=".55"/>
+  <circle cx="388" cy="28" r="10" fill="#E8A33D"/>
+  <circle cx="388" cy="28" r="4" fill="#FFF8E6"/>
+</svg>

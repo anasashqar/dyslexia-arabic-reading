@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="رسم الباء أول الكلمة">
+  <line x1="18" y1="156" x2="222" y2="156" stroke="#E4DCCB" stroke-width="2.5" stroke-dasharray="6 8" stroke-linecap="round" opacity=".55"/>
+  <rect x="90.9" y="134.4" width="22.8" height="21.6" rx="6.9" fill="#18202C"/>
+  <path d="M 104.6 138.8 L 109.0 134.4 L 113.2 134.4 Q 124.7 134.4 129.1 132.0 Q 133.4 129.6 133.4 123.3 Q 133.4 120.7 133.0 116.6 Q 132.6 112.6 131.5 105.8 L 128.8 91.0 L 145.0 88.3 L 147.3 103.2 Q 148.1 108.8 148.6 114.2 Q 149.1 119.5 149.1 123.3 Q 149.1 140.2 140.5 148.1 Q 132.0 156.0 113.2 156.0 L 104.6 156.0 Z" fill="#18202C" fill-rule="nonzero"/>
+</svg>

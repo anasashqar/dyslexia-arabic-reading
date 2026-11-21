@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="حلقة النبض الإيقاعي">
+  <style>
+    @keyframes ringPulse { 0% { transform: scale(.78); opacity: .9; } 100% { transform: scale(1.16); opacity: 0; } }
+    .outer { transform-origin: 110px 110px; animation: ringPulse 1.5s ease-out infinite; }
+  </style>
+  <circle class="outer" cx="110" cy="110" r="82" fill="none" stroke="#E8A33D" stroke-width="8"/>
+  <circle cx="110" cy="110" r="76" fill="#FFF8E6" fill-opacity=".4" stroke="#7A3DC8" stroke-width="8" stroke-dasharray="18 10" stroke-linecap="round"/>
+  <circle cx="110" cy="110" r="54" fill="none" stroke="#70A323" stroke-width="5" opacity=".7"/>
+</svg>

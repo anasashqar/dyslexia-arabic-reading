@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="نبتة نبرة المرحلة الثالثة">
+  <defs>
+    <linearGradient id="p3Pot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A676EC"/><stop offset="52%" stop-color="#8652D1"/><stop offset="100%" stop-color="#6133A6"/>
+    </linearGradient>
+    <linearGradient id="p3Rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BA92F6"/><stop offset="50%" stop-color="#9B6BE4"/><stop offset="100%" stop-color="#7643C2"/>
+    </linearGradient>
+    <linearGradient id="p3Soil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B06C3E"/><stop offset="100%" stop-color="#7D4623"/>
+    </linearGradient>
+    <linearGradient id="p3Leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A6D84D"/><stop offset="100%" stop-color="#5B8C18"/>
+    </linearGradient>
+    <radialGradient id="p3Glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE29A" stop-opacity=".55"/><stop offset="100%" stop-color="#FFE29A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p3Petal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFECBA"/><stop offset="52%" stop-color="#F7C45A"/><stop offset="100%" stop-color="#DC8B22"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="256" cy="456" rx="92" ry="15" fill="#4A326E" opacity=".12"/>
+  <circle cx="256" cy="112" r="102" fill="url(#p3Glow)"/>
+  <!-- Pot matching plant-1 & plant-2 -->
+  <path d="M160 296 L178 418 C182 444 214 456 256 456 C298 456 330 444 334 418 L352 296 Z" fill="url(#p3Pot)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M180 330 Q186 384 198 414" fill="none" stroke="#DFCCFC" stroke-width="14" stroke-linecap="round" opacity=".52"/>
+  <path d="M166 306 Q256 326 346 306" fill="none" stroke="#532B91" stroke-width="8" opacity=".18"/>
+  <path d="M140 272 C140 248 192 238 256 238 C320 238 372 248 372 272 L370 294 C370 318 318 330 256 330 C194 330 142 318 142 294 Z" fill="url(#p3Rim)" stroke="#532B91" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="256" cy="270" rx="98" ry="22" fill="#5D3399"/>
+  <ellipse cx="256" cy="272" rx="90" ry="18" fill="url(#p3Soil)"/>
+  <path d="M186 276 Q256 258 326 276 Q256 288 186 276 Z" fill="#C47D4B" opacity=".68"/>
+  <!-- Stem + lush leaves emerging from soil -->
+  <path d="M256 274 Q252 204 256 132" fill="none" stroke="#588917" stroke-width="14" stroke-linecap="round"/>
+  <path d="M254 268 Q251 206 254 138" fill="none" stroke="#8CC239" stroke-width="5" stroke-linecap="round" opacity=".62"/>
+  <path d="M253 228 Q180 218 154 166 Q212 148 253 202 Z" fill="url(#p3Leaf)"/>
+  <path d="M251 220 Q206 196 174 174" fill="none" stroke="#487310" stroke-width="3.5" stroke-linecap="round" opacity=".48"/>
+  <path d="M259 216 Q332 204 358 154 Q300 136 259 190 Z" fill="url(#p3Leaf)"/>
+  <path d="M261 208 Q306 184 338 162" fill="none" stroke="#487310" stroke-width="3.5" stroke-linecap="round" opacity=".48"/>
+  <path d="M254 182 Q196 164 178 124 Q226 116 254 160 Z" fill="#8EC438"/>
+  <path d="M258 174 Q316 156 334 116 Q286 108 258 152 Z" fill="#7AB028"/>
+  <!-- Soft radiant golden blossom -->
+  <g transform="translate(256,108)">
+    <ellipse cx="0" cy="-38" rx="20" ry="32" fill="url(#p3Petal)"/>
+    <ellipse cx="36" cy="-12" rx="20" ry="32" transform="rotate(72 36 -12)" fill="url(#p3Petal)"/>
+    <ellipse cx="22" cy="31" rx="20" ry="32" transform="rotate(144 22 31)" fill="url(#p3Petal)"/>
+    <ellipse cx="-22" cy="31" rx="20" ry="32" transform="rotate(216 -22 31)" fill="url(#p3Petal)"/>
+    <ellipse cx="-36" cy="-12" rx="20" ry="32" transform="rotate(288 -36 -12)" fill="url(#p3Petal)"/>
+    <circle cx="0" cy="0" r="24" fill="#FFF8E6"/>
+    <circle cx="0" cy="0" r="16" fill="#F2B449"/>
+    <circle cx="-5" cy="-5" r="5" fill="#FFFDF5" opacity=".88"/>
+  </g>
+  <path d="M160 58 L165 70 L177 75 L165 80 L160 92 L155 80 L143 75 L155 70 Z" fill="#E8A33D"/>
+  <path d="M354 52 L358 62 L368 66 L358 70 L354 80 L350 70 L340 66 L350 62 Z" fill="#F2B954"/>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="عالم الغيوم والإيقاع">
+  <defs>
+    <linearGradient id="cSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EBE2FA"/>
+      <stop offset="28%" stop-color="#FAF6EF"/>
+      <stop offset="72%" stop-color="#FBF8F1"/>
+      <stop offset="100%" stop-color="#EFE7FA"/>
+    </linearGradient>
+    <linearGradient id="cHillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D7C3F5"/><stop offset="100%" stop-color="#B99CE8"/>
+    </linearGradient>
+    <linearGradient id="cHillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C0A4EC"/><stop offset="100%" stop-color="#9E7CD9"/>
+    </linearGradient>
+    <linearGradient id="cCloudWarm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#FDF8EF"/>
+      <stop offset="100%" stop-color="#E8DDF5"/>
+    </linearGradient>
+    <linearGradient id="cCloudBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/><stop offset="100%" stop-color="#E4D7F5"/>
+    </linearGradient>
+    <radialGradient id="cSunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FCE09E" stop-opacity=".46"/><stop offset="100%" stop-color="#FCE09E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#cSky)"/>
+  <!-- Warm sunlit aura in upper corners only; center 70% pure calm ivory -->
+  <circle cx="150" cy="88" r="260" fill="url(#cSunGlow)"/>
+  <circle cx="1450" cy="88" r="240" fill="url(#cSunGlow)"/>
+  <!-- Soft painterly upper corner clouds -->
+  <g fill="url(#cCloudWarm)" opacity=".95">
+    <path d="M18 152 Q-12 152 -12 124 Q-12 96 26 94 Q44 58 92 58 Q130 58 152 84 Q176 68 212 74 Q248 80 256 112 Q292 116 294 136 Q296 152 264 152 Z"/>
+    <path d="M1320 142 Q1288 142 1288 116 Q1288 90 1322 88 Q1340 54 1386 54 Q1424 54 1446 78 Q1470 64 1504 70 Q1540 76 1548 106 Q1586 110 1588 128 Q1590 142 1558 142 Z"/>
+  </g>
+  <!-- Delicate drifting cloud wisps on far margins -->
+  <path d="M74 234 Q54 234 54 220 Q54 206 74 205 Q84 190 108 190 Q128 190 138 206 Q158 208 158 222 Q158 234 140 234 Z" fill="#FFFFFF" opacity=".72"/>
+  <path d="M1446 226 Q1426 226 1426 212 Q1426 198 1446 197 Q1506 184 1526 202 Q1548 206 1548 218 Q1548 226 1530 226 Z" fill="#FFFFFF" opacity=".72"/>
+  <!-- Soft pastel lavender ridges along bottom edge (matching bg-world palette) -->
+  <path d="M0 712 Q180 632 400 720 Q650 795 920 752 Q1190 704 1410 656 Q1520 638 1600 692 L1600 900 L0 900 Z" fill="url(#cHillFar)" opacity=".7"/>
+  <path d="M0 766 Q240 698 520 778 Q800 834 1090 776 Q1350 722 1600 762 L1600 900 L0 900 Z" fill="url(#cHillMid)" opacity=".64"/>
+  <!-- Gentle golden rhythm arcs nestled in outer margins -->
+  <path d="M28 712 Q128 666 238 710" fill="none" stroke="#E8A33D" stroke-width="4" stroke-dasharray="10 12" stroke-linecap="round" opacity=".52"/>
+  <path d="M1362 702 Q1468 658 1572 706" fill="none" stroke="#E8A33D" stroke-width="4" stroke-dasharray="10 12" stroke-linecap="round" opacity=".52"/>
+  <!-- Two continuous layered cloud banks across full bottom (no awkward gaps!) -->
+  <g fill="url(#cCloudBack)" opacity=".88">
+    <circle cx="70" cy="856" r="118"/><circle cx="240" cy="872" r="112"/><circle cx="440" cy="892" r="114"/>
+    <circle cx="670" cy="906" r="120"/><circle cx="930" cy="906" r="120"/><circle cx="1160" cy="892" r="114"/>
+    <circle cx="1360" cy="872" r="112"/><circle cx="1530" cy="856" r="118"/>
+  </g>
+  <g fill="url(#cCloudWarm)">
+    <circle cx="40" cy="890" r="112"/><circle cx="195" cy="902" r="106"/><circle cx="380" cy="914" r="108"/>
+    <circle cx="590" cy="924" r="112"/><circle cx="800" cy="926" r="118"/><circle cx="1010" cy="924" r="112"/>
+    <circle cx="1220" cy="914" r="108"/><circle cx="1405" cy="902" r="106"/><circle cx="1560" cy="890" r="112"/>
+  </g>
+  <!-- Subtle sage tufts in far corners tying into Nabrah's olive identity -->
+  <circle cx="34" cy="882" r="54" fill="#94C54C" opacity=".88"/>
+  <circle cx="96" cy="900" r="38" fill="#B2DA6C" opacity=".82"/>
+  <circle cx="1566" cy="882" r="54" fill="#94C54C" opacity=".88"/>
+  <circle cx="1504" cy="900" r="38" fill="#B2DA6C" opacity=".82"/>
+</svg>

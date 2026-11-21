@@ -1,0 +1,1750 @@
+/* Nabrah Bridge («جسر نبرة») — Calm, BDA / W3C-COGA / NN-g dyslexia-friendly game world styles.
+   Pure cream background (no distracting wallpaper behind reading), zero red flashes, zero timers,
+   letter-spacing: 0 on all Arabic text, generous touch targets, zero layout shift. */
+
+/* BDA rule: remove patterned background clutter & open breathing room during gameplay */
+.child-shell:has(.nb-world-frame) {
+  background: #f8f5ec;
+}
+.child-shell:has(.nb-world-frame)::before {
+  display: none !important;
+}
+.child-shell:has(.nb-world-frame) .child-main {
+  max-width: 1020px;
+  padding: 10px 20px 18px;
+}
+
+.nb-world-frame {
+  width: 100%;
+  border-radius: 28px;
+  border: 1.5px solid #e6dec9;
+  background: #fbf8f1 var(--nb-bg) center bottom / cover no-repeat;
+  padding: 14px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(74, 50, 110, 0.08);
+}
+
+/* ---------- Top Scenic Bridge Stage ---------- */
+.nb-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.nb-mute-corner {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  z-index: 6;
+}
+
+.nb-step-corner {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 0;
+  z-index: 6;
+  background: rgba(255, 250, 238, 0.92);
+  border: 1.5px solid #e5dec9;
+  color: #4a326e;
+  border-radius: 999px;
+  padding: 4px 13px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.3;
+  box-shadow: 0 2px 6px rgba(24, 32, 44, 0.05);
+}
+
+.nb-finish-cliff {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nb-goal-plant {
+  position: absolute;
+  bottom: 42px;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  z-index: 3;
+  filter: drop-shadow(0 3px 6px rgba(24, 32, 44, 0.14));
+}
+
+.nb-goal-plant.pop {
+  animation: nbPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nb-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nb-world-pill {
+  background: rgba(255, 250, 238, 0.92);
+  border: 1px solid #e5dec9;
+  color: #4a326e;
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.nb-stage-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-plant-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 1.5px solid #e5dec9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+}
+
+.nb-plant-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.nb-plant-img.pop {
+  animation: nbPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nb-ico-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid #e5dec9;
+  background: rgba(255, 250, 238, 0.94);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.nb-ico-btn:hover {
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+/* RTL Bridge Track with Continuous Animated Bird Runner */
+.nb-bridge-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  min-height: 98px;
+  padding-top: 34px;
+  gap: 0;
+}
+
+.nb-bridge-track::before {
+  content: "";
+  position: absolute;
+  left: 62px;
+  right: 62px;
+  bottom: 18px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d8ccb4, #e5d8bd, #d8ccb4);
+  z-index: 0;
+}
+
+.nb-cliff {
+  position: relative;
+  z-index: 1;
+  width: 78px;
+  height: 58px;
+  object-fit: cover;
+  object-position: top;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.nb-cliff-r { border-radius: 0 12px 12px 0; }
+.nb-cliff-l { border-radius: 12px 0 0 12px; }
+
+.nb-planks-wrap {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  max-width: 620px;
+}
+
+.nb-mascot-runner {
+  position: absolute;
+  bottom: 24px;
+  width: 74px;
+  height: 74px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: translateX(50%);
+  z-index: 4;
+  transition: inset-inline-start 0.52s cubic-bezier(0.34, 1.32, 0.64, 1), transform 0.14s ease;
+}
+
+.nb-mascot-runner:hover .nb-mascot {
+  transform: scale(1.07);
+}
+
+.nb-mascot-runner:active .nb-mascot {
+  transform: scale(0.95);
+}
+
+.nb-mascot {
+  width: 70px;
+  height: 70px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 8px rgba(74, 50, 110, 0.15));
+}
+
+.nb-mascot-runner.leaping .nb-mascot {
+  animation: nbLeapArc 0.52s ease-in-out;
+}
+
+.nb-mascot-runner.hop .nb-mascot {
+  animation: nbHop 0.52s ease-out;
+}
+
+.nb-planks {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  padding-inline: 6px;
+}
+
+.nb-plank-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 54px;
+}
+
+.nb-plank-img {
+  width: 100%;
+  max-width: 128px;
+  height: 36px;
+  object-fit: contain;
+  transition: transform 0.25s ease;
+}
+
+.nb-plank-slot.active .nb-plank-img {
+  transform: scale(1.06);
+}
+
+.nb-plank-gem {
+  position: absolute;
+  bottom: 28px;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  z-index: 2;
+  animation: nbPop 0.35s ease;
+}
+
+/* ---------- Clean Open Ivory Stage (reduces nested-box clutter, wider breathing room) ---------- */
+.nb-play-board {
+  position: relative;
+  background: rgba(255, 253, 247, 0.94);
+  border: 1.5px solid #eae2ce;
+  border-radius: 24px;
+  padding: 18px 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 840px);
+  box-shadow: 0 6px 22px rgba(24, 32, 44, 0.05);
+}
+
+.nb-board-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nb-act-prompt {
+  font-family: var(--display);
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: #3d2169;
+  letter-spacing: 0;
+}
+
+.nb-help-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #f8f4e8;
+  border: 1px solid #e7dec7;
+  animation: nbPop 0.2s ease;
+}
+
+/* Subtle Solve Celebration Particle Burst */
+.nb-burst {
+  position: absolute;
+  top: 12px;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.nb-burst-gem {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  animation: nbGemFloat 0.85s ease-out forwards;
+}
+
+.nb-spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f2b449;
+  animation: nbSparkOut 0.75s ease-out forwards;
+}
+.nb-spark.s1 { --dx: -54px; --dy: -28px; background: #e8a33d; }
+.nb-spark.s2 { --dx: 54px; --dy: -24px; background: #9a6ce0; }
+.nb-spark.s3 { --dx: 0px; --dy: -48px; background: #70a323; }
+
+.nb-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.nb-pill-btn {
+  border-radius: 999px !important;
+  gap: 7px;
+  background: #fff8e6;
+  border-color: #e2d7bc;
+  color: #18202c;
+}
+
+.nb-pill-btn.listen {
+  min-height: 44px;
+  padding: 6px 18px;
+  font-size: 1rem;
+  border-color: #c8b2eb;
+  background: #f6f0fd;
+  color: #4c2389;
+}
+
+.nb-pill-btn.listen.speaking {
+  box-shadow: 0 0 0 6px rgba(122, 61, 200, 0.16);
+  border-color: #7a3dc8;
+}
+
+.nb-pill-btn.listen:hover {
+  background: #ece1fb !important;
+  border-color: #7a3dc8 !important;
+}
+
+/* ---------- Word / Mini-Game Stage ---------- */
+.nb-word-stage {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.nb-vocab-pic {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: #fff8e6;
+  border: 1.5px solid #e5dcc5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px;
+  flex: none;
+}
+
+.nb-vocab-img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.nb-corner-prop {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex: none;
+}
+
+.nb-word-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.nb-cloze-wrap,
+.nb-probe-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.nb-card-word {
+  letter-spacing: 0 !important;
+  background: transparent;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 14px !important;
+  min-width: 160px;
+  font-size: 3.35rem !important;
+  line-height: 1.4 !important;
+  color: #18202c;
+}
+
+.nb-word-tap {
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 20px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.nb-word-tap:hover {
+  background: rgba(122, 61, 200, 0.06);
+}
+
+.nb-word-tap:active {
+  transform: scale(0.98);
+}
+
+.nb-card-word.solved {
+  background: #eef7df;
+  border: 1.5px solid #88b842 !important;
+  color: #35580b;
+  padding: 8px 24px !important;
+}
+
+.nb-probe-prompt {
+  font-size: 1.35rem;
+  color: #4a5568;
+  font-weight: 600;
+}
+
+.nb-solved-hi {
+  color: #3f680c;
+  background: #e2f3c4;
+  border-radius: 10px;
+  padding: 0 8px;
+}
+
+/* Neutral soft-lavender hover preview (NEVER green before solving!) */
+.gap-pill.preview {
+  background: #f0e6fc;
+  border-style: solid;
+  border-color: #8a57d6;
+  color: #4c2389;
+}
+
+/* Interactive Tactile Dot-Constructor (IBM Plex Rasm + clickable above/below dot pads) */
+.nb-rasm-builder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.nb-dot-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px dashed #cbb8ea;
+  background: #faf6ff;
+  color: #552494;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.nb-dot-zone:hover,
+.nb-dot-zone.has {
+  background: #fff3d6;
+  border-style: solid;
+  border-color: #e8a33d;
+  color: #8a5009;
+}
+
+.nb-dot-zone:active { transform: scale(0.95); }
+
+.nb-rasm-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 20px;
+  background: #fff8e6;
+  border: 2px solid #e4d8bb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  flex: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.nb-rasm-box.clickable { cursor: pointer; }
+.nb-rasm-box.clickable:hover { border-color: #9a6ce0; }
+
+.nb-rasm-box.solved {
+  border-color: #70a323;
+  background: #f1f8e5;
+}
+
+.nb-rasm-svg {
+  width: 86px;
+  height: 86px;
+  display: block;
+}
+
+.nb-dot-pearl {
+  animation: nbPop 0.28s ease;
+}
+
+.nb-dot-confirm {
+  margin-top: 2px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #70a323;
+  background: #eef7df;
+  color: #3f680c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  animation: nbPop 0.22s ease;
+}
+
+/* Syllable Rhythmic Stepping Stones */
+.nb-syl-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nb-prop-ico {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.nb-syl-stones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nb-syl-stone {
+  position: relative;
+  width: 80px;
+  height: 64px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease;
+}
+
+.nb-syl-stone:hover { transform: translateY(-2px); }
+.nb-syl-stone:active { transform: scale(0.95); }
+
+.nb-rhythm-ring {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  object-fit: contain;
+  pointer-events: none;
+  animation: nbPop 0.35s ease;
+}
+
+.nb-stone-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.nb-syl-txt {
+  position: relative;
+  z-index: 1;
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #18202c;
+  letter-spacing: 0;
+  margin-bottom: 4px;
+}
+
+/* No-Spoiler Word Train (Morphology) */
+.nb-train-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  transition: gap 0.28s ease;
+}
+
+.nb-train-row.coupled {
+  gap: 3px;
+}
+
+.nb-train-eng {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.nb-train-car {
+  border: 2px solid #dfd3b8;
+  border-bottom-width: 4px;
+  background: #fff8e6;
+  border-radius: 14px;
+  padding: 6px 14px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #18202c;
+  cursor: pointer;
+  letter-spacing: 0;
+  transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.nb-train-car.role-prefix,
+.nb-train-car.role-suffix {
+  background: #f4ecfd;
+  border-color: #c8b0ed;
+  color: #552494;
+}
+
+.nb-train-car.mystery {
+  border-style: dashed;
+  border-color: #b79ce6;
+  background: #faf6ff;
+  color: #7a3dc8;
+  min-width: 58px;
+}
+
+.nb-train-car.lit {
+  border-style: solid;
+  background: #edf7dd;
+  border-color: #70a323;
+  color: #3f680c;
+}
+
+/* Hint Strip */
+.nb-hint-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5effd;
+  border: 1.5px solid #d4c0f2;
+  color: #4c2389;
+  border-radius: 14px;
+  padding: 7px 14px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  animation: fade 0.2s ease;
+}
+
+/* ---------- Options Deck ---------- */
+.nb-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.nb-opt {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 102px;
+  min-height: 76px;
+  background: #fffdf7;
+  color: #18202c;
+  border-color: #dfd5be;
+  letter-spacing: 0;
+}
+
+.nb-opt.right {
+  background: #eef7df;
+  border-color: #70a323;
+  color: #3f680c;
+}
+
+.nb-opt.soft {
+  background: #fef3dc;
+  border-color: #e8a33d;
+  color: #9a570c;
+}
+
+.nb-wave-ico {
+  width: 42px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.nb-opt-label {
+  letter-spacing: 0;
+}
+
+/* ---------- Footer Feedback & Next ---------- */
+.nb-act-prompt {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #4a326e;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.nb-special-board {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Phonemic Awareness («أين الصوت؟») */
+.nb-phoneme-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.nb-sound-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  border: 2px solid #d4c0f2;
+  background: #f6f0fd;
+  color: #4c2389;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.nb-sound-badge:hover { background: #ece1fb; transform: translateY(-1px); }
+
+.nb-sound-letter {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #7a3dc8;
+  color: #fff;
+  font-size: 1.9rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.nb-sound-sub {
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+
+.nb-audio-word-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-radius: 18px;
+  background: #fff8e6;
+  border: 2px dashed #e2d5b5;
+}
+
+.nb-seg-pill {
+  width: 48px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f2ead4;
+  color: #7c6f54;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nb-pos-opt {
+  min-width: 126px;
+  min-height: 82px;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.nb-pos-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.nb-pos-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #dfd7c4;
+}
+
+.nb-pos-dots i.on {
+  background: #7a3dc8;
+  transform: scale(1.18);
+}
+
+.nb-pos-lbl {
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+
+/* Active RTL Syllable Synthesis («ركّب المقاطع») */
+.nb-build-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.nb-assembly-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: #fffdf7;
+  border: 2px solid #e4dcc6;
+}
+
+.nb-slot-box {
+  min-width: 64px;
+  height: 54px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 2px dashed #d6cab0;
+  background: #faf6eb;
+  color: #9b8e72;
+  font-size: 1.5rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.nb-slot-box.cur {
+  border-color: #7a3dc8;
+  background: #f5effd;
+  color: #552494;
+}
+
+.nb-slot-box.filled {
+  border-style: solid;
+  border-color: #70a323;
+  background: #eef7df;
+  color: #3f680c;
+  animation: nbPop 0.25s ease;
+}
+
+.nb-syl-opt {
+  position: relative;
+  min-width: 108px;
+  min-height: 76px;
+  flex-direction: row !important;
+  gap: 8px;
+  padding-inline: 16px !important;
+}
+
+.nb-syl-opt.hint-glow {
+  border-color: #7a3dc8 !important;
+  box-shadow: 0 0 0 5px rgba(122, 61, 200, 0.18);
+}
+
+.nb-opt-stone-ico {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.nb-semantic-pop {
+  animation: nbPop 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nb-read-aloud-tag {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #4c2389;
+  background: #f2e8fd;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.nb-deep-btn {
+  background: #f5effd !important;
+  border-color: #c8b2eb !important;
+  color: #4c2389 !important;
+}
+.nb-deep-btn:hover { background: #ece1fb !important; }
+
+.nb-foot-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 76px;
+}
+
+.nb-feedback {
+  min-height: 26px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.nb-feedback.ok { color: #447110; }
+.nb-feedback.try { color: #b45309; }
+
+.nb-examples-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nb-ex-btn {
+  border-radius: 12px !important;
+  gap: 6px;
+  background: #fff8e6;
+}
+
+.nb-sentence-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff8e6;
+  border: 1.5px solid #e5dcc5;
+  border-radius: 14px;
+  padding: 8px 16px;
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: #18202c;
+  letter-spacing: 0;
+}
+
+.nb-next-btn {
+  min-width: 170px;
+  gap: 10px;
+  box-shadow: 0 6px 16px rgba(112, 163, 35, 0.28);
+}
+
+/* ---------- Bridge-End Treasure Chest Climax ---------- */
+.nb-chest-climax {
+  padding: 20px 24px 24px;
+  text-align: center;
+}
+
+.nb-climax-title {
+  margin: 0;
+  font-size: 1.75rem;
+  color: #18202c;
+}
+
+.nb-climax-stars {
+  animation: nbPop 0.45s ease;
+}
+
+.nb-chest-pop {
+  animation: nbHop 0.55s ease-out;
+}
+
+/* ---------- Enhanced Child Welcome, Transfer & Done Screens ---------- */
+.nb-hero-board {
+  background: #fbf8f1 url(/static/art/game/bg/bg-world.png) center bottom / cover no-repeat;
+  border: 1.5px solid #e4dcc6;
+  border-radius: 26px;
+  padding: 28px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: center;
+}
+
+.nb-hero-board.celebrate {
+  background-image: url(/static/art/game/bg/bg-celebration.png);
+}
+
+.nb-reward-trio {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.nb-transfer-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.nb-transfer-pic {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+/* Animations */
+@keyframes nbHop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-18px) scale(1.08); }
+  75% { transform: translateY(2px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes nbLeapArc {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-30px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes nbPop {
+  0% { transform: scale(0.75); opacity: 0.4; }
+  65% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes nbGemFloat {
+  0% { transform: translateY(24px) scale(0.5); opacity: 0; }
+  30% { transform: translateY(-6px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-48px) scale(0.85); opacity: 0; }
+}
+
+@keyframes nbSparkOut {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 0; }
+}
+
+/* ---------- Evidence-Based Arabic Literacy Boards (Sun/Moon, Tanween, Shadda/Sukun, Allograph, PA, HVAM Trace) ---------- */
+.nb-hi-al {
+  color: #6b2ec2;
+  background: #f2e8fd;
+  border-radius: 10px;
+  padding: 0 6px;
+}
+
+.nb-rule-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: #eef7df;
+  border: 1.5px solid #9bc45d;
+  color: #35580b;
+  border-radius: 16px;
+  padding: 8px 16px;
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: 0;
+  animation: nbPop 0.28s ease;
+}
+
+.nb-rule-chip b {
+  font-size: 1.18rem;
+  color: #294607;
+}
+
+.nb-dual-row {
+  gap: 18px;
+}
+
+.nb-theme-opt {
+  min-width: 188px !important;
+  min-height: 86px !important;
+  padding: 12px 24px !important;
+  flex-direction: row !important;
+  gap: 14px;
+  border-radius: 22px !important;
+}
+
+.nb-theme-opt.sun {
+  background: #fff9e6;
+  border-color: #ebc97c;
+}
+
+.nb-theme-opt.moon {
+  background: #f7f1fe;
+  border-color: #d2bdf2;
+}
+
+.nb-theme-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nb-theme-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #18202c;
+  letter-spacing: 0;
+}
+
+.nb-big-glyph {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1.5px solid rgba(122, 61, 200, 0.22);
+  color: #4c2389;
+  font-size: 1.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+}
+
+/* Shadda & Sukun Visual Chips (Zero math `+` signs!) */
+.nb-focus-badge {
+  min-width: 64px;
+  height: 64px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: #f5effd;
+  border: 1.5px solid #cdb6ef;
+  color: #4c2389;
+  font-size: 2.15rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+}
+
+.nb-split-opt {
+  min-width: 136px !important;
+  min-height: 78px !important;
+  padding: 10px 16px !important;
+}
+
+.nb-chunk-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nb-chunk-stone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.nb-chunk-stone.fused {
+  background: #f5effd;
+  border: 1.5px solid #cbb4ec;
+  color: #3f1d73;
+  min-width: 74px;
+}
+
+.nb-chunk-stone.split {
+  background: #f5effd;
+  border: 1.5px solid #cbb4ec;
+  color: #3f1d73;
+}
+
+/* Positional Allography & Non-Connectors */
+.nb-allo-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.nb-allo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: #fff8e6;
+  border: 1.5px solid #e5d4a6;
+}
+
+.nb-allo-iso {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: #f5effd;
+  border: 1.5px solid #c8b2eb;
+  color: #4c2389;
+  font-size: 2.1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nb-allo-pos {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #18202c;
+  letter-spacing: 0;
+}
+
+.nb-del-word-btn {
+  padding: 8px 18px;
+  border-radius: 16px;
+  border: 1.5px solid #e4dcc6;
+  background: #fffdf7;
+  color: #18202c;
+  font-family: inherit;
+  font-size: 2rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0;
+}
+
+.nb-del-minus {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #b45309;
+}
+
+/* Overlay Sheet for HVAM Finger-Tracing (Zero Layout Shift!) */
+.nb-trace-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(248, 245, 236, 0.86);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: nbPop 0.2s ease;
+}
+
+.nb-nonconn-tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #8a5308;
+  background: #fef0d3;
+  border: 1px solid #e8c77f;
+  padding: 2px 8px;
+  border-radius: 999px;
+  width: fit-content;
+}
+
+.nb-allo-strip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  animation: nbPop 0.28s ease;
+}
+
+.nb-allo-cell {
+  min-width: 62px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: #fffdf7;
+  border: 1.5px solid #e4dcc6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  letter-spacing: 0;
+}
+
+.nb-allo-cell b {
+  font-size: 1.5rem;
+  color: #18202c;
+}
+
+.nb-allo-cell small {
+  font-size: 0.74rem;
+  color: #6b7280;
+}
+
+.nb-allo-cell.cur {
+  background: #eef7df;
+  border-color: #70a323;
+}
+
+.nb-allo-cell.cur b {
+  color: #35580b;
+}
+
+/* Syllable Deletion */
+.nb-del-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nb-del-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 18px;
+  border-radius: 16px;
+  border: 2px dashed #d6b66f;
+  background: #fff7e0;
+  color: #7c4c0b;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+.nb-del-chip span {
+  font-size: 1.8rem;
+  font-weight: 700;
+  text-decoration: line-through;
+  text-decoration-thickness: 2.5px;
+}
+
+.nb-del-chip small {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.nb-del-arrow {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #7a3dc8;
+}
+
+.nb-del-rest {
+  padding: 12px 22px;
+  border-radius: 18px;
+  border: 2px solid #e4dcc6;
+  background: #fffdf7;
+  color: #4c2389;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.nb-del-rest.solved {
+  background: #eef7df;
+  border-color: #70a323;
+  color: #35580b;
+}
+
+/* Syllable Counting */
+.nb-drum-tap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #fff8e6;
+  border: 1.5px solid #e4d2a6;
+  color: #5b3b09;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nb-drum-tap:active {
+  transform: scale(0.95);
+}
+
+.nb-syl-reveal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  animation: nbPop 0.28s ease;
+}
+
+.nb-syl-pill {
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: #eef7df;
+  border: 1.5px solid #70a323;
+  color: #35580b;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.nb-cnt-opt {
+  min-width: 118px !important;
+  flex-direction: column !important;
+  gap: 6px;
+  padding: 10px 14px !important;
+}
+
+.nb-cnt-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.nb-cnt-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9a6ce0;
+}
+
+/* Rhyme Odd-One-Out */
+.nb-rhyme-sub {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #535c6b;
+  text-align: center;
+}
+
+.nb-rhyme-card-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-mini-spk {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid #d2bdf2;
+  background: #f7f1fe;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.nb-mini-spk:hover {
+  background: #ece1fb;
+}
+
+/* HVAM Finger-Tracing Panel (Bara, Gentaz & Colé 2004, 2007) */
+.nb-trace-panel {
+  width: min(100%, 420px);
+  background: #fffdf7;
+  border: 1.5px solid #d7c5f1;
+  border-radius: 20px;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-trace-panel.done {
+  border-color: #70a323;
+  background: #f5fae9;
+}
+
+.nb-trace-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nb-trace-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #4c2389;
+  letter-spacing: 0;
+}
+
+.nb-trace-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.nb-trace-box {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  border-radius: 16px;
+  background: #fcf9f0;
+  border: 2px solid #e5dcc5;
+  overflow: hidden;
+}
+
+.nb-trace-guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.nb-trace-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+
+.nb-trace-pulse {
+  animation: nbPop 1.1s ease-in-out infinite alternate;
+}
+
+.nb-trace-foot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.nb-trace-meter {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #ece5d5;
+  overflow: hidden;
+}
+
+.nb-trace-meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #9a6ce0, #70a323);
+  transition: width 0.12s linear;
+}
+
+.nb-trace-status {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #5a6372;
+  text-align: center;
+}
+
+.nb-trace-status.ok {
+  color: #3f680c;
+}
+
+/* Dedicated Hamza Seat & Taa Marbuta/Maftuha/Haa Boards */
+.nb-hamza-opt,
+.nb-taha-opt {
+  min-width: 108px !important;
+  min-height: 78px !important;
+  padding: 10px 20px !important;
+  border-radius: 20px !important;
+}
+
+.nb-hamza-glyph,
+.nb-taha-glyph {
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+/* Calm BDA-friendly EGRA Literal Reading Comprehension Card (zero red flashes, zero timers) */
+.nb-comp-board {
+  width: min(100%, 760px);
+  gap: 18px;
+}
+
+.nb-comp-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nb-comp-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5effd;
+  border: 1px solid #d5c1f3;
+  color: #4c2389;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.nb-comp-q-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.nb-comp-q {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.65;
+  color: #18202c;
+  letter-spacing: 0;
+}
+
+.nb-comp-opts {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nb-comp-opt-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nb-comp-opt {
+  flex: 1;
+  min-height: 72px !important;
+  padding: 12px 20px !important;
+  border-radius: 18px !important;
+  font-size: 1.4rem !important;
+  font-weight: 700;
+  text-align: start;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  letter-spacing: 0;
+}
+
+.nb-comp-fb {
+  min-height: 30px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.nb-comp-fb.ok { color: #3f680c; }
+.nb-comp-fb.try { color: #b45309; }
+
+/* Mobile & Tablet Responsive Polish */
+@media (max-width: 640px) {
+  .nb-world-frame { padding: 10px 10px 16px; border-radius: 20px; }
+  .nb-play-board { padding: 14px 12px; gap: 10px; }
+  .nb-bridge-track::before { left: 36px; right: 36px; bottom: 14px; }
+  .nb-cliff { width: 42px; height: 48px; }
+  .nb-mascot-runner { bottom: 20px; width: 52px; height: 52px; }
+  .nb-mascot { width: 52px; height: 52px; }
+  .nb-plank-img { height: 28px; }
+  .nb-card-word { font-size: 2.25rem !important; padding: 10px 16px !important; }
+  .nb-card-word.sent { font-size: 1.45rem !important; }
+  .nb-opt { min-width: 82px; min-height: 64px; font-size: 1.5rem !important; padding-inline: 14px !important; }
+  .nb-hamza-opt, .nb-taha-opt { min-width: 86px !important; min-height: 72px !important; }
+  .nb-comp-q { font-size: 1.38rem; }
+  .nb-comp-opt { font-size: 1.18rem !important; min-height: 64px !important; }
+  .nb-theme-opt { min-width: 150px !important; padding: 8px 12px !important; }
+  .nb-trace-box { width: 170px; height: 170px; }
+  .nb-vocab-pic, .nb-rasm-box { width: 74px; height: 74px; }
+  .nb-vocab-img { width: 56px; height: 56px; }
+  .nb-rasm-svg { width: 66px; height: 66px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-mascot-runner, .nb-mascot, .nb-plant-img.pop, .nb-plank-gem, .nb-dot-pearl,
+  .nb-burst-gem, .nb-spark, .nb-climax-stars, .nb-chest-pop, .nb-rhythm-ring {
+    animation: none !important;
+    transition: none !important;
+  }
+  .nb-plank-img, .nb-ico-btn, .nb-syl-stone, .nb-train-car { transition: none !important; }
+}

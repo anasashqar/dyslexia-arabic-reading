@@ -1,0 +1,2866 @@
+{
+  "version": 1,
+  "count": 12,
+  "sessions": [
+    {
+      "session_id": "mock_01_mixed_core",
+      "student_id": "c1",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "phonetic_emphatics",
+      "title_ar": "جلسة مختلطة (مخارج + حذف + نقاط)",
+      "strategy_ar": "تدريب سمعي-بصري على المخارج المتقاربة والتفخيم والترقيق (س/ص، ت/ط، د/ض، ح/ه) مع مراعاة الفروق اللهجية.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "letter_cloze",
+          "target": "المدرسة",
+          "target_display": "الْمَدْرَسَةِ",
+          "letters": [
+            "ا",
+            "ل",
+            "م",
+            "د",
+            "ر",
+            "س",
+            "ة"
+          ],
+          "focus_index": 3,
+          "target_letter": "د",
+          "confused_with": "ض",
+          "dot_info": {
+            "rasm": "د",
+            "dots": 0,
+            "pos": "none",
+            "form": "final",
+            "rasm_positional": "د"
+          },
+          "prefix": "المـ",
+          "suffix": "رسة",
+          "masked_word": "المـ[؟]رسة",
+          "prefix_display": "الْمَـ",
+          "suffix_display": "رَسَةِ",
+          "masked_display": "الْمَـ[؟]رَسَةِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "مَدْ",
+              "display_chip": "ـمَدْ",
+              "bare": "مد",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "رَ",
+              "display_chip": "رَ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "سَ",
+              "display_chip": "سَـ",
+              "bare": "س",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "text": "ةِ",
+              "display_chip": "ـةِ",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 6,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـمَدْ",
+            "رَ",
+            "سَـ",
+            "ـةِ"
+          ],
+          "phrase_context": "إلى المدرسة صباحا",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ض",
+            "د",
+            "ذ"
+          ],
+          "real_context_options": [
+            "سالم",
+            "ذهب",
+            "المدرسة"
+          ],
+          "confusion": "phonetic_emphatics",
+          "error_type": "phonetic_substitution",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 3,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "context_word_pick",
+          "target": "صباحا",
+          "target_display": "صَبَاحًا",
+          "letters": [
+            "ص",
+            "ب",
+            "ا",
+            "ح",
+            "ا"
+          ],
+          "focus_index": 0,
+          "target_letter": "ص",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ص",
+            "dots": 0,
+            "pos": "none",
+            "form": "initial",
+            "rasm_positional": "ص"
+          },
+          "prefix": "",
+          "suffix": "ـباحا",
+          "masked_word": "[؟]ـباحا",
+          "prefix_display": "",
+          "suffix_display": "ـبَاحًا",
+          "masked_display": "[؟]ـبَاحًا",
+          "morph_segments": [
+            {
+              "text": "صَ",
+              "display_chip": "صَـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "بَا",
+              "display_chip": "ـبَا",
+              "bare": "با",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "حًا",
+              "display_chip": "حًا",
+              "bare": "حا",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "syllable_chunks": [
+            "صَـ",
+            "ـبَا",
+            "حًا"
+          ],
+          "phrase_context": "المدرسة صباحا وحمل",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "صباحا"
+          ],
+          "confusion": "omission_tracking",
+          "error_type": "omission",
+          "code": "omission",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 4,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "letter_cloze",
+          "target": "كتاب",
+          "target_display": "كِتَابَ",
+          "letters": [
+            "ك",
+            "ت",
+            "ا",
+            "ب"
+          ],
+          "focus_index": 1,
+          "target_letter": "ت",
+          "confused_with": "ب",
+          "dot_info": {
+            "rasm": "ٮ",
+            "dots": 2,
+            "pos": "above",
+            "form": "medial",
+            "rasm_positional": "ٮ"
+          },
+          "prefix": "كـ",
+          "suffix": "ـاب",
+          "masked_word": "كـ[؟]ـاب",
+          "prefix_display": "كِـ",
+          "suffix_display": "ـابَ",
+          "masked_display": "كِـ[؟]ـابَ",
+          "morph_segments": [
+            {
+              "text": "كِ",
+              "display_chip": "كِـ",
+              "bare": "ك",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "تَا",
+              "display_chip": "ـتَا",
+              "bare": "تا",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "بَ",
+              "display_chip": "بَ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "كِـ",
+            "ـتَا",
+            "بَ"
+          ],
+          "phrase_context": "معه كتاب العلوم",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ب",
+            "ث",
+            "ت"
+          ],
+          "real_context_options": [
+            "ذهب",
+            "كتاب",
+            "سالم"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 7,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "دفتر",
+          "display": "دَفْتَرٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "د"
+        },
+        {
+          "word_id": "tw2",
+          "target": "درج",
+          "display": "دُرْجٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "د"
+        },
+        {
+          "word_id": "tw3",
+          "target": "تفاح",
+          "display": "تُفَّاحٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_02_vowel_contrast",
+      "student_id": "c2",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "vowel_diacritics",
+      "title_ar": "ميزان الحركات والمدود والشدّة",
+      "strategy_ar": "تمييز طول الصائت بين الحركة القصيرة والمد الطويل والشدّة داخل كلمات مشكولة لمنع التقصير والتطويل (بحر/بحار).",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "vowel_contrast",
+          "target": "كتاب",
+          "target_display": "كِتَابَ",
+          "letters": [
+            "ك",
+            "ت",
+            "ا",
+            "ب"
+          ],
+          "focus_index": 2,
+          "target_letter": "ا",
+          "confused_with": "",
+          "dot_info": null,
+          "prefix": "كتـ",
+          "suffix": "ب",
+          "masked_word": "كتـ[؟]ب",
+          "prefix_display": "كِتَـ",
+          "suffix_display": "بَ",
+          "masked_display": "كِتَـ[؟]بَ",
+          "morph_segments": [
+            {
+              "text": "كِ",
+              "display_chip": "كِـ",
+              "bare": "ك",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "تَا",
+              "display_chip": "ـتَا",
+              "bare": "تا",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "بَ",
+              "display_chip": "بَ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "كِـ",
+            "ـتَا",
+            "بَ"
+          ],
+          "phrase_context": "",
+          "left_end_focus": false,
+          "vowel_contrast": {
+            "target_option": "تَا",
+            "options": [
+              "تَ",
+              "تَا"
+            ],
+            "prefix_display": "كِـ",
+            "suffix_display": "بَ"
+          },
+          "letter_options": [],
+          "real_context_options": [
+            "استبشر",
+            "كتاب",
+            "الصياد"
+          ],
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": -1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "vowel_contrast",
+          "target": "الصياد",
+          "target_display": "الصَّيَّادُ",
+          "letters": [
+            "ا",
+            "ل",
+            "ص",
+            "ي",
+            "ا",
+            "د"
+          ],
+          "focus_index": 3,
+          "target_letter": "ي",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ى",
+            "dots": 2,
+            "pos": "below",
+            "form": "medial",
+            "rasm_positional": "ٮ"
+          },
+          "prefix": "الصـ",
+          "suffix": "ـاد",
+          "masked_word": "الصـ[؟]ـاد",
+          "prefix_display": "الصَّـ",
+          "suffix_display": "ـادُ",
+          "masked_display": "الصَّـ[؟]ـادُ",
+          "morph_segments": [
+            {
+              "text": "ال",
+              "display_chip": "الـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "صَّ",
+              "display_chip": "ـصَّـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "يَّا",
+              "display_chip": "ـيَّا",
+              "bare": "يا",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            },
+            {
+              "text": "دُ",
+              "display_chip": "دُ",
+              "bare": "د",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الـ",
+            "ـصَّـ",
+            "ـيَّا",
+            "دُ"
+          ],
+          "phrase_context": "استبشر الصياد حين",
+          "left_end_focus": false,
+          "vowel_contrast": {
+            "target_option": "صَّ",
+            "options": [
+              "صَ",
+              "صَّ"
+            ],
+            "prefix_display": "الـ",
+            "suffix_display": "ـيَّادُ"
+          },
+          "letter_options": [],
+          "real_context_options": [
+            "الصياد",
+            "استبشر",
+            "حين"
+          ],
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": 1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "vowel_contrast",
+          "target": "يطير",
+          "target_display": "يَطِيرُ",
+          "letters": [
+            "ي",
+            "ط",
+            "ي",
+            "ر"
+          ],
+          "focus_index": 0,
+          "target_letter": "ي",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ى",
+            "dots": 2,
+            "pos": "below",
+            "form": "initial",
+            "rasm_positional": "ٮ"
+          },
+          "prefix": "",
+          "suffix": "ـطير",
+          "masked_word": "[؟]ـطير",
+          "prefix_display": "",
+          "suffix_display": "ـطِيرُ",
+          "masked_display": "[؟]ـطِيرُ",
+          "morph_segments": [
+            {
+              "text": "يَ",
+              "display_chip": "يَـ",
+              "bare": "ي",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "طِي",
+              "display_chip": "ـطِيـ",
+              "bare": "طي",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "رُ",
+              "display_chip": "ـرُ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "يَـ",
+            "ـطِيـ",
+            "ـرُ"
+          ],
+          "phrase_context": "السرب يطير فوق",
+          "left_end_focus": false,
+          "vowel_contrast": {
+            "target_option": "طِي",
+            "options": [
+              "طِ",
+              "طِي"
+            ],
+            "prefix_display": "يَـ",
+            "suffix_display": "ـرُ"
+          },
+          "letter_options": [],
+          "real_context_options": [
+            "استبشر",
+            "الصياد",
+            "يطير"
+          ],
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": 5,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "جبال",
+          "display": "جِبَالٌ",
+          "skill_id": "vowel_diacritics",
+          "focus_letter": "ب"
+        },
+        {
+          "word_id": "tw2",
+          "target": "شموس",
+          "display": "شُمُوسٌ",
+          "skill_id": "vowel_diacritics",
+          "focus_letter": "ش"
+        },
+        {
+          "word_id": "tw3",
+          "target": "عنب",
+          "display": "عِنَبٌ",
+          "skill_id": "vowel_diacritics",
+          "focus_letter": "ع"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_03_dot_constructor",
+      "student_id": "c1",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "visual_dots",
+      "title_ar": "صانع النقاط (عائلات متعددة)",
+      "strategy_ar": "تثبيت ترتيب الحروف الوسطى (يعملون/يعلمون) وتمييز النقاط والرسم داخل الكلمة المتصلة دون تشويه الصورة الصحيحة.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "letter_cloze",
+          "target": "كتاب",
+          "target_display": "كِتَابَ",
+          "letters": [
+            "ك",
+            "ت",
+            "ا",
+            "ب"
+          ],
+          "focus_index": 1,
+          "target_letter": "ت",
+          "confused_with": "ث",
+          "dot_info": {
+            "rasm": "ٮ",
+            "dots": 2,
+            "pos": "above",
+            "form": "medial",
+            "rasm_positional": "ٮ"
+          },
+          "prefix": "كـ",
+          "suffix": "ـاب",
+          "masked_word": "كـ[؟]ـاب",
+          "prefix_display": "كِـ",
+          "suffix_display": "ـابَ",
+          "masked_display": "كِـ[؟]ـابَ",
+          "morph_segments": [
+            {
+              "text": "كِ",
+              "display_chip": "كِـ",
+              "bare": "ك",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "تَا",
+              "display_chip": "ـتَا",
+              "bare": "تا",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "بَ",
+              "display_chip": "بَ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "كِـ",
+            "ـتَا",
+            "بَ"
+          ],
+          "phrase_context": "",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ث",
+            "ت",
+            "ب"
+          ],
+          "real_context_options": [
+            "سارة",
+            "انطلقت",
+            "كتاب"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "sentence": "انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": -1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "letter_cloze",
+          "target": "القريبة",
+          "target_display": "الْقَرِيبَةِ",
+          "letters": [
+            "ا",
+            "ل",
+            "ق",
+            "ر",
+            "ي",
+            "ب",
+            "ة"
+          ],
+          "focus_index": 2,
+          "target_letter": "ق",
+          "confused_with": "ف",
+          "dot_info": {
+            "rasm": "ٯ",
+            "dots": 2,
+            "pos": "above",
+            "form": "medial",
+            "rasm_positional": "ٯ"
+          },
+          "prefix": "الـ",
+          "suffix": "ـريبة",
+          "masked_word": "الـ[؟]ـريبة",
+          "prefix_display": "الْـ",
+          "suffix_display": "ـرِيبَةِ",
+          "masked_display": "الْـ[؟]ـرِيبَةِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "قَ",
+              "display_chip": "ـقَـ",
+              "bare": "ق",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "رِي",
+              "display_chip": "ـرِيـ",
+              "bare": "ري",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            },
+            {
+              "text": "بَ",
+              "display_chip": "ـبَـ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "text": "ةِ",
+              "display_chip": "ـةِ",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 6,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـقَـ",
+            "ـرِيـ",
+            "ـبَـ",
+            "ـةِ"
+          ],
+          "phrase_context": "المكتبة القريبة",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ف",
+            "ك",
+            "ق"
+          ],
+          "real_context_options": [
+            "انطلقت",
+            "سارة",
+            "القريبة"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "sentence": "انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 14,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "letter_cloze",
+          "target": "الشارع",
+          "target_display": "الشَّارِعِ",
+          "letters": [
+            "ا",
+            "ل",
+            "ش",
+            "ا",
+            "ر",
+            "ع"
+          ],
+          "focus_index": 2,
+          "target_letter": "ش",
+          "confused_with": "س",
+          "dot_info": {
+            "rasm": "س",
+            "dots": 3,
+            "pos": "above",
+            "form": "medial",
+            "rasm_positional": "س"
+          },
+          "prefix": "الـ",
+          "suffix": "ـارع",
+          "masked_word": "الـ[؟]ـارع",
+          "prefix_display": "الـ",
+          "suffix_display": "ـارِعِ",
+          "masked_display": "الـ[؟]ـارِعِ",
+          "morph_segments": [
+            {
+              "text": "ال",
+              "display_chip": "الـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "شَّا",
+              "display_chip": "ـشَّا",
+              "bare": "شا",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "رِ",
+              "display_chip": "رِ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "عِ",
+              "display_chip": "عِ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الـ",
+            "ـشَّا",
+            "رِ",
+            "عِ"
+          ],
+          "phrase_context": "في الشارع الهادئ",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "س",
+            "ش"
+          ],
+          "real_context_options": [
+            "الشارع",
+            "انطلقت",
+            "سارة"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "sentence": "انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 8,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "تفاح",
+          "display": "تُفَّاحٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        },
+        {
+          "word_id": "tw2",
+          "target": "تمر",
+          "display": "تَمْرٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        },
+        {
+          "word_id": "tw3",
+          "target": "قمر",
+          "display": "قَمَرٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ق"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_04_transposition_lpd",
+      "student_id": "c3",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "visual_dots",
+      "title_ar": "تثبيت موضع الحروف الوسطى (تبديل مواضع)",
+      "strategy_ar": "تثبيت ترتيب الحروف الوسطى (يعملون/يعلمون) وتمييز النقاط والرسم داخل الكلمة المتصلة دون تشويه الصورة الصحيحة.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "position_match",
+          "target": "يعلمون",
+          "target_display": "يَعْلَمُونَ",
+          "letters": [
+            "ي",
+            "ع",
+            "ل",
+            "م",
+            "و",
+            "ن"
+          ],
+          "focus_index": 2,
+          "target_letter": "ل",
+          "confused_with": "م",
+          "dot_info": null,
+          "prefix": "يعـ",
+          "suffix": "ـمون",
+          "masked_word": "يعـ[؟]ـمون",
+          "prefix_display": "يَعْـ",
+          "suffix_display": "ـمُونَ",
+          "masked_display": "يَعْـ[؟]ـمُونَ",
+          "morph_segments": [
+            {
+              "text": "يَعْ",
+              "display_chip": "يَعْـ",
+              "bare": "يع",
+              "role": "syllable",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "لَ",
+              "display_chip": "ـلَـ",
+              "bare": "ل",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "مُ",
+              "display_chip": "ـمُـ",
+              "bare": "م",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "text": "ونَ",
+              "display_chip": "ـونَ",
+              "bare": "ون",
+              "role": "suffix",
+              "start": 4,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "يَعْـ",
+            "ـلَـ",
+            "ـمُـ",
+            "ـونَ"
+          ],
+          "phrase_context": "الأطفال يعلمون قيمة",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ل",
+            "م"
+          ],
+          "real_context_options": [
+            "الأطفال",
+            "يعلمون",
+            "قيمة"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "letter_transposition",
+          "code": "reversal",
+          "sentence": "الأطفال يعلمون قيمة القراءة اليومية",
+          "sentence_word_index": 1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "تفاح",
+          "display": "تُفَّاحٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        },
+        {
+          "word_id": "tw2",
+          "target": "ثعلب",
+          "display": "ثَعْلَبٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ث"
+        },
+        {
+          "word_id": "tw3",
+          "target": "بستان",
+          "display": "بُسْتَانٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ب"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_05_morphology_train",
+      "student_id": "c2",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "morphological_structure",
+      "title_ar": "قطار الجذر والزوائد الصرفية",
+      "strategy_ar": "تمييز السوابق واللواحق والجذر المشترك (الـ، وـ، ـة، كتاب/مكتبة) لرفع دقة القراءة المتصلة.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "morph_pick",
+          "target": "المدرسة",
+          "target_display": "الْمَدْرَسَةِ",
+          "letters": [
+            "ا",
+            "ل",
+            "م",
+            "د",
+            "ر",
+            "س",
+            "ة"
+          ],
+          "focus_index": 0,
+          "target_letter": "ا",
+          "confused_with": "",
+          "dot_info": null,
+          "prefix": "",
+          "suffix": "لمدرسة",
+          "masked_word": "[؟]لمدرسة",
+          "prefix_display": "",
+          "suffix_display": "لْمَدْرَسَةِ",
+          "masked_display": "[؟]لْمَدْرَسَةِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "مَدْ",
+              "display_chip": "ـمَدْ",
+              "bare": "مد",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "رَ",
+              "display_chip": "رَ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "سَ",
+              "display_chip": "سَـ",
+              "bare": "س",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "text": "ةِ",
+              "display_chip": "ـةِ",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 6,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـمَدْ",
+            "رَ",
+            "سَـ",
+            "ـةِ"
+          ],
+          "phrase_context": "",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "استبشر",
+            "المدرسة",
+            "الصياد"
+          ],
+          "confusion": "morphological_structure",
+          "error_type": "morphological_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": -1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "morph_pick",
+          "target": "المكتبة",
+          "target_display": "الْمَكْتَبَةِ",
+          "letters": [
+            "ا",
+            "ل",
+            "م",
+            "ك",
+            "ت",
+            "ب",
+            "ة"
+          ],
+          "focus_index": 6,
+          "target_letter": "ة",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ه",
+            "dots": 2,
+            "pos": "above",
+            "form": "final",
+            "rasm_positional": "ه"
+          },
+          "prefix": "المكتبـ",
+          "suffix": "",
+          "masked_word": "المكتبـ[؟]",
+          "prefix_display": "الْمَكْتَبَـ",
+          "suffix_display": "",
+          "masked_display": "الْمَكْتَبَـ[؟]",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "مَكْ",
+              "display_chip": "ـمَكْـ",
+              "bare": "مك",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "تَ",
+              "display_chip": "ـتَـ",
+              "bare": "ت",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "بَ",
+              "display_chip": "ـبَـ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "text": "ةِ",
+              "display_chip": "ـةِ",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 6,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـمَكْـ",
+            "ـتَـ",
+            "ـبَـ",
+            "ـةِ"
+          ],
+          "phrase_context": "في المكتبة القريبة",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "الصياد",
+            "استبشر",
+            "المكتبة"
+          ],
+          "confusion": "morphological_structure",
+          "error_type": "morphological_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 24,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "morph_pick",
+          "target": "فاصطحب",
+          "target_display": "فَاصْطَحَبَ",
+          "letters": [
+            "ف",
+            "ا",
+            "ص",
+            "ط",
+            "ح",
+            "ب"
+          ],
+          "focus_index": 0,
+          "target_letter": "ف",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ڡ",
+            "dots": 1,
+            "pos": "above",
+            "form": "initial",
+            "rasm_positional": "ڡ"
+          },
+          "prefix": "",
+          "suffix": "ـاصطحب",
+          "masked_word": "[؟]ـاصطحب",
+          "prefix_display": "",
+          "suffix_display": "ـاصْطَحَبَ",
+          "masked_display": "[؟]ـاصْطَحَبَ",
+          "morph_segments": [
+            {
+              "text": "فَا",
+              "display_chip": "فَا",
+              "bare": "فا",
+              "role": "syllable",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "صْ",
+              "display_chip": "صْـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "طَ",
+              "display_chip": "ـطَـ",
+              "bare": "ط",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "text": "حَ",
+              "display_chip": "ـحَـ",
+              "bare": "ح",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "بَ",
+              "display_chip": "ـبَ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "فَا",
+            "صْـ",
+            "ـطَـ",
+            "ـحَـ",
+            "ـبَ"
+          ],
+          "phrase_context": "الساحل فاصطحب صاحبه",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "استبشر",
+            "الصياد",
+            "فاصطحب"
+          ],
+          "confusion": "morphological_structure",
+          "error_type": "morphological_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 8,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "فراشة",
+          "display": "فَرَاشَةٌ",
+          "skill_id": "morphological_structure",
+          "focus_letter": "ف"
+        },
+        {
+          "word_id": "tw2",
+          "target": "ملعب",
+          "display": "مَلْعَبٌ",
+          "skill_id": "morphological_structure",
+          "focus_letter": "ل"
+        },
+        {
+          "word_id": "tw3",
+          "target": "مطبخ",
+          "display": "مَطْبَخٌ",
+          "skill_id": "morphological_structure",
+          "focus_letter": "ط"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_06_left_end_omission",
+      "student_id": "c4",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "omission_tracking",
+      "title_ar": "منع حذف نهاية الكلمة (عدسة التركيز)",
+      "strategy_ar": "مؤشر تتبّع سطري من اليمين لليسار مع الانتباه لنهاية الكلمة (الجانب الأيسر) وسياق الجملة لمنع إسقاط الكلمات أو أواخرها.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "context_word_pick",
+          "target": "بابا",
+          "target_display": "بَابًا",
+          "letters": [
+            "ب",
+            "ا",
+            "ب",
+            "ا"
+          ],
+          "focus_index": 1,
+          "target_letter": "ا",
+          "confused_with": "",
+          "dot_info": null,
+          "prefix": "بـ",
+          "suffix": "با",
+          "masked_word": "بـ[؟]با",
+          "prefix_display": "بَـ",
+          "suffix_display": "بًا",
+          "masked_display": "بَـ[؟]بًا",
+          "morph_segments": [
+            {
+              "text": "بَا",
+              "display_chip": "بَا",
+              "bare": "با",
+              "role": "syllable",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "بًا",
+              "display_chip": "بًا",
+              "bare": "با",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "بَا",
+            "بًا"
+          ],
+          "phrase_context": "سالم بابا كبيرا",
+          "left_end_focus": true,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "فتح",
+            "بابا",
+            "سالم"
+          ],
+          "confusion": "omission_tracking",
+          "error_type": "intra_word_omission",
+          "code": "omission",
+          "sentence": "فتح سالم بابا كبيرا لتدخل صديقتها في المكتبة",
+          "sentence_word_index": 2,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "context_word_pick",
+          "target": "صديقتها",
+          "target_display": "صَدِيقَتَهَا",
+          "letters": [
+            "ص",
+            "د",
+            "ي",
+            "ق",
+            "ت",
+            "ه",
+            "ا"
+          ],
+          "focus_index": 5,
+          "target_letter": "ه",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ه",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ه"
+          },
+          "prefix": "صديقتـ",
+          "suffix": "ـا",
+          "masked_word": "صديقتـ[؟]ـا",
+          "prefix_display": "صَدِيقَتَـ",
+          "suffix_display": "ـا",
+          "masked_display": "صَدِيقَتَـ[؟]ـا",
+          "morph_segments": [
+            {
+              "text": "صَ",
+              "display_chip": "صَـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "دِي",
+              "display_chip": "ـدِيـ",
+              "bare": "دي",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "قَ",
+              "display_chip": "ـقَـ",
+              "bare": "ق",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "text": "تَ",
+              "display_chip": "ـتَـ",
+              "bare": "ت",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "هَا",
+              "display_chip": "ـهَا",
+              "bare": "ها",
+              "role": "suffix",
+              "start": 5,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "صَـ",
+            "ـدِيـ",
+            "ـقَـ",
+            "ـتَـ",
+            "ـهَا"
+          ],
+          "phrase_context": "لتدخل صديقتها في",
+          "left_end_focus": true,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "سالم",
+            "فتح",
+            "صديقتها"
+          ],
+          "confusion": "omission_tracking",
+          "error_type": "intra_word_omission",
+          "code": "omission",
+          "sentence": "فتح سالم بابا كبيرا لتدخل صديقتها في المكتبة",
+          "sentence_word_index": 5,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "منديل",
+          "display": "مِنْدِيلٌ",
+          "skill_id": "omission_tracking",
+          "focus_letter": "ن"
+        },
+        {
+          "word_id": "tw2",
+          "target": "مصباح",
+          "display": "مِصْبَاحٌ",
+          "skill_id": "omission_tracking",
+          "focus_letter": "ص"
+        },
+        {
+          "word_id": "tw3",
+          "target": "صندوق",
+          "display": "صُنْدُوقٌ",
+          "skill_id": "omission_tracking",
+          "focus_letter": "د"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_07_fluency_rhythm",
+      "student_id": "c3",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "fluency_hesitation",
+      "title_ar": "غيوم الإيقاع والمقاطع (التردد والطلاقة)",
+      "strategy_ar": "قراءة مقاطع الكلمة المتصلة بإيقاع هادئ ثم تثبيتها داخل عبارة الجملة نفسها لتسريع الاستدعاء دون ضغط زمني.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "syllable_chunk",
+          "target": "معه",
+          "target_display": "مَعَهُ",
+          "letters": [
+            "م",
+            "ع",
+            "ه"
+          ],
+          "focus_index": 1,
+          "target_letter": "ع",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ع",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ع"
+          },
+          "prefix": "مـ",
+          "suffix": "ـه",
+          "masked_word": "مـ[؟]ـه",
+          "prefix_display": "مَـ",
+          "suffix_display": "ـهُ",
+          "masked_display": "مَـ[؟]ـهُ",
+          "morph_segments": [
+            {
+              "text": "مَ",
+              "display_chip": "مَـ",
+              "bare": "م",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "عَ",
+              "display_chip": "ـعَـ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "text": "هُ",
+              "display_chip": "ـهُ",
+              "bare": "ه",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            }
+          ],
+          "syllable_chunks": [
+            "مَـ",
+            "ـعَـ",
+            "ـهُ"
+          ],
+          "phrase_context": "وحمل معه كتاب",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "معه",
+            "سالم"
+          ],
+          "confusion": "fluency_hesitation",
+          "error_type": "hesitation_or_self_correction",
+          "code": "self_correction",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 6,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "syllable_chunk",
+          "target": "العلوم",
+          "target_display": "الْعُلُومِ",
+          "letters": [
+            "ا",
+            "ل",
+            "ع",
+            "ل",
+            "و",
+            "م"
+          ],
+          "focus_index": 2,
+          "target_letter": "ع",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ع",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ع"
+          },
+          "prefix": "الـ",
+          "suffix": "ـلوم",
+          "masked_word": "الـ[؟]ـلوم",
+          "prefix_display": "الْـ",
+          "suffix_display": "ـلُومِ",
+          "masked_display": "الْـ[؟]ـلُومِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "عُ",
+              "display_chip": "ـعُـ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "لُو",
+              "display_chip": "ـلُو",
+              "bare": "لو",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            },
+            {
+              "text": "مِ",
+              "display_chip": "مِ",
+              "bare": "م",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـعُـ",
+            "ـلُو",
+            "مِ"
+          ],
+          "phrase_context": "كتاب العلوم وقلما",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "سالم",
+            "ذهب",
+            "العلوم"
+          ],
+          "confusion": "fluency_hesitation",
+          "error_type": "hesitation_pause",
+          "code": "hesitation",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 8,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "syllable_chunk",
+          "target": "مسرعة",
+          "target_display": "مُسْرِعَةً",
+          "letters": [
+            "م",
+            "س",
+            "ر",
+            "ع",
+            "ة"
+          ],
+          "focus_index": 1,
+          "target_letter": "س",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "س",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "س"
+          },
+          "prefix": "مـ",
+          "suffix": "ـرعة",
+          "masked_word": "مـ[؟]ـرعة",
+          "prefix_display": "مُـ",
+          "suffix_display": "ـرِعَةً",
+          "masked_display": "مُـ[؟]ـرِعَةً",
+          "morph_segments": [
+            {
+              "text": "مُسْ",
+              "display_chip": "مُسْـ",
+              "bare": "مس",
+              "role": "syllable",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "رِ",
+              "display_chip": "ـرِ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "عَ",
+              "display_chip": "عَـ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            },
+            {
+              "text": "ةً",
+              "display_chip": "ـةً",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 4,
+              "end": 5
+            }
+          ],
+          "syllable_chunks": [
+            "مُسْـ",
+            "ـرِ",
+            "عَـ",
+            "ـةً"
+          ],
+          "phrase_context": "سارة مسرعة بالماء",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "مسرعة"
+          ],
+          "confusion": "fluency_hesitation",
+          "error_type": "hesitation_or_self_correction",
+          "code": "self_correction",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق انطلقت سارة مسرعة بالماء البارد، ثم سارت في الشارع الهادئ لتزور صديقتها في المكتبة القريبة",
+          "sentence_word_index": 13,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "بحر",
+          "display": "بَحْرٌ",
+          "skill_id": "fluency_hesitation",
+          "focus_letter": "ب"
+        },
+        {
+          "word_id": "tw2",
+          "target": "نهر",
+          "display": "نَهْرٌ",
+          "skill_id": "fluency_hesitation",
+          "focus_letter": "ن"
+        },
+        {
+          "word_id": "tw3",
+          "target": "قلعة",
+          "display": "قَلْعَةٌ",
+          "skill_id": "fluency_hesitation",
+          "focus_letter": "ق"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_08_emphatics",
+      "student_id": "c1",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "phonetic_emphatics",
+      "title_ar": "المخارج والتفخيم والترقيق",
+      "strategy_ar": "تدريب سمعي-بصري على المخارج المتقاربة والتفخيم والترقيق (س/ص، ت/ط، د/ض، ح/ه) مع مراعاة الفروق اللهجية.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "letter_cloze",
+          "target": "الصياد",
+          "target_display": "الصَّيَّادُ",
+          "letters": [
+            "ا",
+            "ل",
+            "ص",
+            "ي",
+            "ا",
+            "د"
+          ],
+          "focus_index": 2,
+          "target_letter": "ص",
+          "confused_with": "س",
+          "dot_info": {
+            "rasm": "ص",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ص"
+          },
+          "prefix": "الـ",
+          "suffix": "ـياد",
+          "masked_word": "الـ[؟]ـياد",
+          "prefix_display": "الـ",
+          "suffix_display": "ـيَّادُ",
+          "masked_display": "الـ[؟]ـيَّادُ",
+          "morph_segments": [
+            {
+              "text": "ال",
+              "display_chip": "الـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "صَّ",
+              "display_chip": "ـصَّـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "يَّا",
+              "display_chip": "ـيَّا",
+              "bare": "يا",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            },
+            {
+              "text": "دُ",
+              "display_chip": "دُ",
+              "bare": "د",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الـ",
+            "ـصَّـ",
+            "ـيَّا",
+            "دُ"
+          ],
+          "phrase_context": "استبشر الصياد حين",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "س",
+            "ص",
+            "ض"
+          ],
+          "real_context_options": [
+            "حين",
+            "استبشر",
+            "الصياد"
+          ],
+          "confusion": "phonetic_emphatics",
+          "error_type": "phonetic_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": 1,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "letter_cloze",
+          "target": "يطير",
+          "target_display": "يَطِيرُ",
+          "letters": [
+            "ي",
+            "ط",
+            "ي",
+            "ر"
+          ],
+          "focus_index": 1,
+          "target_letter": "ط",
+          "confused_with": "ت",
+          "dot_info": {
+            "rasm": "ط",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ط"
+          },
+          "prefix": "يـ",
+          "suffix": "ـير",
+          "masked_word": "يـ[؟]ـير",
+          "prefix_display": "يَـ",
+          "suffix_display": "ـيرُ",
+          "masked_display": "يَـ[؟]ـيرُ",
+          "morph_segments": [
+            {
+              "text": "يَ",
+              "display_chip": "يَـ",
+              "bare": "ي",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "طِي",
+              "display_chip": "ـطِيـ",
+              "bare": "طي",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "رُ",
+              "display_chip": "ـرُ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "يَـ",
+            "ـطِيـ",
+            "ـرُ"
+          ],
+          "phrase_context": "السرب يطير فوق",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ت",
+            "ظ",
+            "ط"
+          ],
+          "real_context_options": [
+            "استبشر",
+            "الصياد",
+            "يطير"
+          ],
+          "confusion": "phonetic_emphatics",
+          "error_type": "phonetic_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": 5,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "letter_cloze",
+          "target": "الساحل",
+          "target_display": "السَّاحِلِ",
+          "letters": [
+            "ا",
+            "ل",
+            "س",
+            "ا",
+            "ح",
+            "ل"
+          ],
+          "focus_index": 2,
+          "target_letter": "س",
+          "confused_with": "ص",
+          "dot_info": {
+            "rasm": "س",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "س"
+          },
+          "prefix": "الـ",
+          "suffix": "ـاحل",
+          "masked_word": "الـ[؟]ـاحل",
+          "prefix_display": "الـ",
+          "suffix_display": "ـاحِلِ",
+          "masked_display": "الـ[؟]ـاحِلِ",
+          "morph_segments": [
+            {
+              "text": "ال",
+              "display_chip": "الـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "سَّا",
+              "display_chip": "ـسَّا",
+              "bare": "سا",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "حِ",
+              "display_chip": "حِـ",
+              "bare": "ح",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "لِ",
+              "display_chip": "ـلِ",
+              "bare": "ل",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الـ",
+            "ـسَّا",
+            "حِـ",
+            "ـلِ"
+          ],
+          "phrase_context": "فوق الساحل فاصطحب",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ص",
+            "س",
+            "ث"
+          ],
+          "real_context_options": [
+            "الساحل",
+            "استبشر",
+            "الصياد"
+          ],
+          "confusion": "phonetic_emphatics",
+          "error_type": "phonetic_substitution",
+          "code": "substitution",
+          "sentence": "استبشر الصياد حين أبصر السرب يطير فوق الساحل فاصطحب صاحبه مسرعا",
+          "sentence_word_index": 7,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "صقر",
+          "display": "صَقْرٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "ص"
+        },
+        {
+          "word_id": "tw2",
+          "target": "صندوق",
+          "display": "صُنْدُوقٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "ص"
+        },
+        {
+          "word_id": "tw3",
+          "target": "طائر",
+          "display": "طَائِرٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "ط"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_09_letter_probe_drill",
+      "student_id": "c2",
+      "status": "ready",
+      "demo": true,
+      "title_ar": "تدريب الحروف المتشابهة والحركات",
+      "kind": "letter_drill",
+      "skill_id": "visual_dots",
+      "letters": [
+        "ب",
+        "ت",
+        "ج",
+        "ص"
+      ],
+      "items": [
+        {
+          "item_id": "ld_1",
+          "practice_mode": "letter_contrast",
+          "target": "ب",
+          "target_display": "بَ",
+          "target_letter": "بَ",
+          "letter_options": [
+            "بَ",
+            "تَ",
+            "ثَ"
+          ],
+          "confused_with": "ت",
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "unseen_words": [
+            "بُسْتَانٌ",
+            "بَطَّةٌ"
+          ],
+          "prompt_ar": "اختر الحرف الذي سمعته"
+        },
+        {
+          "item_id": "ld_2",
+          "practice_mode": "letter_vowel",
+          "target": "ب",
+          "target_display": "بَ",
+          "target_letter": "بَ",
+          "letter_options": [
+            "بَ",
+            "بِ",
+            "بُ"
+          ],
+          "confused_with": "",
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "unseen_words": [
+            "بُسْتَانٌ",
+            "بَطَّةٌ"
+          ],
+          "prompt_ar": "اختر الحركة الصحيحة للحرف"
+        },
+        {
+          "item_id": "ld_3",
+          "practice_mode": "letter_contrast",
+          "target": "ت",
+          "target_display": "تَ",
+          "target_letter": "تَ",
+          "letter_options": [
+            "ثَ",
+            "بَ",
+            "تَ"
+          ],
+          "confused_with": "ب",
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "unseen_words": [
+            "تُفَّاحٌ",
+            "تَمْرٌ"
+          ],
+          "prompt_ar": "اختر الحرف الذي سمعته"
+        },
+        {
+          "item_id": "ld_4",
+          "practice_mode": "letter_vowel",
+          "target": "ت",
+          "target_display": "تَ",
+          "target_letter": "تَ",
+          "letter_options": [
+            "تَ",
+            "تِ",
+            "تُ"
+          ],
+          "confused_with": "",
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "unseen_words": [
+            "تُفَّاحٌ",
+            "تَمْرٌ"
+          ],
+          "prompt_ar": "اختر الحركة الصحيحة للحرف"
+        },
+        {
+          "item_id": "ld_5",
+          "practice_mode": "letter_contrast",
+          "target": "ج",
+          "target_display": "جَ",
+          "target_letter": "جَ",
+          "letter_options": [
+            "خَ",
+            "حَ",
+            "جَ"
+          ],
+          "confused_with": "ح",
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "unseen_words": [
+            "جَمَلٌ",
+            "جِسْرٌ"
+          ],
+          "prompt_ar": "اختر الحرف الذي سمعته"
+        },
+        {
+          "item_id": "ld_6",
+          "practice_mode": "letter_vowel",
+          "target": "ج",
+          "target_display": "جَ",
+          "target_letter": "جَ",
+          "letter_options": [
+            "جَ",
+            "جُ",
+            "جِ"
+          ],
+          "confused_with": "",
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "unseen_words": [
+            "جَمَلٌ",
+            "جِسْرٌ"
+          ],
+          "prompt_ar": "اختر الحركة الصحيحة للحرف"
+        },
+        {
+          "item_id": "ld_7",
+          "practice_mode": "letter_contrast",
+          "target": "ص",
+          "target_display": "صَ",
+          "target_letter": "صَ",
+          "letter_options": [
+            "ضَ",
+            "صَ",
+            "سَ"
+          ],
+          "confused_with": "ض",
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "unseen_words": [
+            "صَقْرٌ",
+            "صُنْدُوقٌ"
+          ],
+          "prompt_ar": "اختر الحرف الذي سمعته"
+        },
+        {
+          "item_id": "ld_8",
+          "practice_mode": "letter_vowel",
+          "target": "ص",
+          "target_display": "صَ",
+          "target_letter": "صَ",
+          "letter_options": [
+            "صُ",
+            "صِ",
+            "صَ"
+          ],
+          "confused_with": "",
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "unseen_words": [
+            "صَقْرٌ",
+            "صُنْدُوقٌ"
+          ],
+          "prompt_ar": "اختر الحركة الصحيحة للحرف"
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "ltw1",
+          "target": "بستان",
+          "display": "بُسْتَانٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ب"
+        },
+        {
+          "word_id": "ltw2",
+          "target": "بطة",
+          "display": "بَطَّةٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ب"
+        },
+        {
+          "word_id": "ltw3",
+          "target": "تفاح",
+          "display": "تُفَّاحٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_10_all_six_modes",
+      "student_id": "c1",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "visual_dots",
+      "title_ar": "جلسة شاملة لكل المهارات الست",
+      "strategy_ar": "تثبيت ترتيب الحروف الوسطى (يعملون/يعلمون) وتمييز النقاط والرسم داخل الكلمة المتصلة دون تشويه الصورة الصحيحة.",
+      "items": [
+        {
+          "item_id": "i1",
+          "practice_mode": "letter_cloze",
+          "target": "المدرسة",
+          "target_display": "الْمَدْرَسَةِ",
+          "letters": [
+            "ا",
+            "ل",
+            "م",
+            "د",
+            "ر",
+            "س",
+            "ة"
+          ],
+          "focus_index": 3,
+          "target_letter": "د",
+          "confused_with": "ض",
+          "dot_info": {
+            "rasm": "د",
+            "dots": 0,
+            "pos": "none",
+            "form": "final",
+            "rasm_positional": "د"
+          },
+          "prefix": "المـ",
+          "suffix": "رسة",
+          "masked_word": "المـ[؟]رسة",
+          "prefix_display": "الْمَـ",
+          "suffix_display": "رَسَةِ",
+          "masked_display": "الْمَـ[؟]رَسَةِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "مَدْ",
+              "display_chip": "ـمَدْ",
+              "bare": "مد",
+              "role": "syllable",
+              "start": 2,
+              "end": 4
+            },
+            {
+              "text": "رَ",
+              "display_chip": "رَ",
+              "bare": "ر",
+              "role": "syllable",
+              "start": 4,
+              "end": 5
+            },
+            {
+              "text": "سَ",
+              "display_chip": "سَـ",
+              "bare": "س",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            },
+            {
+              "text": "ةِ",
+              "display_chip": "ـةِ",
+              "bare": "ة",
+              "role": "suffix",
+              "start": 6,
+              "end": 7
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـمَدْ",
+            "رَ",
+            "سَـ",
+            "ـةِ"
+          ],
+          "phrase_context": "إلى المدرسة صباحا",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ض",
+            "د",
+            "ذ"
+          ],
+          "real_context_options": [
+            "سالم",
+            "ذهب",
+            "المدرسة"
+          ],
+          "confusion": "phonetic_emphatics",
+          "error_type": "phonetic_substitution",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 3,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i2",
+          "practice_mode": "letter_cloze",
+          "target": "كتاب",
+          "target_display": "كِتَابَ",
+          "letters": [
+            "ك",
+            "ت",
+            "ا",
+            "ب"
+          ],
+          "focus_index": 1,
+          "target_letter": "ت",
+          "confused_with": "ب",
+          "dot_info": {
+            "rasm": "ٮ",
+            "dots": 2,
+            "pos": "above",
+            "form": "medial",
+            "rasm_positional": "ٮ"
+          },
+          "prefix": "كـ",
+          "suffix": "ـاب",
+          "masked_word": "كـ[؟]ـاب",
+          "prefix_display": "كِـ",
+          "suffix_display": "ـابَ",
+          "masked_display": "كِـ[؟]ـابَ",
+          "morph_segments": [
+            {
+              "text": "كِ",
+              "display_chip": "كِـ",
+              "bare": "ك",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "تَا",
+              "display_chip": "ـتَا",
+              "bare": "تا",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "بَ",
+              "display_chip": "بَ",
+              "bare": "ب",
+              "role": "syllable",
+              "start": 3,
+              "end": 4
+            }
+          ],
+          "syllable_chunks": [
+            "كِـ",
+            "ـتَا",
+            "بَ"
+          ],
+          "phrase_context": "معه كتاب العلوم",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [
+            "ب",
+            "ث",
+            "ت"
+          ],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "كتاب"
+          ],
+          "confusion": "visual_dots",
+          "error_type": "visual_dot_substitution",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 7,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i3",
+          "practice_mode": "vowel_contrast",
+          "target": "العلوم",
+          "target_display": "الْعُلُومِ",
+          "letters": [
+            "ا",
+            "ل",
+            "ع",
+            "ل",
+            "و",
+            "م"
+          ],
+          "focus_index": 4,
+          "target_letter": "و",
+          "confused_with": "",
+          "dot_info": null,
+          "prefix": "العلـ",
+          "suffix": "م",
+          "masked_word": "العلـ[؟]م",
+          "prefix_display": "الْعُلُـ",
+          "suffix_display": "مِ",
+          "masked_display": "الْعُلُـ[؟]مِ",
+          "morph_segments": [
+            {
+              "text": "الْ",
+              "display_chip": "الْـ",
+              "bare": "ال",
+              "role": "prefix",
+              "start": 0,
+              "end": 2
+            },
+            {
+              "text": "عُ",
+              "display_chip": "ـعُـ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "لُو",
+              "display_chip": "ـلُو",
+              "bare": "لو",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            },
+            {
+              "text": "مِ",
+              "display_chip": "مِ",
+              "bare": "م",
+              "role": "syllable",
+              "start": 5,
+              "end": 6
+            }
+          ],
+          "syllable_chunks": [
+            "الْـ",
+            "ـعُـ",
+            "ـلُو",
+            "مِ"
+          ],
+          "phrase_context": "كتاب العلوم وقلما",
+          "left_end_focus": false,
+          "vowel_contrast": {
+            "target_option": "لُو",
+            "options": [
+              "لُو",
+              "لُ"
+            ],
+            "prefix_display": "الْعُـ",
+            "suffix_display": "مِ"
+          },
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "العلوم",
+            "سالم"
+          ],
+          "confusion": "vowel_diacritics",
+          "error_type": "vowel_length_or_diacritic",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 8,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i4",
+          "practice_mode": "morph_pick",
+          "target": "وقلما",
+          "target_display": "وَقَلَمًا",
+          "letters": [
+            "و",
+            "ق",
+            "ل",
+            "م",
+            "ا"
+          ],
+          "focus_index": 0,
+          "target_letter": "و",
+          "confused_with": "",
+          "dot_info": null,
+          "prefix": "",
+          "suffix": "قلما",
+          "masked_word": "[؟]قلما",
+          "prefix_display": "",
+          "suffix_display": "قَلَمًا",
+          "masked_display": "[؟]قَلَمًا",
+          "morph_segments": [
+            {
+              "text": "وَ",
+              "display_chip": "وَ",
+              "bare": "و",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "قَ",
+              "display_chip": "قَـ",
+              "bare": "ق",
+              "role": "syllable",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "text": "لَ",
+              "display_chip": "ـلَـ",
+              "bare": "ل",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            },
+            {
+              "text": "مًا",
+              "display_chip": "ـمًا",
+              "bare": "ما",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "syllable_chunks": [
+            "وَ",
+            "قَـ",
+            "ـلَـ",
+            "ـمًا"
+          ],
+          "phrase_context": "العلوم وقلما أزرق",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "وقلما"
+          ],
+          "confusion": "morphological_structure",
+          "error_type": "morphological_substitution",
+          "code": "substitution",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 9,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i5",
+          "practice_mode": "context_word_pick",
+          "target": "صباحا",
+          "target_display": "صَبَاحًا",
+          "letters": [
+            "ص",
+            "ب",
+            "ا",
+            "ح",
+            "ا"
+          ],
+          "focus_index": 0,
+          "target_letter": "ص",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ص",
+            "dots": 0,
+            "pos": "none",
+            "form": "initial",
+            "rasm_positional": "ص"
+          },
+          "prefix": "",
+          "suffix": "ـباحا",
+          "masked_word": "[؟]ـباحا",
+          "prefix_display": "",
+          "suffix_display": "ـبَاحًا",
+          "masked_display": "[؟]ـبَاحًا",
+          "morph_segments": [
+            {
+              "text": "صَ",
+              "display_chip": "صَـ",
+              "bare": "ص",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "بَا",
+              "display_chip": "ـبَا",
+              "bare": "با",
+              "role": "syllable",
+              "start": 1,
+              "end": 3
+            },
+            {
+              "text": "حًا",
+              "display_chip": "حًا",
+              "bare": "حا",
+              "role": "syllable",
+              "start": 3,
+              "end": 5
+            }
+          ],
+          "syllable_chunks": [
+            "صَـ",
+            "ـبَا",
+            "حًا"
+          ],
+          "phrase_context": "المدرسة صباحا وحمل",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "صباحا"
+          ],
+          "confusion": "omission_tracking",
+          "error_type": "omission",
+          "code": "omission",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 4,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        },
+        {
+          "item_id": "i6",
+          "practice_mode": "syllable_chunk",
+          "target": "معه",
+          "target_display": "مَعَهُ",
+          "letters": [
+            "م",
+            "ع",
+            "ه"
+          ],
+          "focus_index": 1,
+          "target_letter": "ع",
+          "confused_with": "",
+          "dot_info": {
+            "rasm": "ع",
+            "dots": 0,
+            "pos": "none",
+            "form": "medial",
+            "rasm_positional": "ع"
+          },
+          "prefix": "مـ",
+          "suffix": "ـه",
+          "masked_word": "مـ[؟]ـه",
+          "prefix_display": "مَـ",
+          "suffix_display": "ـهُ",
+          "masked_display": "مَـ[؟]ـهُ",
+          "morph_segments": [
+            {
+              "text": "مَ",
+              "display_chip": "مَـ",
+              "bare": "م",
+              "role": "syllable",
+              "start": 0,
+              "end": 1
+            },
+            {
+              "text": "عَ",
+              "display_chip": "ـعَـ",
+              "bare": "ع",
+              "role": "syllable",
+              "start": 1,
+              "end": 2
+            },
+            {
+              "text": "هُ",
+              "display_chip": "ـهُ",
+              "bare": "ه",
+              "role": "syllable",
+              "start": 2,
+              "end": 3
+            }
+          ],
+          "syllable_chunks": [
+            "مَـ",
+            "ـعَـ",
+            "ـهُ"
+          ],
+          "phrase_context": "وحمل معه كتاب",
+          "left_end_focus": false,
+          "vowel_contrast": null,
+          "letter_options": [],
+          "real_context_options": [
+            "ذهب",
+            "سالم",
+            "معه"
+          ],
+          "confusion": "fluency_hesitation",
+          "error_type": "hesitation_or_self_correction",
+          "code": "self_correction",
+          "sentence": "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق",
+          "sentence_word_index": 6,
+          "play_start": 0.0,
+          "play_end": 0.0,
+          "child_audio_url": ""
+        }
+      ],
+      "transfer_words": [
+        {
+          "word_id": "tw1",
+          "target": "دفتر",
+          "display": "دَفْتَرٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "د"
+        },
+        {
+          "word_id": "tw2",
+          "target": "درج",
+          "display": "دُرْجٌ",
+          "skill_id": "phonetic_emphatics",
+          "focus_letter": "د"
+        },
+        {
+          "word_id": "tw3",
+          "target": "تفاح",
+          "display": "تُفَّاحٌ",
+          "skill_id": "visual_dots",
+          "focus_letter": "ت"
+        }
+      ]
+    },
+    {
+      "session_id": "mock_11_edge_empty",
+      "student_id": "c4",
+      "status": "ready",
+      "demo": true,
+      "skill_id": "fluency_hesitation",
+      "title_ar": "لا أخطاء مؤكدة (حالة حدية)",
+      "strategy_ar": "",
+      "items": [],
+      "transfer_words": []
+    },
+    {
+      "session_id": "mock_12_edge_awaiting_teacher",
+      "student_id": "c4",
+      "status": "awaiting_teacher",
+      "demo": true,
+      "skill_id": "visual_dots",
+      "title_ar": "بانتظار مراجعة المعلم (حالة حدية)",
+      "strategy_ar": "",
+      "items": [],
+      "transfer_words": []
+    }
+  ]
+}

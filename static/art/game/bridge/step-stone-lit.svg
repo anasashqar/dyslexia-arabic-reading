@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="حجر قفز مضيء">
+  <defs>
+    <radialGradient id="slHalo" cx="50%" cy="52%" r="50%">
+      <stop offset="0%" stop-color="#F7C96B" stop-opacity=".68"/>
+      <stop offset="68%" stop-color="#FCE29C" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#F7C96B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="slSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F5E5B8"/><stop offset="55%" stop-color="#DFC487"/><stop offset="100%" stop-color="#C4A05A"/>
+    </linearGradient>
+    <linearGradient id="slRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF5"/><stop offset="100%" stop-color="#F4E3B8"/>
+    </linearGradient>
+    <radialGradient id="slMeadow" cx="40%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#9CC438"/><stop offset="60%" stop-color="#789F1F"/><stop offset="100%" stop-color="#5B8014"/>
+    </radialGradient>
+    <radialGradient id="slPebble" cx="35%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#FFF5D4"/><stop offset="55%" stop-color="#F5BC4E"/><stop offset="100%" stop-color="#D4841E"/>
+    </radialGradient>
+  </defs>
+  <!-- Warm sunlit golden glow matching island-node-active / bridge-plank-lit -->
+  <ellipse cx="120" cy="128" rx="112" ry="86" fill="url(#slHalo)"/>
+  <!-- Isometric 3D extruded ceramic pedestal matching step-stone.png -->
+  <path d="M32 122 L32 146 A88 58 0 0 0 208 146 L208 122 Z" fill="url(#slSide)"/>
+  <ellipse cx="120" cy="122" rx="88" ry="58" fill="url(#slRim)" stroke="#E5B756" stroke-width="3"/>
+  <!-- Recessed lush sunlit olive meadow inside rim -->
+  <ellipse cx="120" cy="121" rx="72" ry="45" fill="url(#slMeadow)"/>
+  <path d="M52 124 A68 42 0 0 1 188 124" fill="none" stroke="#B7DA5C" stroke-width="3.5" opacity=".45"/>
+  <!-- Gloss specular arcs (exact signature style of step-stone.png & island-node-active.png) -->
+  <path d="M68 106 Q78 96 92 92" fill="none" stroke="#C7E678" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+  <ellipse cx="109" cy="89" rx="10" ry="4" fill="#C7E678" opacity=".55"/>
+  <!-- Painted grass tuft blades -->
+  <g stroke="#4E7311" stroke-width="3.2" stroke-linecap="round" fill="none">
+    <path d="M84 128 L80 116 M86 128 L91 118"/>
+    <path d="M126 118 L120 100 M129 118 L134 102 M132 119 L140 109"/>
+    <path d="M108 148 L104 138 M112 148 L116 140"/>
+  </g>
+  <!-- Glowing warm amber pebble nestled in meadow -->
+  <ellipse cx="146" cy="134" rx="18" ry="12" fill="#4E7311" opacity=".28"/>
+  <ellipse cx="145" cy="130" rx="17" ry="12" fill="url(#slPebble)"/>
+  <ellipse cx="139" cy="125" rx="6" ry="3.2" fill="#FFFDF5" opacity=".88"/>
+  <!-- Warm sparkles -->
+  <path d="M198 58 L202 68 L212 72 L202 76 L198 86 L194 76 L184 72 L194 68 Z" fill="#E8A33D"/>
+  <path d="M40 72 L43 79 L50 82 L43 85 L40 92 L37 85 L30 82 L37 79 Z" fill="#F2B954"/>
+</svg>

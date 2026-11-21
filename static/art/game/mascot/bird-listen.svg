@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="طائر نبرة يستمع">
+  <defs>
+    <radialGradient id="blBody" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#92B930"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="blCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="blWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="blBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="76%" stop-color="#F7ECD0"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="blBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+    <linearGradient id="blFoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49D30"/><stop offset="100%" stop-color="#D87616"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes listenTilt { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(1deg); } }
+    @keyframes soundWave { 0%,100% { opacity: .4; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+    .bird { transform-origin: 134px 156px; animation: listenTilt 2.4s ease-in-out infinite; }
+    .w1 { transform-origin: 48px 118px; animation: soundWave 1.5s ease-in-out infinite; }
+    .w2 { transform-origin: 48px 118px; animation: soundWave 1.5s ease-in-out .35s infinite; }
+    @media (prefers-reduced-motion: reduce) { .bird, .w1, .w2 { animation: none; } }
+  </style>
+  <ellipse cx="136" cy="238" rx="56" ry="10" fill="#4A326E" opacity=".1"/>
+  <g class="bird">
+    <g fill="url(#blFoot)">
+      <path d="M114 206 L122 206 L122 222 C129 223 133 227 130 230 C126 232 120 230 116 230 C112 234 105 236 103 232 C102 229 106 227 109 225 C102 225 98 222 101 219 C104 216 110 218 114 220 Z"/>
+      <path d="M148 206 L156 206 L156 222 C163 223 167 227 164 230 C160 232 154 230 150 230 C146 234 139 236 137 232 C136 229 140 227 143 225 C136 225 132 222 135 219 C138 216 144 218 148 220 Z"/>
+    </g>
+    <path d="M190 172 C210 162 224 164 222 176 C220 184 210 188 204 190 C212 192 212 200 200 202 C188 204 176 198 172 190 Z" fill="#527412"/>
+    <rect x="105" y="42" width="16" height="44" rx="8" fill="url(#blCrest)"/>
+    <rect x="127" y="25" width="17" height="60" rx="8.5" fill="url(#blCrest)"/>
+    <rect x="150" y="47" width="16" height="40" rx="8" fill="url(#blCrest)"/>
+    <path d="M134 68 C176 68 204 104 204 148 C204 192 176 218 134 218 C92 218 66 190 66 148 C66 104 92 68 134 68 Z" fill="url(#blBody)"/>
+    <path d="M92 88 Q134 68 176 88" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <path d="M124 152 C154 152 174 176 170 204 C158 214 142 217 126 216 C102 214 84 196 84 176 C84 160 102 152 124 152 Z" fill="url(#blBelly)"/>
+    <!-- Right resting scalloped wing -->
+    <path d="M168 140 C190 138 206 156 204 176 C202 184 194 188 188 188 C186 196 176 200 166 196 C158 192 152 176 154 160 C156 146 160 140 168 140 Z" fill="url(#blWing)"/>
+    <!-- Left wing cupped attentively near ear -->
+    <path d="M84 148 C64 140 50 120 56 104 C60 96 72 98 78 108 C84 106 90 116 88 128 C92 138 92 148 84 148 Z" fill="url(#blWing)"/>
+    <path d="M94 94 Q102 88 110 92" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M140 93 Q148 89 156 95" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+    <!-- Attentive eyes glancing slightly left toward sound -->
+    <circle cx="102" cy="116" r="15" fill="#FFFFFF"/>
+    <circle cx="148" cy="116" r="15" fill="#FFFFFF"/>
+    <circle cx="99" cy="116" r="9.4" fill="#36281E"/>
+    <circle cx="145" cy="116" r="9.4" fill="#36281E"/>
+    <circle cx="95" cy="112" r="3.4" fill="#FFFFFF"/>
+    <circle cx="141" cy="112" r="3.4" fill="#FFFFFF"/>
+    <ellipse cx="86" cy="134" rx="11" ry="7" fill="#EF765B" opacity=".85"/>
+    <ellipse cx="164" cy="134" rx="11" ry="7" fill="#EF765B" opacity=".85"/>
+    <!-- Gentle attentive closed smile beak -->
+    <path d="M108 128 C114 114 132 115 138 128 C132 142 114 142 108 128 Z" fill="url(#blBeak)"/>
+    <path d="M111 130 Q123 137 135 129" fill="none" stroke="#9C470B" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M115 122 Q123 118 131 122" fill="none" stroke="#FFD584" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>
+  </g>
+  <!-- Warm amber & soft lavender listening sound arcs -->
+  <path class="w1" d="M40 94 Q22 116 40 138" fill="none" stroke="#E8A33D" stroke-width="6" stroke-linecap="round"/>
+  <path class="w2" d="M24 80 Q4 116 24 152" fill="none" stroke="#A676EC" stroke-width="5.5" stroke-linecap="round" opacity=".85"/>
+</svg>

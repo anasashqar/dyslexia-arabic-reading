@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 110" width="220" height="110" role="img" aria-label="تبديل الموضع">
+  <path d="M52 44 Q110 8 168 44" fill="none" stroke="#7A3DC8" stroke-width="9" stroke-linecap="round"/>
+  <path d="M150 28 L173 45 L146 53" fill="none" stroke="#7A3DC8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M168 68 Q110 104 52 68" fill="none" stroke="#E8A33D" stroke-width="9" stroke-linecap="round"/>
+  <path d="M70 84 L47 67 L74 59" fill="none" stroke="#E8A33D" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

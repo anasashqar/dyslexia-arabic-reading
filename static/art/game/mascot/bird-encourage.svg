@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="طائر نبرة يشجّع">
+  <defs>
+    <radialGradient id="beBody" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#92B930"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="beCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="beWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="beBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="76%" stop-color="#F7ECD0"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="beBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+    <linearGradient id="beFoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49D30"/><stop offset="100%" stop-color="#D87616"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes gentleNod { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    .body { animation: gentleNod 2.4s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .body { animation: none; } }
+  </style>
+  <ellipse cx="126" cy="238" rx="56" ry="10" fill="#4A326E" opacity=".1"/>
+  <g class="body">
+    <g fill="url(#beFoot)">
+      <path d="M104 206 L112 206 L112 222 C119 223 123 227 120 230 C116 232 110 230 106 230 C102 234 95 236 93 232 C92 229 96 227 99 225 C92 225 88 222 91 219 C94 216 100 218 104 220 Z"/>
+      <path d="M140 206 L148 206 L148 222 C155 223 159 227 156 230 C152 232 146 230 142 230 C138 234 131 236 129 232 C128 229 132 227 135 225 C128 225 124 222 127 219 C130 216 136 218 140 220 Z"/>
+    </g>
+    <!-- Tail nestled cleanly lower so raised wing silhouette reads clearly -->
+    <path d="M174 186 C192 182 204 186 200 196 C196 202 186 204 176 204 C168 204 162 198 164 192 Z" fill="#4D6E10"/>
+    <rect x="95" y="42" width="16" height="44" rx="8" fill="url(#beCrest)"/>
+    <rect x="117" y="25" width="17" height="60" rx="8.5" fill="url(#beCrest)"/>
+    <rect x="140" y="47" width="16" height="40" rx="8" fill="url(#beCrest)"/>
+    <path d="M72 142 C54 148 48 172 60 188 C66 196 76 198 84 196 Z" fill="url(#beWing)"/>
+    <path d="M124 68 C166 68 194 104 194 148 C194 192 166 218 124 218 C82 218 56 190 56 148 C56 104 82 68 124 68 Z" fill="url(#beBody)"/>
+    <path d="M82 88 Q124 68 166 88" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <path d="M114 152 C144 152 164 176 160 204 C148 214 132 217 116 216 C92 214 74 196 74 176 C74 160 92 152 114 152 Z" fill="url(#beBelly)"/>
+    <!-- Encouraging outstretched right wing lifted cleanly above tail -->
+    <path d="M168 148 C190 132 216 116 230 120 C238 123 236 135 224 142 C230 148 222 158 210 160 C196 162 174 162 168 148 Z" fill="url(#beWing)"/>
+    <path d="M174 148 C192 136 210 128 220 130 C216 142 204 152 188 154 Z" fill="#678C1A" opacity=".55"/>
+    <path d="M86 96 Q96 89 106 94" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M134 94 Q144 89 154 96" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="96" cy="116" r="15" fill="#FFFFFF"/>
+    <circle cx="144" cy="116" r="15" fill="#FFFFFF"/>
+    <circle cx="99" cy="117" r="9.4" fill="#36281E"/>
+    <circle cx="147" cy="117" r="9.4" fill="#36281E"/>
+    <circle cx="95" cy="113" r="3.4" fill="#FFFFFF"/>
+    <circle cx="143" cy="113" r="3.4" fill="#FFFFFF"/>
+    <ellipse cx="80" cy="134" rx="11.5" ry="7.2" fill="#EF765B" opacity=".88"/>
+    <ellipse cx="160" cy="134" rx="11.5" ry="7.2" fill="#EF765B" opacity=".88"/>
+    <path d="M104 128 C110 115 128 115 134 128 C128 142 110 142 104 128 Z" fill="url(#beBeak)"/>
+    <path d="M108 130 Q119 138 131 130" fill="none" stroke="#9C470B" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M111 122 Q119 118 127 122" fill="none" stroke="#FFD584" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>
+  </g>
+  <path d="M220 78 C214 70 202 74 204 85 C206 94 220 102 220 102 C220 102 234 94 236 85 C238 74 226 70 220 78 Z" fill="#A676EC" opacity=".9"/>
+  <path d="M238 54 L241 62 L249 65 L241 68 L238 76 L235 68 L227 65 L235 62 Z" fill="#E8A33D"/>
+</svg>

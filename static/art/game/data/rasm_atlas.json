@@ -1,0 +1,1434 @@
+{
+  "version": 1,
+  "description": "Authentic IBM Plex Sans Arabic (OFL) positional rasm vector atlas + exact font-extracted dot anchors for Dot-Constructor.",
+  "total_glyphs": 40,
+  "glyphs": {
+    "ba_initial": {
+      "svg": "rasm/ba_initial.svg",
+      "family": "ba",
+      "form": "initial",
+      "label_ar": "رسم الباء أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            134.5,
+            63.0
+          ]
+        ],
+        "above_2": [
+          [
+            146.7,
+            63.0
+          ],
+          [
+            122.1,
+            63.0
+          ]
+        ],
+        "above_3": [
+          [
+            134.7,
+            40.3
+          ],
+          [
+            147.0,
+            63.0
+          ],
+          [
+            122.3,
+            63.0
+          ]
+        ],
+        "below_1": [
+          [
+            133.7,
+            180.5
+          ]
+        ],
+        "below_2": [
+          [
+            146.1,
+            180.5
+          ],
+          [
+            121.5,
+            180.5
+          ]
+        ]
+      }
+    },
+    "ba_medial": {
+      "svg": "rasm/ba_medial.svg",
+      "family": "ba",
+      "form": "medial",
+      "label_ar": "رسم الباء وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            119.9,
+            72.4
+          ]
+        ],
+        "above_2": [
+          [
+            132.1,
+            72.4
+          ],
+          [
+            107.5,
+            72.4
+          ]
+        ],
+        "above_3": [
+          [
+            120.1,
+            49.7
+          ],
+          [
+            132.4,
+            72.4
+          ],
+          [
+            107.7,
+            72.4
+          ]
+        ],
+        "below_1": [
+          [
+            119.9,
+            180.5
+          ]
+        ],
+        "below_2": [
+          [
+            132.3,
+            180.5
+          ],
+          [
+            107.7,
+            180.5
+          ]
+        ]
+      }
+    },
+    "ba_final": {
+      "svg": "rasm/ba_final.svg",
+      "family": "ba",
+      "form": "final",
+      "label_ar": "رسم الباء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            112.7,
+            85.6
+          ],
+          [
+            88.2,
+            85.6
+          ]
+        ],
+        "above_3": [
+          [
+            100.7,
+            62.9
+          ],
+          [
+            113.0,
+            85.6
+          ],
+          [
+            88.3,
+            85.6
+          ]
+        ],
+        "below_1": [
+          [
+            100.5,
+            180.3
+          ]
+        ]
+      }
+    },
+    "ba_isolated": {
+      "svg": "rasm/ba_isolated.svg",
+      "family": "ba",
+      "form": "isolated",
+      "label_ar": "رسم الباء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            131.4,
+            85.6
+          ],
+          [
+            106.8,
+            85.6
+          ]
+        ],
+        "above_3": [
+          [
+            119.3,
+            62.9
+          ],
+          [
+            131.6,
+            85.6
+          ],
+          [
+            107.0,
+            85.6
+          ]
+        ],
+        "below_1": [
+          [
+            119.2,
+            180.3
+          ]
+        ]
+      }
+    },
+    "nun_final": {
+      "svg": "rasm/nun_final.svg",
+      "family": "nun",
+      "form": "final",
+      "label_ar": "رسم النون آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            103.9,
+            96.0
+          ]
+        ]
+      }
+    },
+    "nun_isolated": {
+      "svg": "rasm/nun_isolated.svg",
+      "family": "nun",
+      "form": "isolated",
+      "label_ar": "رسم النون منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            120.2,
+            83.2
+          ]
+        ]
+      }
+    },
+    "ya_final": {
+      "svg": "rasm/ya_final.svg",
+      "family": "ya",
+      "form": "final",
+      "label_ar": "رسم الياء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "below_2": [
+          [
+            121.6,
+            220.1
+          ],
+          [
+            97.0,
+            220.1
+          ]
+        ]
+      }
+    },
+    "ya_isolated": {
+      "svg": "rasm/ya_isolated.svg",
+      "family": "ya",
+      "form": "isolated",
+      "label_ar": "رسم الياء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "below_2": [
+          [
+            129.4,
+            220.1
+          ],
+          [
+            104.8,
+            220.1
+          ]
+        ]
+      }
+    },
+    "jim_initial": {
+      "svg": "rasm/jim_initial.svg",
+      "family": "jim",
+      "form": "initial",
+      "label_ar": "رسم الحاء أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            120.9,
+            61.2
+          ]
+        ],
+        "middle_1": [
+          [
+            129.3,
+            180.5
+          ]
+        ],
+        "below_1": [
+          [
+            129.3,
+            180.5
+          ]
+        ]
+      }
+    },
+    "jim_medial": {
+      "svg": "rasm/jim_medial.svg",
+      "family": "jim",
+      "form": "medial",
+      "label_ar": "رسم الحاء وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            108.9,
+            61.2
+          ]
+        ],
+        "middle_1": [
+          [
+            117.4,
+            180.5
+          ]
+        ],
+        "below_1": [
+          [
+            117.4,
+            180.5
+          ]
+        ]
+      }
+    },
+    "jim_final": {
+      "svg": "rasm/jim_final.svg",
+      "family": "jim",
+      "form": "final",
+      "label_ar": "رسم الحاء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            107.3,
+            51.8
+          ]
+        ],
+        "middle_1": [
+          [
+            109.1,
+            154.1
+          ]
+        ]
+      }
+    },
+    "jim_isolated": {
+      "svg": "rasm/jim_isolated.svg",
+      "family": "jim",
+      "form": "isolated",
+      "label_ar": "رسم الحاء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            116.7,
+            51.8
+          ]
+        ],
+        "middle_1": [
+          [
+            118.5,
+            154.1
+          ]
+        ]
+      }
+    },
+    "dal_final": {
+      "svg": "rasm/dal_final.svg",
+      "family": "dal",
+      "form": "final",
+      "label_ar": "رسم الدال آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            107.0,
+            46.0
+          ]
+        ]
+      }
+    },
+    "dal_isolated": {
+      "svg": "rasm/dal_isolated.svg",
+      "family": "dal",
+      "form": "isolated",
+      "label_ar": "رسم الدال منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            118.5,
+            45.9
+          ]
+        ]
+      }
+    },
+    "ra_final": {
+      "svg": "rasm/ra_final.svg",
+      "family": "ra",
+      "form": "final",
+      "label_ar": "رسم الراء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            113.7,
+            79.0
+          ]
+        ]
+      }
+    },
+    "ra_isolated": {
+      "svg": "rasm/ra_isolated.svg",
+      "family": "ra",
+      "form": "isolated",
+      "label_ar": "رسم الراء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            130.1,
+            79.0
+          ]
+        ]
+      }
+    },
+    "sin_initial": {
+      "svg": "rasm/sin_initial.svg",
+      "family": "sin",
+      "form": "initial",
+      "label_ar": "رسم السين أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_3": [
+          [
+            144.2,
+            62.9
+          ],
+          [
+            156.5,
+            85.6
+          ],
+          [
+            131.8,
+            85.6
+          ]
+        ]
+      }
+    },
+    "sin_medial": {
+      "svg": "rasm/sin_medial.svg",
+      "family": "sin",
+      "form": "medial",
+      "label_ar": "رسم السين وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_3": [
+          [
+            124.8,
+            62.9
+          ],
+          [
+            137.1,
+            85.6
+          ],
+          [
+            112.4,
+            85.6
+          ]
+        ]
+      }
+    },
+    "sin_final": {
+      "svg": "rasm/sin_final.svg",
+      "family": "sin",
+      "form": "final",
+      "label_ar": "رسم السين آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_3": [
+          [
+            145.1,
+            62.9
+          ],
+          [
+            157.4,
+            85.6
+          ],
+          [
+            132.7,
+            85.6
+          ]
+        ]
+      }
+    },
+    "sin_isolated": {
+      "svg": "rasm/sin_isolated.svg",
+      "family": "sin",
+      "form": "isolated",
+      "label_ar": "رسم السين منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_3": [
+          [
+            164.5,
+            62.9
+          ],
+          [
+            176.8,
+            85.6
+          ],
+          [
+            152.1,
+            85.6
+          ]
+        ]
+      }
+    },
+    "sad_initial": {
+      "svg": "rasm/sad_initial.svg",
+      "family": "sad",
+      "form": "initial",
+      "label_ar": "رسم الصاد أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            155.9,
+            56.9
+          ]
+        ]
+      }
+    },
+    "sad_medial": {
+      "svg": "rasm/sad_medial.svg",
+      "family": "sad",
+      "form": "medial",
+      "label_ar": "رسم الصاد وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            141.4,
+            56.9
+          ]
+        ]
+      }
+    },
+    "sad_final": {
+      "svg": "rasm/sad_final.svg",
+      "family": "sad",
+      "form": "final",
+      "label_ar": "رسم الصاد آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            163.3,
+            56.9
+          ]
+        ]
+      }
+    },
+    "sad_isolated": {
+      "svg": "rasm/sad_isolated.svg",
+      "family": "sad",
+      "form": "isolated",
+      "label_ar": "رسم الصاد منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            177.8,
+            56.9
+          ]
+        ]
+      }
+    },
+    "ta_initial": {
+      "svg": "rasm/ta_initial.svg",
+      "family": "ta",
+      "form": "initial",
+      "label_ar": "رسم الطاء أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            140.5,
+            56.9
+          ]
+        ]
+      }
+    },
+    "ta_medial": {
+      "svg": "rasm/ta_medial.svg",
+      "family": "ta",
+      "form": "medial",
+      "label_ar": "رسم الطاء وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            125.9,
+            56.9
+          ]
+        ]
+      }
+    },
+    "ta_final": {
+      "svg": "rasm/ta_final.svg",
+      "family": "ta",
+      "form": "final",
+      "label_ar": "رسم الطاء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            120.3,
+            56.9
+          ]
+        ]
+      }
+    },
+    "ta_isolated": {
+      "svg": "rasm/ta_isolated.svg",
+      "family": "ta",
+      "form": "isolated",
+      "label_ar": "رسم الطاء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            134.8,
+            56.9
+          ]
+        ]
+      }
+    },
+    "ain_initial": {
+      "svg": "rasm/ain_initial.svg",
+      "family": "ain",
+      "form": "initial",
+      "label_ar": "رسم العين أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            128.2,
+            47.2
+          ]
+        ]
+      }
+    },
+    "ain_medial": {
+      "svg": "rasm/ain_medial.svg",
+      "family": "ain",
+      "form": "medial",
+      "label_ar": "رسم العين وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            119.5,
+            55.8
+          ]
+        ]
+      }
+    },
+    "ain_final": {
+      "svg": "rasm/ain_final.svg",
+      "family": "ain",
+      "form": "final",
+      "label_ar": "رسم العين آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            109.7,
+            44.9
+          ]
+        ]
+      }
+    },
+    "ain_isolated": {
+      "svg": "rasm/ain_isolated.svg",
+      "family": "ain",
+      "form": "isolated",
+      "label_ar": "رسم العين منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            116.0,
+            26.4
+          ]
+        ]
+      }
+    },
+    "fa_initial": {
+      "svg": "rasm/fa_initial.svg",
+      "family": "fa_qaf",
+      "form": "initial",
+      "label_ar": "رسم الفاء والقاف أول الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            131.9,
+            33.2
+          ]
+        ],
+        "above_2": [
+          [
+            144.1,
+            33.2
+          ],
+          [
+            119.5,
+            33.2
+          ]
+        ]
+      }
+    },
+    "fa_medial": {
+      "svg": "rasm/fa_medial.svg",
+      "family": "fa_qaf",
+      "form": "medial",
+      "label_ar": "رسم الفاء والقاف وسط الكلمة",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            119.8,
+            45.2
+          ]
+        ],
+        "above_2": [
+          [
+            132.0,
+            45.2
+          ],
+          [
+            107.4,
+            45.2
+          ]
+        ]
+      }
+    },
+    "fa_final": {
+      "svg": "rasm/fa_final.svg",
+      "family": "fa_qaf",
+      "form": "final",
+      "label_ar": "رسم الفاء آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            152.8,
+            44.9
+          ]
+        ]
+      }
+    },
+    "fa_isolated": {
+      "svg": "rasm/fa_isolated.svg",
+      "family": "fa_qaf",
+      "form": "isolated",
+      "label_ar": "رسم الفاء منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_1": [
+          [
+            157.2,
+            32.7
+          ]
+        ]
+      }
+    },
+    "qaf_final": {
+      "svg": "rasm/qaf_final.svg",
+      "family": "fa_qaf",
+      "form": "final",
+      "label_ar": "رسم القاف آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            141.4,
+            63.0
+          ],
+          [
+            116.9,
+            63.0
+          ]
+        ]
+      }
+    },
+    "qaf_isolated": {
+      "svg": "rasm/qaf_isolated.svg",
+      "family": "fa_qaf",
+      "form": "isolated",
+      "label_ar": "رسم القاف منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            154.3,
+            63.0
+          ],
+          [
+            129.7,
+            63.0
+          ]
+        ]
+      }
+    },
+    "ha_final": {
+      "svg": "rasm/ha_final.svg",
+      "family": "ha",
+      "form": "final",
+      "label_ar": "رسم الهاء والتاء المربوطة آخر الكلمة متصل",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            125.8,
+            46.4
+          ],
+          [
+            101.2,
+            46.4
+          ]
+        ]
+      }
+    },
+    "ha_isolated": {
+      "svg": "rasm/ha_isolated.svg",
+      "family": "ha",
+      "form": "isolated",
+      "label_ar": "رسم الهاء والتاء المربوطة منفرد",
+      "font_source": "IBM Plex Sans Arabic 600 (OFL)",
+      "viewBox": [
+        0,
+        0,
+        240,
+        240
+      ],
+      "baseline_y": 156,
+      "anchors": {
+        "above_2": [
+          [
+            132.9,
+            57.9
+          ],
+          [
+            108.3,
+            57.9
+          ]
+        ]
+      }
+    }
+  },
+  "letters": {
+    "ب": {
+      "family": "ba",
+      "dots": 1,
+      "pos": "below",
+      "forms": {
+        "initial": "ba_initial",
+        "medial": "ba_medial",
+        "final": "ba_final",
+        "isolated": "ba_isolated"
+      }
+    },
+    "ت": {
+      "family": "ba",
+      "dots": 2,
+      "pos": "above",
+      "forms": {
+        "initial": "ba_initial",
+        "medial": "ba_medial",
+        "final": "ba_final",
+        "isolated": "ba_isolated"
+      }
+    },
+    "ث": {
+      "family": "ba",
+      "dots": 3,
+      "pos": "above",
+      "forms": {
+        "initial": "ba_initial",
+        "medial": "ba_medial",
+        "final": "ba_final",
+        "isolated": "ba_isolated"
+      }
+    },
+    "ن": {
+      "family": "ba",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "ba_initial",
+        "medial": "ba_medial",
+        "final": "nun_final",
+        "isolated": "nun_isolated"
+      }
+    },
+    "ي": {
+      "family": "ba",
+      "dots": 2,
+      "pos": "below",
+      "forms": {
+        "initial": "ba_initial",
+        "medial": "ba_medial",
+        "final": "ya_final",
+        "isolated": "ya_isolated"
+      }
+    },
+    "ج": {
+      "family": "jim",
+      "dots": 1,
+      "pos": "middle",
+      "forms": {
+        "initial": "jim_initial",
+        "medial": "jim_medial",
+        "final": "jim_final",
+        "isolated": "jim_isolated"
+      }
+    },
+    "ح": {
+      "family": "jim",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "initial": "jim_initial",
+        "medial": "jim_medial",
+        "final": "jim_final",
+        "isolated": "jim_isolated"
+      }
+    },
+    "خ": {
+      "family": "jim",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "jim_initial",
+        "medial": "jim_medial",
+        "final": "jim_final",
+        "isolated": "jim_isolated"
+      }
+    },
+    "د": {
+      "family": "dal",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "final": "dal_final",
+        "isolated": "dal_isolated"
+      }
+    },
+    "ذ": {
+      "family": "dal",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "final": "dal_final",
+        "isolated": "dal_isolated"
+      }
+    },
+    "ر": {
+      "family": "ra",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "final": "ra_final",
+        "isolated": "ra_isolated"
+      }
+    },
+    "ز": {
+      "family": "ra",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "final": "ra_final",
+        "isolated": "ra_isolated"
+      }
+    },
+    "س": {
+      "family": "sin",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "initial": "sin_initial",
+        "medial": "sin_medial",
+        "final": "sin_final",
+        "isolated": "sin_isolated"
+      }
+    },
+    "ش": {
+      "family": "sin",
+      "dots": 3,
+      "pos": "above",
+      "forms": {
+        "initial": "sin_initial",
+        "medial": "sin_medial",
+        "final": "sin_final",
+        "isolated": "sin_isolated"
+      }
+    },
+    "ص": {
+      "family": "sad",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "initial": "sad_initial",
+        "medial": "sad_medial",
+        "final": "sad_final",
+        "isolated": "sad_isolated"
+      }
+    },
+    "ض": {
+      "family": "sad",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "sad_initial",
+        "medial": "sad_medial",
+        "final": "sad_final",
+        "isolated": "sad_isolated"
+      }
+    },
+    "ط": {
+      "family": "ta",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "initial": "ta_initial",
+        "medial": "ta_medial",
+        "final": "ta_final",
+        "isolated": "ta_isolated"
+      }
+    },
+    "ظ": {
+      "family": "ta",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "ta_initial",
+        "medial": "ta_medial",
+        "final": "ta_final",
+        "isolated": "ta_isolated"
+      }
+    },
+    "ع": {
+      "family": "ain",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "initial": "ain_initial",
+        "medial": "ain_medial",
+        "final": "ain_final",
+        "isolated": "ain_isolated"
+      }
+    },
+    "غ": {
+      "family": "ain",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "ain_initial",
+        "medial": "ain_medial",
+        "final": "ain_final",
+        "isolated": "ain_isolated"
+      }
+    },
+    "ف": {
+      "family": "fa_qaf",
+      "dots": 1,
+      "pos": "above",
+      "forms": {
+        "initial": "fa_initial",
+        "medial": "fa_medial",
+        "final": "fa_final",
+        "isolated": "fa_isolated"
+      }
+    },
+    "ق": {
+      "family": "fa_qaf",
+      "dots": 2,
+      "pos": "above",
+      "forms": {
+        "initial": "fa_initial",
+        "medial": "fa_medial",
+        "final": "qaf_final",
+        "isolated": "qaf_isolated"
+      }
+    },
+    "ه": {
+      "family": "ha",
+      "dots": 0,
+      "pos": "none",
+      "forms": {
+        "final": "ha_final",
+        "isolated": "ha_isolated"
+      }
+    },
+    "ة": {
+      "family": "ha",
+      "dots": 2,
+      "pos": "above",
+      "forms": {
+        "final": "ha_final",
+        "isolated": "ha_isolated"
+      }
+    }
+  },
+  "resolve_letter": {
+    "ba": {
+      "1:below": "ب",
+      "2:above": "ت",
+      "3:above": "ث",
+      "1:above": "ن",
+      "2:below": "ي"
+    },
+    "nun": {
+      "1:above": "ن"
+    },
+    "ya": {
+      "2:below": "ي"
+    },
+    "jim": {
+      "0:none": "ح",
+      "1:middle": "ج",
+      "1:below": "ج",
+      "1:above": "خ"
+    },
+    "dal": {
+      "0:none": "د",
+      "1:above": "ذ"
+    },
+    "ra": {
+      "0:none": "ر",
+      "1:above": "ز"
+    },
+    "sin": {
+      "0:none": "س",
+      "3:above": "ش"
+    },
+    "sad": {
+      "0:none": "ص",
+      "1:above": "ض"
+    },
+    "ta": {
+      "0:none": "ط",
+      "1:above": "ظ"
+    },
+    "ain": {
+      "0:none": "ع",
+      "1:above": "غ"
+    },
+    "fa_qaf": {
+      "1:above": "ف",
+      "2:above": "ق"
+    },
+    "ha": {
+      "0:none": "ه",
+      "2:above": "ة"
+    }
+  }
+}

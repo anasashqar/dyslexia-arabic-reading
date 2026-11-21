@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <clipPath id="wasi-clip">
+      <rect x="18" y="18" width="220" height="220" rx="40"/>
+    </clipPath>
+    <linearGradient id="wasi-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BFFF"/>
+      <stop offset="65%" stop-color="#8EE0FF"/>
+      <stop offset="100%" stop-color="#D7F4FF"/>
+    </linearGradient>
+    <linearGradient id="wasi-path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF2B8"/>
+      <stop offset="100%" stop-color="#EFC974"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#wasi-clip)">
+    <!-- Bright expansive open sky -->
+    <rect x="18" y="18" width="220" height="220" fill="url(#wasi-sky)"/>
+    <!-- Warm sun -->
+    <circle cx="186" cy="64" r="30" fill="#FFE98A" opacity="0.55"/>
+    <circle cx="186" cy="64" r="20" fill="#FCD53F"/>
+    <!-- Far-apart fluffy clouds emphasizing wide sky -->
+    <g fill="#FFFFFF" opacity="0.95">
+      <circle cx="56" cy="64" r="14"/>
+      <circle cx="72" cy="58" r="17"/>
+      <circle cx="88" cy="65" r="13"/>
+      <rect x="54" y="64" width="36" height="14" rx="7"/>
+    </g>
+    <g fill="#FFFFFF" opacity="0.9">
+      <circle cx="136" cy="84" r="10"/>
+      <circle cx="149" cy="80" r="12"/>
+      <circle cx="161" cy="85" r="9"/>
+      <rect x="135" y="84" width="27" height="10" rx="5"/>
+    </g>
+    <!-- Far panoramic mountain/meadow ridge -->
+    <path d="M12 138 Q68 106 128 124 T244 120 V244 H12 Z" fill="#63C76A"/>
+    <!-- Wide left & right rolling sunlit green meadow hills -->
+    <path d="M12 152 Q80 124 146 154 T244 148 V244 H12 Z" fill="#82D94E"/>
+    <path d="M12 178 Q128 150 244 178 V244 H12 Z" fill="#5CB83A"/>
+    <!-- Tiny distant trees on far left and right for grand scale -->
+    <g>
+      <rect x="44" y="137" width="5" height="12" rx="2" fill="#8C5A32"/>
+      <circle cx="46.5" cy="132" r="10" fill="#2E8B44"/>
+      <rect x="64" y="142" width="4" height="10" rx="2" fill="#8C5A32"/>
+      <circle cx="66" cy="138" r="7.5" fill="#3DA34D"/>
+    </g>
+    <g>
+      <rect x="202" y="134" width="5" height="13" rx="2" fill="#8C5A32"/>
+      <circle cx="204.5" cy="129" r="10.5" fill="#2E8B44"/>
+      <rect x="184" y="140" width="4" height="10" rx="2" fill="#8C5A32"/>
+      <circle cx="186" cy="136" r="7.5" fill="#3DA34D"/>
+    </g>
+    <!-- Wide open golden valley path opening generously from horizon to foreground -->
+    <path d="M124 134 C126 150 100 176 58 242 H198 C156 176 130 150 132 134 Z" fill="url(#wasi-path)"/>
+    <path d="M128 144 C128 164 128 192 128 232" stroke="#FFF8D9" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" opacity="0.85"/>
+    <!-- Subtle sunlit meadow flowers on both wide sides -->
+    <circle cx="46" cy="204" r="4.5" fill="#FFFDF7"/>
+    <circle cx="46" cy="204" r="2" fill="#FCD53F"/>
+    <circle cx="212" cy="198" r="4.5" fill="#FFFDF7"/>
+    <circle cx="212" cy="198" r="2" fill="#FCD53F"/>
+    <circle cx="196" cy="218" r="3.5" fill="#FFFDF7"/>
+    <circle cx="64" cy="222" r="3.5" fill="#FFFDF7"/>
+  </g>
+</svg>

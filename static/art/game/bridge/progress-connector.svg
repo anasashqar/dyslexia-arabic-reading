@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 44" width="240" height="44" role="img" aria-label="مسار المحطات">
+  <defs>
+    <linearGradient id="pcGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE6A3"/><stop offset="55%" stop-color="#F2B449"/><stop offset="100%" stop-color="#D4841E"/>
+    </linearGradient>
+    <linearGradient id="pcStone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF3DF"/><stop offset="100%" stop-color="#D5C8AC"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft connecting trail line -->
+  <line x1="16" y1="22" x2="224" y2="22" stroke="#E4DAC3" stroke-width="5" stroke-linecap="round"/>
+  <!-- Lit golden stepping stones (RTL right half glowing) -->
+  <g>
+    <ellipse cx="212" cy="24" rx="14" ry="8" fill="#C98A28" opacity=".32"/>
+    <ellipse cx="212" cy="21" rx="14" ry="8" fill="url(#pcGold)"/>
+    <ellipse cx="208" cy="18" rx="5" ry="2.2" fill="#FFFDF5" opacity=".82"/>
+    <ellipse cx="168" cy="24" rx="13" ry="7.5" fill="#C98A28" opacity=".32"/>
+    <ellipse cx="168" cy="21" rx="13" ry="7.5" fill="url(#pcGold)"/>
+    <ellipse cx="164" cy="18" rx="4.5" ry="2" fill="#FFFDF5" opacity=".82"/>
+    <ellipse cx="124" cy="24" rx="13" ry="7.5" fill="#C98A28" opacity=".28"/>
+    <ellipse cx="124" cy="21" rx="13" ry="7.5" fill="url(#pcGold)"/>
+    <ellipse cx="120" cy="18" rx="4.5" ry="2" fill="#FFFDF5" opacity=".82"/>
+  </g>
+  <!-- Upcoming calm ceramic stone beads (left half waiting) -->
+  <g>
+    <ellipse cx="78" cy="24" rx="12" ry="7" fill="#B5A88D" opacity=".35"/>
+    <ellipse cx="78" cy="21" rx="12" ry="7" fill="url(#pcStone)"/>
+    <ellipse cx="74" cy="18.5" rx="4" ry="1.8" fill="#FFFFFF" opacity=".8"/>
+    <ellipse cx="34" cy="24" rx="12" ry="7" fill="#B5A88D" opacity=".35"/>
+    <ellipse cx="34" cy="21" rx="12" ry="7" fill="url(#pcStone)"/>
+    <ellipse cx="30" cy="18.5" rx="4" ry="1.8" fill="#FFFFFF" opacity=".8"/>
+  </g>
+</svg>

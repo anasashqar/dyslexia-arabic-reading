@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Soft golden spotlight halo right around the fingernail so 'ظفر' is crystal clear -->
+  <circle cx="118" cy="86" r="56" fill="#FFF0B8" opacity="0.72"/>
+  <circle cx="118" cy="86" r="46" fill="none" stroke="#FCD53F" stroke-width="4.5" stroke-dasharray="10 9" stroke-linecap="round"/>
+
+  <!-- Sparkles emphasizing the clean glossy fingernail -->
+  <path d="M62 48 L65 57 L74 60 L65 63 L62 72 L59 63 L50 60 L59 57 Z" fill="#F5B82E"/>
+  <path d="M174 44 L176 50 L182 52 L176 54 L174 60 L172 54 L166 52 L172 50 Z" fill="#FF9F1C"/>
+
+  <!-- Cute cartoon hand context at bottom/right so the child immediately sees a HAND + FINGER -->
+  <!-- Palm base -->
+  <path d="M66 184 C66 226 102 242 146 242 C188 242 214 218 214 180 V168 C214 150 198 140 180 144 L66 164 Z" fill="#F5AC76"/>
+  <!-- Neighboring curled fingers on the right for unmistakable hand silhouette -->
+  <rect x="148" y="132" width="32" height="58" rx="16" fill="#EFA068" stroke="#DE8C54" stroke-width="3"/>
+  <rect x="176" y="146" width="30" height="52" rx="15" fill="#E5955E" stroke="#D4824B" stroke-width="3"/>
+  <!-- Cute subtle thumb tucking on the lower left -->
+  <path d="M52 178 C44 166 52 150 66 154 L88 164 V212 C70 212 60 194 52 178 Z" fill="#F5AC76"/>
+
+  <!-- Prominent upright index finger in center -->
+  <rect x="82" y="42" width="72" height="176" rx="36" fill="#FFC494"/>
+  <!-- Gentle right-edge finger shading for soft 3D depth -->
+  <path d="M134 48 C146 54 154 66 154 80 V192 C154 206 144 218 130 218 H122 C134 212 140 200 140 186 V76 C140 64 138 55 134 48 Z" fill="#F2AA74" opacity="0.7"/>
+
+  <!-- Subtle finger knuckle creases -->
+  <path d="M100 146 Q118 140 136 146" fill="none" stroke="#DE915B" stroke-width="4" stroke-linecap="round"/>
+  <path d="M104 158 Q118 154 132 158" fill="none" stroke="#DE915B" stroke-width="3.5" stroke-linecap="round" opacity="0.75"/>
+
+  <!-- HERO FEATURE: Crisp glossy pearly-pink fingernail (ظفر) -->
+  <path d="M94 94 V72 C94 56 105 48 118 48 C131 48 142 56 142 72 V94 C142 108 131 116 118 116 C105 116 94 108 94 94 Z" fill="#FFE6EE" stroke="#E07B98" stroke-width="4.5"/>
+  <!-- Soft pink nail bed tint -->
+  <path d="M98 92 V76 C98 62 107 56 118 56 C129 56 138 62 138 76 V92 C138 104 129 112 118 112 C107 112 98 104 98 92 Z" fill="#FFBFD1"/>
+  <!-- Clean white free nail tip edge along top -->
+  <path d="M98 70 C98 58 107 51 118 51 C129 51 138 58 138 70 C130 65 106 65 98 70 Z" fill="#FFFFFF"/>
+  <!-- Cute pale half-moon lunula at base of fingernail -->
+  <path d="M106 110 C110 100 126 100 130 110 C124 113 112 113 106 110 Z" fill="#FFF5F8"/>
+  <!-- Glossy shine highlight on nail -->
+  <path d="M107 78 V94" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+</svg>

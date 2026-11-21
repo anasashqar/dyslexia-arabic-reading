@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "default_volume": 0.72,
+  "mute_fallback_rule": "When muted or autoplay blocked, show visual glow/ripple/hint cue without blocking progression.",
+  "never_play_in_child_game": ["child_audio_url"],
+  "events": {
+    "ui_tap": { "file": "sfx/tap.mp3", "volume": 0.60, "usage": "Any button tap" },
+    "option_select": { "file": "sfx/button-soft.mp3", "volume": 0.65, "usage": "Choosing a letter, vowel, or context word option" },
+    "dot_place": { "file": "sfx/dot-pop.mp3", "volume": 0.72, "usage": "Dropping or tapping a dot gem in Dot-Constructor" },
+    "card_transition": { "file": "sfx/card-slide.mp3", "volume": 0.62, "usage": "Moving to next word card or transfer scroll" },
+    "rtl_swipe": { "file": "sfx/whoosh-rtl.mp3", "volume": 0.58, "usage": "Train entrance, magnifier sweep, or smooth RTL transition" },
+    "bird_hop": { "file": "sfx/hop-up.mp3", "volume": 0.70, "usage": "Nabrah bird leaping onto a bridge plank or stepping stone" },
+    "plank_lit": { "file": "sfx/plank-lit.mp3", "volume": 0.75, "usage": "Correct answer lighting up the bridge plank" },
+    "word_complete": { "file": "sfx/word-complete.mp3", "volume": 0.72, "usage": "Full diacritized word revealed inside its sentence (Step C)" },
+    "star_earned": { "file": "sfx/star-ding.mp3", "volume": 0.72, "usage": "Completing a progress island node" },
+    "hint_open": { "file": "sfx/hint-chime.mp3", "volume": 0.62, "usage": "Triggering scaffolding hint or syllable breakdown" },
+    "try_again_soft": { "file": "sfx/try-soft.mp3", "volume": 0.55, "usage": "Gentle non-punitive retry feedback (zero harsh buzzer)" },
+    "syllable_beat": { "file": "sfx/drum-beat.mp3", "volume": 0.70, "usage": "Rhythmic syllable tapping in fluency_hesitation mode" },
+    "plant_grow": { "file": "sfx/plant-grow.mp3", "volume": 0.74, "usage": "Growing the reward plant to the next stage" },
+    "chest_open": { "file": "sfx/chest-open.mp3", "volume": 0.72, "usage": "Opening the end-of-bridge reward chest" },
+    "reward_twinkle": { "file": "sfx/reward-twinkle.mp3", "volume": 0.78, "usage": "Collecting the glowing reward gem" },
+    "session_complete": { "file": "sfx/session-fanfare.mp3", "volume": 0.78, "usage": "Warm gentle end-of-session celebration chime" }
+  }
+}

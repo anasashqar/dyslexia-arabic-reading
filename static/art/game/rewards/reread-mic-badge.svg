@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="شارة إعادة القراءة">
+  <defs>
+    <radialGradient id="rmHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A676EC" stop-opacity=".42"/><stop offset="100%" stop-color="#A676EC" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rmDisk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A87CF0"/><stop offset="55%" stop-color="#834FD1"/><stop offset="100%" stop-color="#6031A8"/>
+    </linearGradient>
+    <linearGradient id="rmGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE6A3"/><stop offset="60%" stop-color="#F2B449"/><stop offset="100%" stop-color="#CC7A16"/>
+    </linearGradient>
+    <linearGradient id="rmMic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#F4ECD8"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes micGlow { 0%,100% { transform: scale(.94); opacity: .65; } 50% { transform: scale(1.05); opacity: 1; } }
+    .halo { transform-origin: 110px 110px; animation: micGlow 2.2s ease-in-out infinite; }
+  </style>
+  <circle class="halo" cx="110" cy="110" r="100" fill="url(#rmHalo)"/>
+  <circle cx="110" cy="110" r="76" fill="#FFF8E6"/>
+  <circle cx="110" cy="110" r="68" fill="url(#rmDisk)"/>
+  <path d="M62 82 A58 58 0 0 1 158 82" fill="none" stroke="#DFCCFC" stroke-width="6" stroke-linecap="round" opacity=".45"/>
+  <!-- Sculpted warm ivory microphone -->
+  <rect x="91" y="62" width="38" height="58" rx="19" fill="url(#rmMic)"/>
+  <line x1="100" y1="78" x2="120" y2="78" stroke="#C7B6E3" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="100" y1="89" x2="120" y2="89" stroke="#C7B6E3" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="100" y1="100" x2="120" y2="100" stroke="#C7B6E3" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Golden stand -->
+  <path d="M76 104 A34 34 0 0 0 144 104" fill="none" stroke="url(#rmGold)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M110 138 L110 158 M92 158 L128 158" fill="none" stroke="url(#rmGold)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M168 42 L171 50 L179 53 L171 56 L168 64 L165 56 L157 53 L165 50 Z" fill="#F2B954"/>
+</svg>

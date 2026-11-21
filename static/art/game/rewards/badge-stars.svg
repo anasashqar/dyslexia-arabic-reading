@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 130" width="320" height="130" role="img" aria-label="نجوم الإنجاز">
+  <defs>
+    <radialGradient id="stHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE29A" stop-opacity=".5"/><stop offset="100%" stop-color="#FFE29A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE49E"/><stop offset="55%" stop-color="#F2B449"/><stop offset="100%" stop-color="#D4841E"/>
+    </linearGradient>
+    <linearGradient id="stGoldSoft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFEBBA"/><stop offset="100%" stop-color="#E8A33D"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(76,74) scale(.82)">
+    <path d="M0-44 L13-14 L45-10 L21 12 L27 44 L0 28 L-27 44 L-21 12 L-45-10 L-13-14 Z" fill="url(#stGoldSoft)"/>
+    <path d="M0-30 L8-10 L28-8 L12 6 L16 26 L0 16 L-16 26 L-12 6 L-28-8 L-8-10 Z" fill="#FFF4D1" opacity=".45"/>
+  </g>
+  <g transform="translate(160,54) scale(1.08)">
+    <circle cx="0" cy="0" r="56" fill="url(#stHalo)"/>
+    <path d="M0-44 L13-14 L45-10 L21 12 L27 44 L0 28 L-27 44 L-21 12 L-45-10 L-13-14 Z" fill="url(#stGold)"/>
+    <path d="M0-32 L8-12 L28-9 L13 5 L17 26 L0 16 L-17 26 L-13 5 L-28-9 L-8-12 Z" fill="#FFE8A8"/>
+    <circle cx="-10" cy="-12" r="5" fill="#FFFDF5" opacity=".85"/>
+  </g>
+  <g transform="translate(244,74) scale(.82)">
+    <path d="M0-44 L13-14 L45-10 L21 12 L27 44 L0 28 L-27 44 L-21 12 L-45-10 L-13-14 Z" fill="url(#stGoldSoft)"/>
+    <path d="M0-30 L8-10 L28-8 L12 6 L16 26 L0 16 L-16 26 L-12 6 L-28-8 L-8-10 Z" fill="#FFF4D1" opacity=".45"/>
+  </g>
+</svg>

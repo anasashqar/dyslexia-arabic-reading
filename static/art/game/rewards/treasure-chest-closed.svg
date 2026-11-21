@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" width="260" height="220" role="img" aria-label="صندوق المكافأة مغلق">
+  <defs>
+    <linearGradient id="tcWood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D99B56"/><stop offset="100%" stop-color="#9E622B"/>
+    </linearGradient>
+    <linearGradient id="tcLid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EBB26B"/><stop offset="100%" stop-color="#B87738"/>
+    </linearGradient>
+    <linearGradient id="tcGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE196"/><stop offset="55%" stop-color="#E8A33D"/><stop offset="100%" stop-color="#B87016"/>
+    </linearGradient>
+    <linearGradient id="tcLock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9A6CE0"/><stop offset="100%" stop-color="#6434AB"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="130" cy="198" rx="92" ry="12" fill="#18202C" opacity=".09"/>
+  <rect x="44" y="102" width="172" height="90" rx="22" fill="url(#tcWood)"/>
+  <path d="M40 106 C40 60 72 46 130 46 C188 46 220 60 220 106 Z" fill="url(#tcLid)"/>
+  <path d="M56 76 Q130 56 204 76" fill="none" stroke="#F8D298" stroke-width="6" stroke-linecap="round" opacity=".5"/>
+  <rect x="68" y="48" width="22" height="144" rx="6" fill="url(#tcGold)"/>
+  <rect x="170" y="48" width="22" height="144" rx="6" fill="url(#tcGold)"/>
+  <rect x="38" y="96" width="184" height="18" rx="9" fill="url(#tcGold)"/>
+  <rect x="111" y="88" width="38" height="46" rx="12" fill="url(#tcLock)"/>
+  <circle cx="130" cy="109" r="9" fill="#FFF8E6"/>
+  <circle cx="127" cy="106" r="3" fill="#E8A33D"/>
+</svg>

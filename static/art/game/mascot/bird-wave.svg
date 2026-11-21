@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" width="260" height="260" role="img" aria-label="طائر نبرة يرحّب">
+  <defs>
+    <radialGradient id="bwBody" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#92B930"/><stop offset="56%" stop-color="#759A1D"/><stop offset="100%" stop-color="#587A12"/>
+    </radialGradient>
+    <linearGradient id="bwCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#557D18"/><stop offset="100%" stop-color="#395B0E"/>
+    </linearGradient>
+    <linearGradient id="bwWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608417"/><stop offset="100%" stop-color="#43610C"/>
+    </linearGradient>
+    <linearGradient id="bwBelly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCF6DE"/><stop offset="76%" stop-color="#F7ECD0"/><stop offset="100%" stop-color="#E7D8AA"/>
+    </linearGradient>
+    <linearGradient id="bwBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAB243"/><stop offset="100%" stop-color="#DE7D1B"/>
+    </linearGradient>
+    <linearGradient id="bwFoot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F49D30"/><stop offset="100%" stop-color="#D87616"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes waveWing { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-16deg); } }
+    .wingR { transform-origin: 184px 144px; animation: waveWing 1.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .wingR { animation: none; } }
+  </style>
+  <ellipse cx="128" cy="238" rx="56" ry="10" fill="#4A326E" opacity=".1"/>
+  <!-- Cute 3-toed fanned feet matching bird-idle.png -->
+  <g fill="url(#bwFoot)">
+    <path d="M106 206 L114 206 L114 222 C121 223 125 227 122 230 C118 232 112 230 108 230 C104 234 97 236 95 232 C94 229 98 227 101 225 C94 225 90 222 93 219 C96 216 102 218 106 220 Z"/>
+    <path d="M142 206 L150 206 L150 222 C157 223 161 227 158 230 C154 232 148 230 144 230 C140 234 133 236 131 232 C130 229 134 227 137 225 C130 225 126 222 129 219 C132 216 138 218 142 220 Z"/>
+  </g>
+  <!-- Cute 2-tuft tail peeking behind right -->
+  <path d="M182 172 C202 162 216 164 214 176 C212 184 202 188 196 190 C204 192 204 200 192 202 C180 204 168 198 164 190 Z" fill="#527412"/>
+  <!-- Iconic 3 stepped Nabrah sound-bar crest feathers -->
+  <rect x="97" y="42" width="16" height="44" rx="8" fill="url(#bwCrest)"/>
+  <rect x="119" y="25" width="17" height="60" rx="8.5" fill="url(#bwCrest)"/>
+  <rect x="142" y="47" width="16" height="40" rx="8" fill="url(#bwCrest)"/>
+  <!-- Left tucked scalloped wing -->
+  <path d="M74 138 C56 144 50 168 62 184 C68 192 78 196 86 194 Z" fill="url(#bwWing)"/>
+  <!-- Plump cozy egg-pear body -->
+  <path d="M126 68 C168 68 196 104 196 148 C196 192 168 218 126 218 C84 218 58 190 58 148 C58 104 84 68 126 68 Z" fill="url(#bwBody)"/>
+  <path d="M84 88 Q126 68 168 88" fill="none" stroke="#A6CD44" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <!-- Soft cream belly with lower warm crescent -->
+  <path d="M116 152 C146 152 166 176 162 204 C150 214 134 217 118 216 C94 214 76 196 76 176 C76 160 94 152 116 152 Z" fill="url(#bwBelly)"/>
+  <!-- Raised waving scalloped feathered wing on right -->
+  <g class="wingR">
+    <path d="M174 148 C194 128 214 102 226 96 C234 92 239 102 233 116 C240 120 238 134 226 142 C230 150 222 162 208 164 C194 166 176 162 174 148 Z" fill="url(#bwWing)"/>
+    <path d="M180 148 C196 132 212 114 222 110 C224 124 214 144 198 154 Z" fill="#678C1A" opacity=".55"/>
+  </g>
+  <!-- Warm olive eyebrows -->
+  <path d="M88 94 Q97 89 104 93" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M134 93 Q142 89 150 94" fill="none" stroke="#507113" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Big bright expressive eyes with warm dark-chocolate irises -->
+  <circle cx="96" cy="116" r="15" fill="#FFFFFF"/>
+  <circle cx="142" cy="116" r="15" fill="#FFFFFF"/>
+  <circle cx="98" cy="117" r="9.4" fill="#36281E"/>
+  <circle cx="144" cy="117" r="9.4" fill="#36281E"/>
+  <circle cx="94" cy="113" r="3.4" fill="#FFFFFF"/>
+  <circle cx="140" cy="113" r="3.4" fill="#FFFFFF"/>
+  <circle cx="101" cy="121" r="1.4" fill="#FFFFFF" opacity=".8"/>
+  <circle cx="147" cy="121" r="1.4" fill="#FFFFFF" opacity=".8"/>
+  <!-- Rosy coral blush cheeks -->
+  <ellipse cx="80" cy="134" rx="11.5" ry="7.2" fill="#EF765B" opacity=".86"/>
+  <ellipse cx="158" cy="134" rx="11.5" ry="7.2" fill="#EF765B" opacity=".86"/>
+  <!-- Sculpted cheerful open smile beak matching bird-jump.png -->
+  <path d="M104 128 C110 116 126 116 132 128 C126 146 110 146 104 128 Z" fill="#DA7316"/>
+  <path d="M110 132 C116 142 124 142 128 132 Z" fill="#CA4F3E"/>
+  <path d="M101 128 C108 113 128 114 134 128 C124 134 111 134 101 128 Z" fill="url(#bwBeak)"/>
+  <path d="M109 122 Q118 118 126 122" fill="none" stroke="#FFD584" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>
+  <!-- Friendly golden wave arcs -->
+  <path d="M236 74 Q248 88 238 104" fill="none" stroke="#E8A33D" stroke-width="5" stroke-linecap="round"/>
+  <path d="M246 66 Q260 88 248 112" fill="none" stroke="#F7C96B" stroke-width="4" stroke-linecap="round" opacity=".82"/>
+</svg>

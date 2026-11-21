@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120" role="img" aria-label="حركة قصيرة">
+  <defs>
+    <linearGradient id="amberShort" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7C96B"/>
+      <stop offset="100%" stop-color="#E8A33D"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="42" width="24" height="36" rx="12" fill="url(#amberShort)" stroke="#C97E1D" stroke-width="3"/>
+  <rect x="108" y="22" width="24" height="76" rx="12" fill="url(#amberShort)" stroke="#C97E1D" stroke-width="3"/>
+  <rect x="152" y="42" width="24" height="36" rx="12" fill="url(#amberShort)" stroke="#C97E1D" stroke-width="3"/>
+  <path d="M44 46 Q34 60 44 74" fill="none" stroke="#E8A33D" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+  <path d="M196 46 Q206 60 196 74" fill="none" stroke="#E8A33D" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+  <rect x="114" y="29" width="5" height="20" rx="2.5" fill="#FFF8E6" opacity=".65"/>
+</svg>

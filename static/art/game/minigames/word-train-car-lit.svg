@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160" role="img" aria-label="عربة المقطع المضيئة">
+  <ellipse cx="120" cy="146" rx="94" ry="9" fill="#E8A33D" opacity=".2"/>
+  <rect x="10" y="96" width="220" height="12" rx="6" fill="#C47E1E"/>
+  <rect x="24" y="28" width="192" height="86" rx="24" fill="#FFF8E6" stroke="#E8A33D" stroke-width="7"/>
+  <rect x="34" y="102" width="172" height="18" rx="9" fill="#70A323" stroke="#4D7C0F" stroke-width="4"/>
+  <circle cx="68" cy="126" r="19" fill="#552494" stroke="#FFF8E6" stroke-width="5"/>
+  <circle cx="68" cy="126" r="7" fill="#F7C96B"/>
+  <circle cx="172" cy="126" r="19" fill="#552494" stroke="#FFF8E6" stroke-width="5"/>
+  <circle cx="172" cy="126" r="7" fill="#F7C96B"/>
+  <path d="M214 14 L218 23 L227 27 L218 31 L214 40 L210 31 L201 27 L210 23 Z" fill="#E8A33D"/>
+</svg>

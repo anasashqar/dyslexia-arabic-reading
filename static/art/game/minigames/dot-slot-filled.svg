@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="خانة نقطة مكتملة">
+  <circle cx="60" cy="60" r="46" fill="#E8A33D" opacity=".22"/>
+  <circle cx="60" cy="60" r="38" fill="#7A3DC8" stroke="#E8A33D" stroke-width="7"/>
+  <circle cx="60" cy="60" r="28" fill="#9D62DE"/>
+  <ellipse cx="48" cy="48" rx="10" ry="7" transform="rotate(-30 48 48)" fill="#FFF8E6" opacity=".8"/>
+</svg>

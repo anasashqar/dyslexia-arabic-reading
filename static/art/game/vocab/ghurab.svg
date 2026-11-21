@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="220" height="220" role="img" aria-label="غُرَاب">
+  <defs>
+    <radialGradient id="crBody" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#5B6175"/>
+      <stop offset="55%" stop-color="#323645"/>
+      <stop offset="100%" stop-color="#191B24"/>
+    </radialGradient>
+    <linearGradient id="crWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4A5066"/>
+      <stop offset="100%" stop-color="#1E212E"/>
+    </linearGradient>
+    <linearGradient id="crBeak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFD06B"/>
+      <stop offset="100%" stop-color="#D98824"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 24 L13 27.5 M11 27.5 L15 27.5 M18 24 L18 27.5 M16 27.5 L20 27.5" stroke="#5A5F72" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M21 19 L29 22.5 L24 24.5 L20 22 Z" fill="url(#crWing)"/>
+  <ellipse cx="16.5" cy="18.5" rx="8.2" ry="6.6" fill="url(#crBody)"/>
+  <circle cx="12.5" cy="11.2" r="5.2" fill="url(#crBody)"/>
+  <path d="M8.2 10.6 L3.2 12.2 L8.4 13.8 Z" fill="url(#crBeak)"/>
+  <path d="M13.5 16.2 C18.5 15.2 22.5 17.5 23.2 21.2 C18.2 22.5 14 20.6 13.5 16.2 Z" fill="url(#crWing)"/>
+  <circle cx="11.2" cy="10.4" r="1.5" fill="#FFFFFF"/>
+  <circle cx="10.9" cy="10.4" r="0.85" fill="#18202C"/>
+  <circle cx="10.6" cy="10.1" r="0.3" fill="#FFFFFF"/>
+</svg>

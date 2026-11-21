@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 220" width="260" height="220" role="img" aria-label="ضفة النهاية">
+  <defs>
+    <linearGradient id="clStone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EDE2C8"/><stop offset="48%" stop-color="#D7C7A3"/><stop offset="100%" stop-color="#B9A680"/>
+    </linearGradient>
+    <linearGradient id="clLip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF5"/><stop offset="100%" stop-color="#EDE0BF"/>
+    </linearGradient>
+    <linearGradient id="clGrass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#96BD32"/><stop offset="56%" stop-color="#769D1E"/><stop offset="100%" stop-color="#5B8014"/>
+    </linearGradient>
+    <linearGradient id="clMist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8B2EE" stop-opacity=".42"/><stop offset="100%" stop-color="#C8B2EE" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="clGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE39A" stop-opacity=".68"/><stop offset="100%" stop-color="#FFE39A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M0 66 L224 68 Q248 72 238 114 Q224 168 198 220 L0 220 Z" fill="url(#clMist)"/>
+  <path d="M0 78 L206 78 Q230 80 222 112 Q216 134 198 148 Q204 172 182 196 Q170 210 156 220 L0 220 Z" fill="url(#clStone)"/>
+  <path d="M208 118 Q132 134 0 124 L0 144 Q132 152 198 140 Z" fill="#C4B28B" opacity=".48"/>
+  <path d="M186 166 Q114 180 0 172 L0 190 Q114 196 178 184 Z" fill="#AE9B74" opacity=".42"/>
+  <path d="M214 106 Q188 114 164 112 Q168 146 152 188 L172 184 Q194 144 214 106 Z" fill="#F5ECD5" opacity=".35"/>
+  <path d="M0 68 L208 68 Q234 68 228 94 Q222 112 194 115 Q104 122 0 115 Z" fill="url(#clLip)"/>
+  <path d="M0 72 L200 72 Q218 72 214 88 Q210 102 186 105 Q102 111 0 105 Z" fill="url(#clGrass)"/>
+  <ellipse cx="116" cy="82" rx="46" ry="7" fill="#B5D958" opacity=".45"/>
+  <path d="M162 92 L166 82 M159 92 L156 84 M98 96 L102 84 M94 96 L88 86 M52 90 L55 80" stroke="#4D7010" stroke-width="3" stroke-linecap="round"/>
+  <path d="M172 112 Q178 126 168 132 Q160 124 166 112 Z" fill="#7CA524"/>
+  <path d="M158 114 Q160 124 152 128 Q146 122 152 114 Z" fill="#8FB932"/>
+  <!-- Welcoming golden meadow blossom & sparkle -->
+  <circle cx="116" cy="54" r="36" fill="url(#clGlow)"/>
+  <path d="M116 82 Q115 68 116 58" stroke="#537912" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(116,52)">
+    <circle cx="0" cy="-10" r="8" fill="#F7C96B"/><circle cx="10" cy="-3" r="8" fill="#F7C96B"/>
+    <circle cx="6" cy="9" r="8" fill="#F7C96B"/><circle cx="-6" cy="9" r="8" fill="#F7C96B"/>
+    <circle cx="-10" cy="-3" r="8" fill="#F7C96B"/><circle cx="0" cy="0" r="6.5" fill="#FFFDF5"/>
+  </g>
+  <path d="M148 32 L151 40 L159 43 L151 46 L148 54 L145 46 L137 43 L145 40 Z" fill="#E8A33D"/>
+  <circle cx="32" cy="48" r="30" fill="#648D18"/>
+  <circle cx="64" cy="58" r="24" fill="#7CA524"/>
+  <circle cx="44" cy="40" r="14" fill="#9BC33E" opacity=".68"/>
+  <circle cx="12" cy="64" r="18" fill="#89B22E"/>
+</svg>
