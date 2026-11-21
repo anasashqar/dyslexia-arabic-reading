@@ -39,9 +39,6 @@ export const EMPTY_INTAKE = () => ({
 });
 
 export const dialectLabel = (k) => (DIALECTS.find(([id]) => id === k) || ["", "غير محدد"])[1];
-export const sensoryLabel = (k) => (SENSORY.find(([id]) => id === k) || ["", "غير مفحوص"])[1];
-export const schoolingLabel = (k) => (SCHOOLING.find(([id]) => id === k) || ["", "منتظم"])[1];
-export const flagLabel = (k) => (TEACHER_FLAGS.find(([id]) => id === k) || ["", k])[1];
 
 export function PriorityTag({ screening }) {
   if (!screening) return null;

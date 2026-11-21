@@ -42,7 +42,7 @@ img{max-width:100%;display:block}
 .dev{background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:0 14px 40px rgba(24,32,44,.12);overflow:hidden;margin-inline:auto;position:relative;display:flex;flex-direction:column;isolation:isolate}
 .dev.tablet{max-width:470px;min-height:660px}
 .dev.wide{max-width:900px;min-height:560px}
-.dev.pat::before{content:"";position:absolute;inset:0;background:url(assets/pattern-doodle.svg) 0 0/240px;opacity:calc(var(--pat)*.7);z-index:-1;pointer-events:none}
+.dev.pat::before{content:"";position:absolute;inset:0;background:url(../../static/art/pattern-doodle.svg) 0 0/240px;opacity:calc(var(--pat)*.7);z-index:-1;pointer-events:none}
 .bar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--green);color:#fff;position:relative}
 .bar .brand{color:#fff;font-size:1.2rem}
 .bar nav{display:flex;gap:4px;flex-wrap:wrap;margin-inline-start:auto;align-items:center}
@@ -134,7 +134,7 @@ input[type=range]{width:100%;accent-color:var(--purple)}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><div class="brand"><img src="assets/logo-mark.svg" width="34" height="34" alt="">نبرة</div><span class="tag m">مخطط قابل للنقر</span><span class="tag a">الأرقام خانات فارغة (٠٠)</span></div>
+  <div class="top"><div class="brand"><img src="../../static/art/logo-mark.svg" width="34" height="34" alt="">نبرة</div><span class="tag m">مخطط قابل للنقر</span><span class="tag a">الأرقام خانات فارغة (٠٠)</span></div>
   <div class="shell">
     <nav class="rail" id="rail" aria-label="الشاشات"></nav>
     <main class="stage" id="stage"></main>
@@ -152,7 +152,7 @@ const I={
  dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
  down:'<path d="m6 9 6 6 6-6"/>'};
 const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-const img=(n,w,c='')=>`<img src="assets/${n}.svg" width="${w}" alt="" class="${c}">`;
+const img=(n,w,c='')=>`<img src="../../static/art/${n}.svg" width="${w}" alt="" class="${c}">`;
 const S={wrong:'',help:0,sel:'w1',dec:{},mm:false,missed:{},attempt:0,drillOk:false,consent:false,filter:'child',delStep:0,delCode:'',report:'t',libStep:0,toast:'',play:false,upl:false,lock:false,lf:true,lbl:'',ack:false,reviewed:false,menu:false,open:{},emptyClass:false,thr:{s:-0.45,o:-1.5,g:0.3}};
 const SCREENS=[
  {g:'مرجع',items:[['decisions','القرارات'],['assets','الصور']]},
@@ -167,7 +167,7 @@ const sky=p=>`<svg class="spark" viewBox="0 0 200 60" preserveAspectRatio="none"
 const fold=(k,label,inner)=>`<div><button class="link" ${act('fold',k)} aria-expanded="${!!S.open[k]}">${label} ${ic('down',16)}</button>${S.open[k]?`<div style="margin-top:6px">${inner}</div>`:''}</div>`;
 const toast=()=>S.toast?`<div class="toast" role="status">${S.toast}</div>`:'';
 const dev=(cls,inner)=>`<div class="dev ${cls}">${inner}${toast()}</div>`;
-const tbar=on=>`<div class="bar"><div class="brand"><img src="assets/logo-mark.svg" width="22" height="22" alt="" style="filter:brightness(0) invert(1)">نبرة</div><nav>${[['t-class','الصف'],['t-library','النصوص'],['t-report','التقارير']].map(n=>`<a href="#${n[0]}" ${go(n[0])} class="${on===n[0]?'on':''}">${n[1]}</a>`).join('')}<button ${act('menu')} aria-expanded="${S.menu}" aria-label="المزيد">${ic('dots',18)} المزيد</button></nav>${S.menu?`<div class="menu"><a href="#a-upload" ${go('a-upload')}>الإدارة والبحث</a></div>`:''}</div>`;
+const tbar=on=>`<div class="bar"><div class="brand"><img src="../../static/art/logo-mark.svg" width="22" height="22" alt="" style="filter:brightness(0) invert(1)">نبرة</div><nav>${[['t-class','الصف'],['t-library','النصوص'],['t-report','التقارير']].map(n=>`<a href="#${n[0]}" ${go(n[0])} class="${on===n[0]?'on':''}">${n[1]}</a>`).join('')}<button ${act('menu')} aria-expanded="${S.menu}" aria-label="المزيد">${ic('dots',18)} المزيد</button></nav>${S.menu?`<div class="menu"><a href="#a-upload" ${go('a-upload')}>الإدارة والبحث</a></div>`:''}</div>`;
 const abar=on=>`<div class="bar pu"><div class="brand">إدارة</div><nav>${[['a-upload','رفع'],['a-queue','الوسم'],['a-eval','التقييم']].map(n=>`<a href="#${n[0]}" ${go(n[0])} class="${on===n[0]?'on':''}">${n[1]}</a>`).join('')}<button ${act('menu')} aria-expanded="${S.menu}" aria-label="المزيد">${ic('dots',18)} المزيد</button><a href="#t-class" ${go('t-class')}>المعلم</a></nav>${S.menu?`<div class="menu">${[['a-consent','الموافقات'],['a-settings','الإعدادات'],['a-data','التصدير والحذف'],['a-disclosure','الإفصاح']].map(n=>`<a href="#${n[0]}" ${go(n[0])}>${n[1]}</a>`).join('')}</div>`:''}</div>`;
 const SENT=['ذهب','سالم','إلى','المدرسة','صباحا','وحمل','معه','كتاب','العلوم'];
 const W=[
@@ -184,7 +184,7 @@ V.decisions=()=>`<div class="body" style="padding:0">
  </div>`;
 NOTES.decisions=['التفاصيل والتكلفة والمصادر في 02_spec.md و01_research.md.','الرد: «موافق» أو رقم القرار وبديله.'];
 V.assets=()=>`<div class="body" style="padding:0">
- <div class="gal">${[['mascot-hello','الشخصية'],['mascot-reading','تقرأ'],['mascot-cheer','فرح'],['mascot-help','مساعدة'],['plant-stages','مكافأة'],['book','كتاب'],['mic-rings','تسجيل'],['empty-class','صف فارغ'],['empty-data','لا بيانات'],['pattern-doodle','نقش'],['logo-mark','شعار']].map(a=>`<figure><img src="assets/${a[0]}.svg" alt=""><b>${a[1]}</b><span class="tag">${a[0]}.svg · جاهز</span></figure>`).join('')}</div>
+ <div class="gal">${[['mascot-hello','الشخصية'],['mascot-reading','تقرأ'],['mascot-cheer','فرح'],['mascot-help','مساعدة'],['plant-stages','مكافأة'],['book','كتاب'],['mic-rings','تسجيل'],['empty-class','صف فارغ'],['empty-data','لا بيانات'],['pattern-doodle','نقش'],['logo-mark','شعار']].map(a=>`<figure><img src="../../static/art/${a[0]}.svg" alt=""><b>${a[1]}</b><span class="tag">${a[0]}.svg · جاهز</span></figure>`).join('')}</div>
  <h4>تحتاج PNG منك</h4>
  <div class="gal">${[['mascot-hello.png','1024²'],['mascot-reading.png','1024²'],['mascot-cheer.png','1024²'],['mascot-help.png','1024²'],['scene-login.png','1600×1000'],['scene-welcome.png','1200×1600'],['reward-1..3.png','800²'],['empty-class.png','800×600'],['empty-data.png','800×600']].map(a=>`<figure class="need"><b dir="ltr">${a[0]}</b><span>${a[1]}</span></figure>`).join('')}</div></div>`;
 NOTES.assets=['SVG أنجزتُها أنا وتصلح للعمل الآن. الـPNG تستبدلها لاحقاً بالأسماء نفسها.','الأوصاف في 03_assets.md، سطران لكل صورة.'];

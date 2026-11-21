@@ -41,7 +41,6 @@ CONFUSABLE_SETS: List[dict] = [
     {"id": "fq", "label": "ف ق", "letters": ["ف", "ق"]},
 ]
 SET_OF: Dict[str, str] = {c: s["id"] for s in CONFUSABLE_SETS for c in s["letters"]}
-SET_LABEL: Dict[str, str] = {s["id"]: s["label"] for s in CONFUSABLE_SETS}
 assert len(LETTERS) == 20 and set(LETTERS) == set(SET_OF), "grid must hold each confusable letter exactly once"
 
 

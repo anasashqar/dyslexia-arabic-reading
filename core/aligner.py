@@ -1,7 +1,7 @@
 """Three-stage Arabic oral reading analyzer (Forced Alignment + Silero VAD + Phoneme ASR).
 
 Designed to run identically in Colab (GPU batch experiments) and cloud inference
-backends (Modal / Docker). Separates display text from undiacritized alignment text,
+backends (Hugging Face Docker Space / local CPU). Separates display text from undiacritized alignment text,
 trims boundary silence to prevent final-word duration artifacts, and extracts tabular
 features suitable for training a fusion classifier on child reading data.
 """

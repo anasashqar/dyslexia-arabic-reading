@@ -31,3 +31,11 @@ web/node_modules/
 
 # Hugging Face Space build output
 build/
+
+# Visual inspiration & design reference dumps (kept locally on disk, excluded from git)
+docs/الهام اللعبة/
+docs/توجه اللعبة/
+docs/توجه الموقع/
+
+# Jupyter scratch checkpoints
+.ipynb_checkpoints/

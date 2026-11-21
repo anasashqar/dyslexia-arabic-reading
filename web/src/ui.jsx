@@ -63,19 +63,6 @@ export const fmtDate = (ts) => {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 };
 
-export const STAGE = {
-  analyzed: ["يحتاج قرارك", "a"], reviewed: ["بانتظار الإسناد", "m"], assigned: ["تدريب مسند", "p"],
-  practiced: ["بانتظار إعادة القراءة", "m"], done: ["مكتملة", ""],
-};
-
-export const ERR = {
-  phonetic_substitution: "إبدال صوتي", visual_dot_substitution: "نقاط متشابهة", letter_transposition: "تبديل مواضع",
-  vowel_length_or_diacritic: "حركات ومدود", vowel_migration: "حركات ومدود", morphological_substitution: "صرفي",
-  omission: "حذف", intra_word_omission: "حذف", hesitation_or_self_correction: "تردد", hesitation_pause: "تردد",
-  lexical_or_guessing_substitution: "استبدال كلمة", decoding_substitution: "فك الترميز",
-  intra_word_addition: "إضافة", unclear_pronunciation: "غير واضح",
-};
-
 // Unified error codes (8): the label the teacher sees and can correct.
 export const CODE = {
   hesitation: "تردد", omission: "حذف", self_correction: "تصحيح ذاتي", substitution: "إبدال",
@@ -100,16 +87,6 @@ export const SKILL = {
 };
 export const KIND = { reading: "قراءة نص", letters: "الحروف" };
 export const DECISION = { continue: "استمر بالتدريب", change: "عدّل الخطة", refer: "إحالة لمختص" };
-
-export const rowStatus = (r) => {
-  if (r.type === "letters") {
-    if (r.stage === "assigned") return ["بانتظار الطفل", "m"];
-    if (r.incomplete) return ["ناقصة", "a"];
-    return r.pending ? [`يحتاج مراجعتك ${r.pending}`, "a"] : ["راجعتها", ""];
-  }
-  if (r.stage === "analyzed" || r.pending) return [r.pending ? `يحتاج مراجعتك ${r.pending}` : "يحتاج مراجعتك", "a"];
-  return r.stage === "reviewed" ? ["راجعتها", ""] : (STAGE[r.stage] || ["", "m"]);
-};
 
 // Consistent Latin numerals across the entire UI (matches dates, percentages, and scores cleanly).
 export const num = (n) => String(Number(n));

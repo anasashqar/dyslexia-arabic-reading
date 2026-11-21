@@ -1,7 +1,7 @@
 """Google sign-in (allow-listed emails) and signed, expiring role tokens (no external dependencies).
 
 Roles: `teacher`, `admin` (admin may do everything a teacher can), `child` (scoped to one student).
-Settings come from the environment (Modal Secret in production):
+Settings come from the environment (Hugging Face Space secrets in production):
   NABRAH_GOOGLE_CLIENT_ID, NABRAH_ADMIN_EMAILS (comma separated), NABRAH_SECRET (token signing key).
 Teacher emails are added by the admin inside the app. NABRAH_DEV_AUTH=1 is for tests only.
 """

@@ -1,4 +1,4 @@
-import { fmtDate, num } from "./ui.jsx";
+import { num } from "./ui.jsx";
 
 // The three measures as a plain table: letters (x/20), reading accuracy (%), speed (words/min).
 // Used by the profile (latest vs previous) and the report (first vs latest). Values with no teacher review yet carry «*».
@@ -32,8 +32,6 @@ export function measureRows(pr, mode = "prev") {
     };
   });
 }
-
-export const AUTO_TIP = "* بلا مراجعتك بعد";
 
 export function MeasureTable({ pr }) {
   const rows = measureRows(pr);

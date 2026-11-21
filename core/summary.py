@@ -77,7 +77,6 @@ def _skill_title(skill_id: Optional[str]) -> str:
 
 
 def build(student: dict, sessions: List[dict], skills: List[dict], now: float, intake: Optional[dict] = None) -> dict:
-    code = student["code"]
     mine = [x for x in sessions if x["kind"] not in SKIP_KINDS and x["kind"] != L.PROBE_KIND]
     probes = [x for x in sessions if x["kind"] == L.PROBE_KIND]
     rereads = [x for x in sessions if x["kind"] == "reread"]

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session as authSession } from "./api.js";
 import { playClip, stopClip } from "./player.js";
-import { NextBar, goNext, refreshDecisions } from "./decisions.jsx";
+import { NextBar, refreshDecisions } from "./decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "./ui.jsx";
 
 // «النتيجة»: summary line -> word chips / letter grid -> selected item (auto-saved) -> «الخلاصة» with inline practice checklist & direct hand-off.
@@ -36,7 +36,7 @@ function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   );
 }
 
-function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, playing, verdict, onDecide, onNext, more }) {
+function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, playing, verdict, onDecide, more }) {
   return (
     <div class="card" style="display:flex;flex-direction:column;gap:12px" data-sec="panel">
       <div class="row"><b class="item-big">{big}</b>
@@ -182,10 +182,6 @@ export function Review({ sid }) {
   const chosen = pick || pItems.map((i) => i.item_id);
   const togglePick = (id) => setPick(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
-  const next = () => {
-    const n = diags.findIndex((d, i) => i !== sel && dec[d.diag_index] === undefined);
-    setSel(n >= 0 ? n : (sel + 1) % Math.max(diags.length, 1));
-  };
   const decide = (v) => {
     const nd = { ...dec, [cur.diag_index]: v };
     setDec(nd);
@@ -262,7 +258,7 @@ export function Review({ sid }) {
               dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
               band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
               canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
-              verdict={dec[cur.diag_index]} onDecide={decide} onNext={next}
+              verdict={dec[cur.diag_index]} onDecide={decide}
               more={<div style="display:flex;flex-direction:column;gap:8px">
                 <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
                 <div class="row">
@@ -399,7 +395,6 @@ export function Letters({ sid }) {
                   onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
                   verdict={it.teacher && it.teacher.error != null ? it.teacher.error : undefined}
                   onDecide={(v) => decide(it.index, { error: v }, true)}
-                  onNext={() => { const n = pendingAfter(items, it.index); setSel(n != null ? n : (it.index + 1) % items.length); }}
                   more={<CodePicker value={letterErr(it) ? letterCode(it) : ""} onPick={(c) => decide(it.index, letterErr(it) ? { code: c } : { code: c, error: true })} />} />
               )}
             </div>
