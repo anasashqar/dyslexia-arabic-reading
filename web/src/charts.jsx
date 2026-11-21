@@ -1,16 +1,14 @@
-import { SKILL } from "./ui.jsx";
+import { SKILL, fmtDate } from "./ui.jsx";
 
-// Inline-SVG charts (no library). RTL: sessions are spaced evenly by sequence (oldest right -> newest left)
-// so two sessions on the same day never stack vertically on top of each other.
-const W = 640, H = 192, PL = 22, PR = 44, PT = 22, PB = 28;
-const dayLabel = (ts) => new Date(ts * 1000).toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric" });
+// Inline-SVG charts (no library). Standard chronological axis (oldest left -> newest right) with full year dates.
+const W = 640, H = 192, PL = 42, PR = 44, PT = 22, PB = 28;
+const dayLabel = (ts) => fmtDate(ts);
 
-// series: [{ key, label, dash, color, points: [{ ts, value, auto }] }], values are percentages 0..100
+// series: [{ key, label, dash, color, points: [{ ts, value }] }], values are percentages 0..100
 export function LineChart({ series, label }) {
   const tagged = series.flatMap((s) => s.points.map((p, idx) => ({ sk: s.key, idx, ts: p.ts, id: p.id || `${s.key}_${idx}_${p.ts}` })));
-  if (tagged.length === 0) return <div class="muted" style="min-height:110px;display:flex;align-items:center">لا بيانات بعد</div>;
+  if (tagged.length === 0) return <div class="muted" style="min-height:90px;display:flex;align-items:center">لا جلسات مُراجَعة بعد</div>;
 
-  // Build one unified chronological slot list across all series (distinct session slots, oldest -> newest)
   const slots = [];
   const slotOf = new Map();
   const sorted = [...tagged].sort((a, b) => (a.ts - b.ts) || a.sk.localeCompare(b.sk));
@@ -21,12 +19,12 @@ export function LineChart({ series, label }) {
   });
 
   const n = slots.length;
-  const X = (slotIdx) => (n <= 1 ? (W - PR + PL) / 2 : W - PR - (slotIdx / (n - 1)) * (W - PR - PL));
+  const X = (slotIdx) => (n <= 1 ? (W - PR + PL) / 2 : PL + (slotIdx / (n - 1)) * (W - PR - PL));
   const Y = (v) => PT + (1 - Math.max(0, Math.min(100, v)) / 100) * (H - PT - PB);
 
   const ticks = [];
   slots.forEach((ts, idx) => {
-    if (ticks.every((t) => Math.abs(X(t.idx) - X(idx)) >= 56)) ticks.push({ idx, ts });
+    if (ticks.every((t) => Math.abs(X(t.idx) - X(idx)) >= 78)) ticks.push({ idx, ts });
   });
 
   return (

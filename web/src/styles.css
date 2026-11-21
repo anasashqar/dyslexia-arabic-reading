@@ -1062,11 +1062,6 @@ a.dec .who { font-size: 1.08rem; min-width: 108px; }
 }
 .edit-ico:hover { background: var(--mint); color: var(--ink); }
 .word-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.prog-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 720px) { .prog-strip { grid-template-columns: minmax(0, 1fr); } }
-.prog-kpi { display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; }
-.prog-kpi > .muted { font-size: 0.8rem; font-weight: 600; }
-.prog-kpi b { font-size: 1.06rem; }
 .re-cards { display: flex; flex-direction: column; gap: 8px; }
 .re-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
 

@@ -57,7 +57,11 @@ export function Toaster() {
   return t ? <div class={`toast ${t.err ? "err" : ""}`} role={t.err ? "alert" : "status"}>{t.check && <Icon n="chk" s={16} />} {t.msg}</div> : null;
 }
 
-export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "numeric" });
+export const fmtDate = (ts) => {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+};
 
 export const STAGE = {
   analyzed: ["يحتاج قرارك", "a"], reviewed: ["بانتظار الإسناد", "m"], assigned: ["تدريب مسند", "p"],

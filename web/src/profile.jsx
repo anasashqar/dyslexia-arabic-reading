@@ -34,26 +34,19 @@ function cycleStage(d) {
   return { idx: 5, label: "مكتملة", act: { label: "تقييم جديد", href: `#/assess/${d.student.code}` } };
 }
 
-function formatTimes(n) {
-  if (n === 1) return "مرة واحدة";
-  if (n === 2) return "مرتان";
-  return `${num(n)} مرة`;
-}
-
 function sessionBadge(x) {
   if (x.type === "letters") {
-    if (x.stage === "assigned") return ["بانتظار الطفل", "m"];
+    if (x.stage === "assigned") return ["للتدريب", "p"];
     if (x.incomplete) return ["ناقصة", "a"];
-    if (x.pending > 0) return [`بانتظار مراجعتك (${num(x.pending)} حروف)`, "a"];
-    return ["تمت المراجعة", ""];
+    if (x.pending > 0) return ["للمراجعة", "a"];
+    return ["مكتملة", ""];
   }
-  if (x.stage === "analyzed" || x.pending > 0) {
-    return [x.pending > 0 ? `بانتظار مراجعتك (${num(x.pending)} كلمات)` : "بانتظار مراجعتك", "a"];
-  }
-  if (x.stage === "done") return ["مكتملة بالتدريب", ""];
-  if (x.stage === "assigned" || x.stage === "practiced") return ["تدريب قيد التنفيذ", "p"];
-  return ["تمت المراجعة", "m"];
+  if (x.stage === "analyzed" || x.pending > 0) return ["للمراجعة", "a"];
+  if (x.stage === "assigned" || x.stage === "practiced") return ["للتدريب", "p"];
+  return ["مكتملة", ""];
 }
+
+const stripMarks = (s) => String(s || "").replace(/[\u064B-\u065F\u0670]/g, "").trim();
 
 export function Profile({ code }) {
   const [d, err, reload] = useLoad(`/api/students/${code}/summary`, [code]);
@@ -95,18 +88,33 @@ export function Profile({ code }) {
     } catch (e) { toast(e.message, true); }
   };
 
+  // Separate confirmed reading words from single-letter probe items (never mix or inflate counts).
+  const wordErrors = [];
+  const letterErrors = [];
+  const seenWords = new Set();
+  const seenLetters = new Set();
+  confirmedErrors.forEach((e) => {
+    const list = e.words && e.words.length ? e.words : (e.last_word ? [e.last_word] : []);
+    list.forEach((w) => {
+      const bare = stripMarks(w);
+      if (!bare) return;
+      if (bare.length <= 1) {
+        if (!seenLetters.has(bare)) { seenLetters.add(bare); letterErrors.push({ text: w, code: e.code }); }
+      } else if (!seenWords.has(`${bare}:${e.code}`)) {
+        seenWords.add(`${bare}:${e.code}`);
+        wordErrors.push({ text: w, code: e.code });
+      }
+    });
+  });
+
+  const reviewedLetters = pr.letters.filter((p) => !p.auto);
+  const reviewedReading = pr.reading.filter((p) => !p.auto);
   const series = [
-    { key: "letters", label: "الحروف", color: "var(--purple)", dash: "7 5", points: pr.letters.map((p) => ({ id: p.id, ts: p.ts, value: p.value, auto: p.auto })) },
-    { key: "reading", label: "دقة القراءة", color: "var(--green)", points: pr.reading.map((p) => ({ id: p.id, ts: p.ts, value: p.value, auto: p.auto })) },
+    { key: "letters", label: "الحروف", color: "var(--purple)", dash: "7 5", points: reviewedLetters.map((p) => ({ id: p.id, ts: p.ts, value: p.value })) },
+    { key: "reading", label: "دقة القراءة", color: "var(--green)", points: reviewedReading.map((p) => ({ id: p.id, ts: p.ts, value: p.value })) },
   ];
   const skillId = plan.target_skill ? plan.target_skill.skill_id : plan.active ? plan.active.skill_id : null;
   const skillTip = plan.target_skill ? plan.target_skill.title_ar : plan.active ? plan.active.skill_title : "";
-
-  const firstRead = pr.reading.length ? pr.reading[0] : null;
-  const lastRead = pr.reading.length ? pr.reading[pr.reading.length - 1] : null;
-  const firstLet = pr.letters.length ? pr.letters[0] : null;
-  const lastLet = pr.letters.length ? pr.letters[pr.letters.length - 1] : null;
-  const latestReread = pr.rereads.length ? pr.rereads[pr.rereads.length - 1] : null;
   const hasSessions = (d.sessions || []).length > 0;
 
   return (
@@ -129,14 +137,12 @@ export function Profile({ code }) {
           )}
           {me.grade && <span class="tag m">{me.grade === "روضة" ? "روضة" : `الصف ${me.grade}`}</span>}
           {!me.consent && <span class="tag a">موافقة ناقصة</span>}
-          {hasSessions && stg.label && <span class={`tag ${stg.idx === 1 || stg.idx === 4 ? "a" : stg.idx === 5 ? "" : "p"}`}>{stg.label}</span>}
           {hasSessions && (
             <div class="row sp">
-              {me.consent && stg.act && <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>}
               {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={15} /> تقرير</a>}
-              {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
-                ? <a class="btn sm" href={`#/assess/${code}`}><Icon n="play" s={15} /> تقييم جديد</a>
-                : <button class="btn sm" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={15} /> تقييم جديد</button>)}
+              {me.consent && stg.act
+                ? <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>
+                : !me.consent && <button class="btn sm" disabled title="موافقة ولي الأمر مطلوبة">تقييم جديد</button>}
             </div>
           )}
         </div>
@@ -227,7 +233,7 @@ export function Profile({ code }) {
                       <td><span class="row" style="gap:6px;flex-wrap:nowrap"><Icon n={x.type === "letters" ? "grid" : "lines"} s={17} />{KIND[x.type]}</span></td>
                       <td>{x.score || "—"}</td>
                       <td><span class={`tag ${cls}`}>{label}</span></td>
-                      <td style="text-align:end"><a class="btn sm" href={x.target} onClick={(e) => e.stopPropagation()}>افتح <Icon n="next" s={14} /></a></td>
+                      <td style="text-align:end;color:var(--muted)"><Icon n="next" s={16} /></td>
                     </tr>
                   );
                 })}
@@ -238,70 +244,67 @@ export function Profile({ code }) {
       )}
 
       {tab === "err" && (
-        <div class="card scroll" data-sec="errors" role="tabpanel" style="padding:6px 14px">
-          {confirmedErrors.length === 0 ? (
-            <div class="muted" style="padding:12px 0">لا أخطاء مؤكَّدة بعد</div>
+        <div style="display:flex;flex-direction:column;gap:12px" data-sec="errors" role="tabpanel">
+          {wordErrors.length === 0 && letterErrors.length === 0 ? (
+            <div class="card muted">لا أخطاء مؤكَّدة بعد</div>
           ) : (
-            <table class="tbl">
-              <thead><tr><th>نوع الخطأ</th><th>التكرار</th><th>أبرز الكلمات</th></tr></thead>
-              <tbody>
-                {confirmedErrors.map((e) => {
-                  const words = (e.words && e.words.length ? e.words : (e.last_word ? [e.last_word] : [])).slice(0, 4);
-                  return (
-                    <tr key={e.code} data-code={e.code}>
-                      <td><b>{CODE[e.code] || e.code}</b></td>
-                      <td>{formatTimes(e.confirmed_count)}</td>
-                      <td>
-                        <div class="word-chips">
-                          {words.length ? words.map((w) => <span class="tag m" key={w} style="font-size:0.88rem;color:var(--ink)">{w}</span>) : <span class="muted">—</span>}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <>
+              {wordErrors.length > 0 && (
+                <div class="card scroll" style="padding:8px 14px">
+                  <h3 class="sec" style="padding:4px 0 8px">الكلمات المتعثَّرة</h3>
+                  <table class="tbl">
+                    <thead><tr><th>الكلمة</th><th>نوع الصعوبة</th></tr></thead>
+                    <tbody>
+                      {wordErrors.map((w) => (
+                        <tr key={`${w.text}:${w.code}`} data-code={w.code}>
+                          <td><b style="font-size:1.05rem">{w.text}</b></td>
+                          <td><span class="tag m">{CODE[w.code] || w.code}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {letterErrors.length > 0 && (
+                <div class="card" style="display:flex;flex-direction:column;gap:10px">
+                  <h3 class="sec">الحروف المتعثَّرة</h3>
+                  <div class="word-chips">
+                    {letterErrors.map((l) => (
+                      <span class="tag a" key={l.text} style="font-size:1.08rem;padding:4px 12px">{l.text}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
 
       {tab === "prog" && (
         <div style="display:flex;flex-direction:column;gap:12px" data-sec="progress" role="tabpanel">
-          <div class="prog-strip">
-            <div class="card prog-kpi">
-              <span class="muted">دقة القراءة</span>
-              <b>{firstRead && lastRead ? (firstRead === lastRead ? `${num(lastRead.value)}٪` : `${num(firstRead.value)}٪ ← ${num(lastRead.value)}٪`) : "—"}</b>
-            </div>
-            <div class="card prog-kpi">
-              <span class="muted">الحروف</span>
-              <b>{firstLet && lastLet ? (firstLet === lastLet ? `${num(lastLet.correct)}/${num(lastLet.read)}` : `${num(firstLet.correct)}/${num(firstLet.read)} ← ${num(lastLet.correct)}/${num(lastLet.read)}`) : "—"}</b>
-            </div>
-            <div class="card prog-kpi">
-              <span class="muted">نتيجة آخر تدريب</span>
-              <b>{latestReread ? `قبل ${num(latestReread.before)} ← بعد ${num(latestReread.after)} متعثرة` : "لم يُسجَّل بعد"}</b>
-            </div>
-          </div>
-
-          <div class="card" style="display:flex;flex-direction:column;gap:8px">
-            <Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash }))} />
-            <LineChart series={series} label="تقدم الحروف ودقة القراءة عبر الجلسات" />
-          </div>
-
           <div data-sec="rereads" style="display:flex;flex-direction:column;gap:8px">
-            <h3 class="sec">نتائج إعادة القراءة</h3>
+            <h3 class="sec">أثر التدريب (قبل ← بعد)</h3>
             {pr.rereads.length === 0 && <div class="card muted">لا إعادة قراءة بعد</div>}
             {pr.rereads.length > 0 && (
               <div class="re-cards">
                 {pr.rereads.slice().reverse().map((r) => (
                   <div class="card re-card" key={r.id} data-re={r.session_id}>
                     <b>{fmtDate(r.ts)}</b>
-                    <span class="muted">قبل التدريب: <b style="color:var(--ink)">{num(r.before)} متعثرة</b> ← بعد التدريب: <b style="color:var(--green-ink)">{num(r.after)}</b></span>
+                    <span class="muted">قبل: <b style="color:var(--ink)">{num(r.before)}</b> ← بعد: <b style="color:var(--green-ink)">{num(r.after)} متعثرة</b></span>
                     {r.decision && <span class="tag p">{DECISION[r.decision] || r.decision}</span>}
-                    <a class="btn sm sp" href={`#/report/${r.session_id}`}>فتح التقرير <Icon n="next" s={14} /></a>
+                    <a class="btn sm sp" href={`#/report/${r.session_id}`}>التقرير <Icon n="next" s={14} /></a>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:8px">
+            <div class="row">
+              <h3 class="sec">الجلسات المُراجَعة</h3>
+              <span class="sp"><Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash }))} /></span>
+            </div>
+            <LineChart series={series} label="تقدم الجلسات المُراجَعة" />
           </div>
         </div>
       )}

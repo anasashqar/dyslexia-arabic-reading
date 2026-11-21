@@ -52,7 +52,6 @@ function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPla
       <div class="row">
         <button class={`btn ${verdict === true ? "a sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={18} /> خطأ</button>
         <button class={`btn ${verdict === false ? "g sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={18} /> سليم</button>
-        <button class="btn sp" onClick={onNext}><Icon n="next" s={18} /> التالي</button>
       </div>
       <Fold label="المزيد">{more}</Fold>
     </div>
@@ -226,19 +225,6 @@ export function Review({ sid }) {
       go("child");
     } catch (e) { toast(e.message, true); }
   };
-  const saveForLater = async () => {
-    try {
-      await persist();
-      const ids = await resolveChosenIds();
-      if (!ids.length) { toast("اختر كلمة واحدة على الأقل", true); return; }
-      await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: ids } });
-      ok(`أُسند ${ids.length} ${ids.length === 1 ? "كلمة" : "كلمات"} للتدريب`);
-      await goNext(sid);
-    } catch (e) { toast(e.message, true); }
-  };
-  const saveOnly = async () => {
-    try { await persist(); ok("حُفظ"); reload(); } catch (e) { toast(e.message, true); }
-  };
 
   return (
     <div class="body">
@@ -285,20 +271,21 @@ export function Review({ sid }) {
                 </div>
               </div>} />
           )}
-          <div class="row">
-            {left > 0 && <button class="btn" onClick={rest} title="يعتمد كل غير المحسوم كأخطاء">اعتماد البقية</button>}
-            <Btn class="sp" onClick={saveOnly}>حفظ</Btn>
-          </div>
+          {left > 0 && (
+            <div class="row">
+              <button class="btn" onClick={rest}>اعتماد البقية كأخطاء</button>
+            </div>
+          )}
         </div>
       </div>
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}
           primary={confirmed.length > 0
-            ? <Btn class="g" disabled={pItems.length > 0 && chosen.length === 0} onClick={deliverNow}><Icon n="lock" s={18} /> سلّم للتدريب الآن</Btn>
-            : <Btn class="p" onClick={finish(`student/${res.student_id}`)}>الملف</Btn>}
+            ? <Btn class="g" disabled={pItems.length > 0 && chosen.length === 0} onClick={deliverNow}><Icon n="lock" s={18} /> ابدأ التدريب</Btn>
+            : <Btn class="g" onClick={finish(`student/${res.student_id}`)}>ملف الطالب</Btn>}
           secondary={confirmed.length > 0
-            ? <><Btn disabled={pItems.length > 0 && chosen.length === 0} onClick={saveForLater}>حفظ لوقت لاحق</Btn><Btn onClick={finish(`student/${res.student_id}`)}>الملف</Btn></>
-            : <Btn onClick={finish(`assess/${res.student_id}`)}>تقييم جديد</Btn>}>
+            ? <Btn onClick={finish(`student/${res.student_id}`)}>ملف الطالب</Btn>
+            : null}>
           {confirmed.length > 0 && pItems.length > 0 && (
             <div class="row" style="gap:12px" data-sec="practice-pick" role="group" aria-label="كلمات التدريب">
               {pItems.map((it) => (
@@ -314,11 +301,10 @@ export function Review({ sid }) {
       )}
       {rereads.length > 0 && (
         <div class="card row" data-sec="reread-link">
-          <span class="muted">سُجّلت إعادة قراءة لهذه الجلسة</span>
-          <a class="btn p sm sp" href={`#/report/${sid}`}>تقرير إعادة القراءة والقرار</a>
+          <b>نتيجة إعادة القراءة جاهزة</b>
+          <a class="btn p sm sp" href={`#/report/${sid}`}>التقرير</a>
         </div>
       )}
-      {left === 0 && res.stage !== "analyzed" && <NextBar sid={sid} />}
     </div>
   );
 }
