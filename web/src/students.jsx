@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "./api.js";
+import { assignLocalStudentRoom, fetchClassrooms, mergeStudentsWithRooms, peekClassrooms } from "./classrooms_store.js";
 import { EMPTY_INTAKE, GRADES, IntakeFields, PriorityTag } from "./intake.jsx";
 import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, go, nameOf, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
@@ -14,14 +15,18 @@ export const FILTERS = [
 
 export function Students({ filter = "all", classroomId = null }) {
   const [data, err, reload] = useLoad("/api/students");
-  const [clsData] = useLoad("/api/classrooms");
+  const [rooms, setRooms] = useState(peekClassrooms);
   const [q, setQ] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetchClassrooms().then((r) => live && setRooms(r)).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const f = FILTERS.some(([k]) => k === filter) ? filter : "all";
   const cid = classroomId != null ? Number(classroomId) : null;
-  const rowsAll = data ? data.students : null;
-  const rooms = clsData ? clsData.classrooms : [];
-  const room = cid != null ? rooms.find((c) => c.id === cid) : null;
-  const rows = rowsAll ? (cid != null ? rowsAll.filter((r) => r.classroom_id === cid) : rowsAll) : null;
+  const rowsAll = data ? mergeStudentsWithRooms(data.students, rooms) : null;
+  const room = cid != null ? rooms.find((c) => Number(c.id) === cid) : null;
+  const rows = rowsAll ? (cid != null ? rowsAll.filter((r) => Number(r.classroom_id) === cid) : rowsAll) : null;
   useEffect(() => { if (rowsAll) rememberNames(rowsAll); }, [data]);
 
   const pass = (r, k) => {
@@ -138,8 +143,7 @@ export function Students({ filter = "all", classroomId = null }) {
 
 /* ---------- New student + controlled grade/classroom dropdowns ---------- */
 export function NewStudent({ classroomId = null }) {
-  const [clsData] = useLoad("/api/classrooms");
-  const rooms = clsData ? clsData.classrooms : [];
+  const [rooms, setRooms] = useState(peekClassrooms);
   const initCid = classroomId != null ? String(classroomId) : "";
 
   const [name, setName] = useState("");
@@ -151,6 +155,12 @@ export function NewStudent({ classroomId = null }) {
   const [intake, setIntake] = useState(EMPTY_INTAKE);
   const bad = age !== "" && (+age < 4 || +age > 16);
   const isDemo = (session.get() || {}).ws === "demo";
+
+  useEffect(() => {
+    let live = true;
+    fetchClassrooms().then((r) => live && setRooms(r)).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     if (!rooms.length) return;
@@ -179,6 +189,7 @@ export function NewStudent({ classroomId = null }) {
         intake,
       };
       const r = await api("/api/students", { method: "POST", body });
+      assignLocalStudentRoom(r.student.code, cid ? Number(cid) : null);
       rememberNames(r.students);
       ok(`حُفظ: ${nameOf(r.student.code, r.student.name)}`);
       go(`student/${r.student.code}`);

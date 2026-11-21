@@ -7,7 +7,7 @@ const Err = ErrorBox;
 
 /* ---------- Assign ---------- */
 export function Assign({ sid }) {
-  const [data, err] = useLoad(() => api(`/api/practice/${sid}`), [sid]);
+  const [data, err] = useLoad(`/api/practice/${sid}`, [sid]);
   const [pick, setPick] = useState(null);
   if (err) return <div class="body"><Err msg={err} /></div>;
   if (!data) return <div class="body"><Skeleton rows={3} /></div>;

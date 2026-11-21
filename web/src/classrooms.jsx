@@ -1,40 +1,45 @@
-import { useState } from "preact/hooks";
-import { api } from "./api.js";
+import { useEffect, useState } from "preact/hooks";
+import { addClassroom, fetchClassrooms, mergeStudentsWithRooms, peekClassrooms, removeClassroom } from "./classrooms_store.js";
 import { GRADES } from "./intake.jsx";
-import { Btn, ConfirmBtn, ErrorBox, Icon, Skeleton, go, num, ok, toast, useLoad } from "./ui.jsx";
+import { Btn, ConfirmBtn, Icon, go, num, ok, toast, useLoad } from "./ui.jsx";
 
-// «الصفوف»: multi-classroom hub for homeroom teachers — card per classroom with MTSS tier breakdown.
+// «الصفوف»: multi-classroom hub (hybrid backend + instant local fallback so it always works immediately).
 export function Classrooms() {
-  const [clsData, err, reloadCls] = useLoad("/api/classrooms");
+  const [rooms, setRooms] = useState(peekClassrooms);
   const [stuData] = useLoad("/api/students");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [grade, setGrade] = useState("الثاني");
 
-  const rooms = clsData ? clsData.classrooms : (err ? [] : null);
-  const students = stuData ? stuData.students : [];
+  useEffect(() => {
+    let live = true;
+    fetchClassrooms().then((r) => live && setRooms(r)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  const students = mergeStudentsWithRooms(stuData ? stuData.students : [], rooms);
 
   const create = async () => {
     try {
-      await api("/api/classrooms", { method: "POST", body: { name: name.trim(), grade } });
+      const next = await addClassroom(name, grade);
+      setRooms(next);
       setName("");
       setGrade("الثاني");
       setAdding(false);
       ok("أُضيف الصف");
-      reloadCls();
     } catch (e) { toast(e.message, true); }
   };
 
   const remove = async (id) => {
     try {
-      await api(`/api/classrooms/${id}`, { method: "DELETE" });
+      const next = await removeClassroom(id);
+      setRooms(next);
       ok("حُذف الصف وبقي الطلاب في القائمة العامة");
-      reloadCls();
     } catch (e) { toast(e.message, true); }
   };
 
   const statsOf = (cid) => {
-    const mine = students.filter((s) => s.classroom_id === cid);
+    const mine = students.filter((s) => Number(s.classroom_id) === Number(cid));
     const tier = (t) => mine.filter((s) => (s.screening || {}).tier === t).length;
     return { total: mine.length, priority: tier("priority"), watch: tier("watch"), unmeasured: tier("unmeasured") };
   };
@@ -50,18 +55,16 @@ export function Classrooms() {
         </button>
       </div>
 
-      <ErrorBox msg={err} retry={reloadCls} />
-
       {adding && (
         <div class="card" style="display:flex;flex-direction:column;gap:12px;max-width:560px">
           <h3 class="sec">إضافة صف جديد</h3>
           <div class="grid2">
             <label>اسم الصف أو الشعبة
-              <input type="text" value={name} maxLength={30} placeholder="مثال: الثاني أ" autoFocus onInput={(e) => setName(e.target.value)} />
+              <input type="text" value={name} maxLength={30} placeholder="مثال: الثاني ب" autoFocus onInput={(e) => setName(e.target.value)} />
             </label>
             <label>المرحلة الدراسية
               <select value={grade} onChange={(e) => setGrade(e.target.value)}>
-                {GRADES.map((g) => <option key={g} value={g}>الصف {g === "روضة" ? "التمهيدي (روضة)" : g}</option>)}
+                {GRADES.map((g) => <option key={g} value={g}>{g === "روضة" ? "روضة (تمهيدي)" : `الصف ${g} الابتدائي`}</option>)}
               </select>
             </label>
           </div>
@@ -72,17 +75,15 @@ export function Classrooms() {
         </div>
       )}
 
-      {!rooms && !err && <Skeleton rows={2} />}
-
-      {rooms && rooms.length === 0 && !adding && (
+      {rooms.length === 0 && !adding && (
         <div class="card empty">
           <b>لا صفوف مضافة بعد</b>
-          <span class="muted">أضف صفك الأول (مثل: الثاني أ) لتنظيم طلابك ومتابعة تقدمهم.</span>
+          <span class="muted">أضف صفك الأول (مثل: الثاني أ) لتنظيم طلابك.</span>
           <button type="button" class="btn g" onClick={() => setAdding(true)}><Icon n="plus" s={18} /> صف جديد</button>
         </div>
       )}
 
-      {rooms && rooms.length > 0 && (
+      {rooms.length > 0 && (
         <div class="class-grid">
           {rooms.map((c) => {
             const st = statsOf(c.id);

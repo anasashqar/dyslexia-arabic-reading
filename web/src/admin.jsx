@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, session } from "./api.js";
+import { clearLocalRooms } from "./classrooms_store.js";
 import { refreshDecisions } from "./decisions.jsx";
 import { Btn, ConfirmBtn, ErrorBox, Fold, Icon, Who, go, nameOf, num, ok, toast, useLoad } from "./ui.jsx";
 
@@ -167,7 +168,6 @@ export function AdminDisclosure({ onReset }) {
       const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
       return {
         title: plain ? plain.title : m.role,
-        desc: plain ? plain.desc : `${m.role} — القرار النهائي للمعلم دائماً.`,
         tech: m.name,
       };
     });
@@ -175,7 +175,8 @@ export function AdminDisclosure({ onReset }) {
   const clearDemo = async () => {
     try {
       await api("/api/reset", { method: "POST", body: {} });
-      ok("تم مسح البيانات التجريبية وإعادتها لحالة البداية");
+      clearLocalRooms();
+      ok("تم مسح البيانات التجريبية");
       refreshDecisions();
       go("home");
       if (onReset) onReset();
@@ -183,29 +184,35 @@ export function AdminDisclosure({ onReset }) {
   };
 
   return (
-    <div class="body" style="max-width:860px">
-      <div class="row">
-        <h2>عن نبرة</h2>
-        <span class="muted sp" style="font-size:0.84rem">أداة مساعدة لمربي الصف — بلا ادعاء تشخيصي أو علاجي</span>
+    <div class="body" style="max-width:720px">
+      <h2>عن نبرة</h2>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0">أداة مساعدة بيد مربي الصف لمتابعة دقة وطلاقة القراءة العربية وتوليد تدريب قصير من كلمات الطالب نفسه.</p>
+        <span class="muted" style="font-size:0.86rem">القرار التربوي بيد المعلم دائماً — لا تشخيص ولا علاج.</span>
       </div>
-      <div class="disc-list">
-        {items.map((it) => (
-          <div class="card disc-item" key={it.tech}>
-            <b>{it.title}</b>
-            <p>{it.desc}</p>
-            <span class="disc-tech" dir="ltr">{it.tech}</span>
-          </div>
-        ))}
-      </div>
+
+      {items.length > 0 && (
+        <div class="card" style="padding:8px 14px">
+          <div class="muted" style="font-size:0.82rem;font-weight:700;padding:4px 0 6px">التقنيات والمكتبات المستخدمة</div>
+          <table class="tbl">
+            <tbody>
+              {items.map((it) => (
+                <tr key={it.tech}>
+                  <td><b>{it.title}</b></td>
+                  <td style="text-align:end"><span class="disc-tech" dir="ltr">{it.tech}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {isDemo && (
-        <div class="card row" style="border-color:rgba(180,83,9,0.35);background:var(--amber-soft)">
-          <div>
-            <b>مسح البيانات التجريبية</b>
-            <div class="muted" style="font-size:0.84rem">يعيد المساحة التجريبية إلى حالة البداية الافتراضية دون المساس بأي بيانات حقيقية.</div>
-          </div>
+        <div class="card row" style="padding:10px 14px">
+          <span class="muted" style="font-size:0.88rem">إعادة المساحة التجريبية لحالة البداية</span>
           <span class="sp">
-            <ConfirmBtn class="btn sm a" confirmLabel="تأكيد المسح؟" onConfirm={clearDemo}>
-              <Icon n="trash" s={15} /> مسح
+            <ConfirmBtn class="btn sm" confirmLabel="تأكيد المسح؟" onConfirm={clearDemo}>
+              <Icon n="trash" s={15} /> مسح البيانات
             </ConfirmBtn>
           </span>
         </div>

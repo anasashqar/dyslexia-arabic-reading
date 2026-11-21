@@ -5,9 +5,8 @@ import { EMPTY_INTAKE, IntakeFields, PriorityTag } from "./intake.jsx";
 import { MeasureTable } from "./measures.jsx";
 import { Btn, CODE, DECISION, ErrorBox, Icon, KIND, SKILL, Skeleton, Who, fmtDate, num, ok, rememberNames, toast, useLoad } from "./ui.jsx";
 
-// «ملف الطالب»: practical teacher hub — header + cycle stepper + 4 clean tabs (الملخص، الجلسات، الأخطاء، التقدم).
+// «ملف الطالب»: calm teacher hub — clean single-row header + 4 tabs (no cluttered 5-step bar).
 const TABS = [["sum", "الملخص"], ["ses", "الجلسات"], ["err", "الأخطاء"], ["prog", "التقدم"]];
-const CYCLE = ["قراءة", "مراجعة", "تدريب", "إعادة قراءة", "قرار"];
 
 function cycleStage(d) {
   const reads = (d.sessions || []).filter((x) => x.type === "reading");
@@ -152,10 +151,12 @@ export function Profile({ code }) {
               </button>
             </div>
           )}
-          {me.grade && <span class="tag m">الصف {me.grade}</span>}
+          {me.grade && <span class="tag m">{me.grade === "روضة" ? "روضة" : `الصف ${me.grade}`}</span>}
           {!me.consent && <span class="tag a">موافقة ناقصة</span>}
+          {hasSessions && stg.label && <span class={`tag ${stg.idx === 1 || stg.idx === 4 ? "a" : stg.idx === 5 ? "" : "p"}`}>{stg.label}</span>}
           {hasSessions && (
             <div class="row sp">
+              {me.consent && stg.act && <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>}
               {d.reports_sid && <a class="btn sm" href={`#/report/${d.reports_sid}`}><Icon n="lines" s={15} /> تقرير</a>}
               {(!stg.act || stg.act.href !== `#/assess/${code}`) && (me.consent
                 ? <a class="btn sm" href={`#/assess/${code}`}><Icon n="play" s={15} /> تقييم جديد</a>
@@ -163,22 +164,6 @@ export function Profile({ code }) {
             </div>
           )}
         </div>
-        {hasSessions && (
-          <div class="row" style="gap:10px">
-            <div class="stepper" style="flex:1;min-width:260px" aria-label="المرحلة الحالية">
-              {CYCLE.map((l, i) => (
-                <>
-                  <div class={`st-it ${i < stg.idx ? "done" : i === stg.idx ? "now" : ""}`} key={l}>
-                    <span class="st-d">{i < stg.idx ? "✓" : num(i + 1)}</span>
-                    <span>{l}</span>
-                  </div>
-                  {i < CYCLE.length - 1 && <div class={`st-l ${i < stg.idx ? "done" : ""}`} />}
-                </>
-              ))}
-            </div>
-            {me.consent && stg.act && <a class="btn sm g" href={stg.act.href}>{stg.act.label}</a>}
-          </div>
-        )}
       </div>
 
       {!hasSessions ? (

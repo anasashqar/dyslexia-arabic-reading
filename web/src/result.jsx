@@ -103,7 +103,7 @@ const meaningOf = (confirmed, pick) => {
 
 /* ---------- reading result ---------- */
 export function Review({ sid }) {
-  const [data, err, reload] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
+  const [data, err, reload] = useLoad(`/api/sessions/${sid}`, [sid]);
   const [dec, setDec] = useState({});
   const [sel, setSel] = useState(0);
   const [mm, setMm] = useState(false);
@@ -325,7 +325,7 @@ export function Review({ sid }) {
 
 /* ---------- letters result ---------- */
 export function Letters({ sid }) {
-  const [data, err] = useLoad(() => api(`/api/probes/letters/${sid}`), [sid]);
+  const [data, err] = useLoad(`/api/probes/letters/${sid}`, [sid]);
   const [res, setRes] = useState(null);
   const [sel, setSel] = useState(null);
   const [plan, setPlan] = useState(undefined);
@@ -439,7 +439,7 @@ export function Letters({ sid }) {
 
 /* ---------- reports ---------- */
 export function Reports() {
-  const [data, err] = useLoad(() => api("/api/sessions"));
+  const [data, err] = useLoad("/api/sessions");
   const rows = data ? data.sessions.filter((x) => x.stage !== "analyzed") : [];
   return (
     <div class="body">

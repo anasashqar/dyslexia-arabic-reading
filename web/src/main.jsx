@@ -5,7 +5,7 @@ import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles.css";
-import { api, session, setUnauthorizedHandler } from "./api.js";
+import { api, prefetchWorkspace, session, setUnauthorizedHandler } from "./api.js";
 import { Art, Icon, Toaster, go, num, toast } from "./ui.jsx";
 import Login from "./login.jsx";
 import { Home } from "./home.jsx";
@@ -40,6 +40,7 @@ function TeacherShell({ s, here, rk, children }) {
   const demo = s.ws === "demo";
   useEffect(() => {
     let live = true;
+    prefetchWorkspace();
     const load = () => api("/api/decisions").then((d) => live && setPending(d.items.length)).catch(() => {});
     load();
     const f = () => { if (!document.hidden) load(); };

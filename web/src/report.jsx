@@ -9,7 +9,7 @@ import { CODE, ErrorBox, Icon, Skeleton, Who, codeOf, num, speak, useLoad } from
 const AFTER = { ok: "سليمة", unmeasured: "غير مقيسة" };
 
 export function Report({ sid }) {
-  const [data, err] = useLoad(() => api(`/api/sessions/${sid}`), [sid]);
+  const [data, err] = useLoad(`/api/sessions/${sid}`, [sid]);
   const [sum, setSum] = useState(null);
   const [tab, setTab] = useState("t");
   const [ack, setAck] = useState(false);
