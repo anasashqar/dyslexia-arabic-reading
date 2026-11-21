@@ -104,7 +104,7 @@ function TeacherShell({ s, here, rk, children }) {
         {offline && (
           <div class="offline-bar" role="status">
             <Icon n="warn" s={15} />
-            <span>انقطع الاتصال — تُعرض آخر نسخة محفوظة محلياً (تحليل الصوت يحتاج اتصالاً).</span>
+            <span>بلا اتصال — آخر نسخة محفوظة</span>
           </div>
         )}
         <div class="view">{children}</div>

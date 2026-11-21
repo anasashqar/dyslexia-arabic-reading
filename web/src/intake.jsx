@@ -99,8 +99,8 @@ export function IntakeFields({ value, onChange }) {
       </div>
 
       <label>
-        <span class="muted" style="font-size:0.86rem">ملاحظة مختصرة (اختياري)</span>
-        <input type="text" maxLength={200} value={v.notes || ""} onInput={(e) => set("notes", e.target.value)} placeholder="مثال: يتفاعل جيداً شفهياً ويحتاج وقتاً إضافياً في القراءة" />
+        <span class="muted" style="font-size:0.86rem">ملاحظة</span>
+        <input type="text" maxLength={200} value={v.notes || ""} onInput={(e) => set("notes", e.target.value)} />
       </label>
     </div>
   );

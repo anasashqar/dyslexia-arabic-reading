@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { Art, Btn, Icon, toast } from "./ui.jsx";
 
-// Calm, minimal teacher-first landing page (no clutter, no cartoon mascot, fits cleanly on 1366x768).
+// Calm, minimal teacher-first landing page (3-step concise loop, zero clutter).
 const STEPS = [
-  ["1", "قراءة"],
-  ["2", "تأكيد المعلم"],
-  ["3", "تدريب قصير"],
-  ["4", "إعادة قراءة"],
+  ["1", "اقرأ وراجع"],
+  ["2", "تدرّب"],
+  ["3", "أعِد القراءة"],
 ];
 
 export default function Login({ onDone, signedIn = false }) {
@@ -54,14 +53,13 @@ export default function Login({ onDone, signedIn = false }) {
       <main class="land-main">
         <section class="land-center">
           <h1>من قراءة الطالب إلى <em>قرار مربي الصف</em></h1>
-          <p class="land-lead">رصد صوتي للأخطاء، تأكيد بنقرة، تدريب من كلمات الطالب، وقياس للتحسّن.</p>
-          <div class="row" style="justify-content:center;gap:10px;margin-top:6px">
+          <div class="row" style="justify-content:center;gap:10px;margin-top:8px">
             {signedIn ? (
-              <a class="btn g lg" href="#/home"><Icon n="home" s={20} /> العودة إلى لوحة المعلم</a>
+              <a class="btn g lg" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
             ) : (
               <>
                 {hasGoogle && <div ref={slot} />}
-                <Btn class={hasGoogle ? "lg" : "g lg"} onClick={demo} title="مساحة تجريبية منفصلة عن بيانات الطلاب">
+                <Btn class={hasGoogle ? "lg" : "g lg"} onClick={demo}>
                   <Icon n="play" s={20} /> ابدأ تجربة المعلم
                 </Btn>
               </>
@@ -81,7 +79,7 @@ export default function Login({ onDone, signedIn = false }) {
       </main>
 
       <footer class="land-foot">
-        أداة مساعدة بيد مربي الصف — بلا ادعاء تشخيصي أو علاجي.
+        للمعلم — بلا ادعاء تشخيصي
       </footer>
     </div>
   );

@@ -4,10 +4,10 @@ import { Art, ErrorBox, Icon, SKILL, Skeleton, Who, num, rememberNames, useLoad 
 
 // «الرئيسية»: MTSS/RTI classroom tier breakdown (IDA) + teacher inbox + subskill small-group clustering.
 const TIERS = [
-  ["priority", "أولوية مختص", "مراجعة مكثّفة", "p"],
-  ["watch", "دعم صفي", "تدريب موجَّه", "a"],
-  ["normal", "متابعة عادية", "ضمن الصف", "g"],
-  ["unmeasured", "لم يُقَس بعد", "بانتظار البداية", "m"],
+  ["priority", "أولوية مختص", "p"],
+  ["watch", "دعم صفي", "a"],
+  ["normal", "متابعة عادية", "g"],
+  ["unmeasured", "لم يُقَس بعد", "m"],
 ];
 
 export function Home() {
@@ -48,14 +48,13 @@ export function Home() {
 
       {(!rows || rows.length > 0) && (
         <div class="rti-tiles" aria-label="مستويات الدعم في الصف">
-          {TIERS.map(([k, title, sub, tone]) => (
+          {TIERS.map(([k, title, tone]) => (
             <a class={`rti-tile ${tone}`} href={`#/students/${k}`} data-k={k} key={k}>
               <div class="rti-top">
                 <span class="rti-n">{tierCount(k) == null ? "…" : num(tierCount(k))}</span>
                 <span class={`rti-dot ${tone}`} aria-hidden="true" />
               </div>
               <b>{title}</b>
-              <span class="muted">{sub}</span>
             </a>
           ))}
         </div>
@@ -108,9 +107,7 @@ export function Home() {
               </div>
             )}
             {rows && rows.length > 0 && skillGroups.length === 0 && (
-              <div class="muted" style="padding:10px 0">
-                تُجمَّع المجموعات تلقائياً بعد تأكيد أخطاء القراءة لمساعدتك في تدريب الطلاب ذوي الصعوبة المشتركة.
-              </div>
+              <div class="muted" style="padding:10px 0">تظهر بعد أول مراجعة</div>
             )}
             {rows && rows.length > 0 && skillGroups.length > 0 && (
               <div class="grp-list">

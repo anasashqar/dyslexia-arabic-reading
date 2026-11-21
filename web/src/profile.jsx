@@ -55,30 +55,6 @@ function sessionBadge(x) {
   return ["تمت المراجعة", "m"];
 }
 
-function practicalStepLine(d, stg, confirmedErrors) {
-  if (!(d.sessions || []).length) {
-    return "لم يُجرَ تقييم بعد — ابدأ بقياس الحروف أو قراءة نص قصير لتحديد نقطة البداية.";
-  }
-  const topErr = confirmedErrors[0];
-  if (stg.idx === 1) {
-    return "لديك قراءة بانتظار المراجعة — راجِع الكلمات المعلَّمة لتوليد تدريب مخصص من كلمات الطالب.";
-  }
-  if (stg.idx === 2 && d.plan.active) {
-    return `التدريب جاهز (${num(d.plan.active.items)} كلمات) — سلّم الجهاز للطالب للبدء ثم إعادة القراءة.`;
-  }
-  if (stg.idx === 3) {
-    return "أنهى الطالب التدريب — سلّمه الجهاز الآن لإعادة القراءة وقياس التحسّن.";
-  }
-  if (stg.idx === 4) {
-    return "نتيجة إعادة القراءة جاهزة — افتح التقرير لحسم القرار التربوي التالي.";
-  }
-  if (topErr) {
-    const label = CODE[topErr.code] || topErr.code;
-    return `أكثر خطأ مؤكَّد: ${label} — يُنصح بتدريب قصير من كلمات الطالب نفسها ثم إعادة القراءة.`;
-  }
-  return "قراءة مستقرة حالياً — استمر بمتابعة القراءة القصيرة الدورية وتحديث التقييم عند الحاجة.";
-}
-
 export function Profile({ code }) {
   const [d, err, reload] = useLoad(`/api/students/${code}/summary`, [code]);
   const [skills] = useLoad(`/api/student/${code}`, [code]);
@@ -170,16 +146,15 @@ export function Profile({ code }) {
         <div class="card empty-profile" data-sec="empty-profile">
           <div class="row" data-sec="screening" style="justify-content:center;gap:8px">
             <PriorityTag screening={scr} />
-            {scr.sensory_alert && <span class="tag a">تحقق من السمع والبصر</span>}
+            {scr.sensory_alert && <span class="tag a">السمع والبصر</span>}
           </div>
-          <h3>لم يُجرَ تقييم قراءة بعد</h3>
-          <p class="muted">ابدأ بأول قياس (الحروف أو قراءة نص قصير) لتظهر خريطة المهارات وخطة التدريب.</p>
+          <h3>لا تقييم بعد</h3>
           <div class="row" style="justify-content:center;gap:10px;margin-top:4px">
             {me.consent
               ? <a class="btn g lg" href={`#/assess/${code}`}><Icon n="play" s={18} /> ابدأ التقييم الأول</a>
               : <button class="btn g lg" disabled title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={18} /> ابدأ التقييم الأول</button>}
             <button type="button" class="btn" onClick={() => setEditIntake(!editIntake)}>
-              {editIntake ? "إغلاق بطاقة البداية" : "بطاقة البداية"}
+              {editIntake ? "إغلاق" : "بطاقة البداية"}
             </button>
           </div>
           {editIntake && (
@@ -219,14 +194,10 @@ export function Profile({ code }) {
               </div>
             )}
             <div class="scroll"><MeasureTable pr={pr} /></div>
-            <div class="action-tip" data-sec="practical-step">
-              <b>الخطوة العملية الآن</b>
-              <span>{practicalStepLine(d, stg, confirmedErrors)}</span>
-            </div>
           </div>
 
           <div class="card radar-card">
-            <div class="row"><h3 class="sec">خريطة المهارات</h3><span class="muted sp" style="font-size:.78rem">من الأخطاء المؤكَّدة</span></div>
+            <div class="row"><h3 class="sec">خريطة المهارات</h3></div>
             <div class="radar-wrap">
               {skills ? <SkillRadar skills={skills.skills} /> : <Skeleton rows={2} />}
             </div>
@@ -269,7 +240,7 @@ export function Profile({ code }) {
       {tab === "err" && (
         <div class="card scroll" data-sec="errors" role="tabpanel" style="padding:6px 14px">
           {confirmedErrors.length === 0 ? (
-            <div class="muted" style="padding:12px 0">لا أخطاء مؤكَّدة بعد — تظهر هنا بعد مراجعة القراءة أو الحروف.</div>
+            <div class="muted" style="padding:12px 0">لا أخطاء مؤكَّدة بعد</div>
           ) : (
             <table class="tbl">
               <thead><tr><th>نوع الخطأ</th><th>التكرار</th><th>أبرز الكلمات</th></tr></thead>

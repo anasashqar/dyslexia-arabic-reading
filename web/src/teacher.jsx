@@ -29,8 +29,8 @@ export function Assign({ sid }) {
   };
   return (
     <div class="body">
-      <div class="row"><h2>التدريب</h2><span class="tag m">من الأخطاء المؤكَّدة فقط</span></div>
-      {items.length === 0 && <div class="card muted">لا كلمات للتدريب. أكّد خطأً واحداً على الأقل.</div>}
+      <h2>التدريب</h2>
+      {items.length === 0 && <div class="card muted">لا كلمات للتدريب</div>}
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
         {items.map((it) => (
           <label class="chk" key={it.item_id}><input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => toggle(it.item_id)} /><b style="font-size:1.2rem">{it.target_display || it.target}</b><span class="tag m">{CODE[codeOf(it)]}</span></label>

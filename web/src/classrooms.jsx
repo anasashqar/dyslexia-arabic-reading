@@ -77,8 +77,7 @@ export function Classrooms() {
 
       {rooms.length === 0 && !adding && (
         <div class="card empty">
-          <b>لا صفوف مضافة بعد</b>
-          <span class="muted">أضف صفك الأول (مثل: الثاني أ) لتنظيم طلابك.</span>
+          <b>لا صفوف بعد</b>
           <button type="button" class="btn g" onClick={() => setAdding(true)}><Icon n="plus" s={18} /> صف جديد</button>
         </div>
       )}
@@ -119,8 +118,8 @@ export function Classrooms() {
 
       {unassigned > 0 && (
         <div class="card row" style="padding:10px 14px">
-          <span class="muted">يوجد {num(unassigned)} {unassigned === 1 ? "طالب" : "طلاب"} غير مرتبطين بصف محدد.</span>
-          <a class="link sp" href="#/students/all">عرض كل الطلاب</a>
+          <span class="muted">{num(unassigned)} بدون صف</span>
+          <a class="link sp" href="#/students/all">الكل</a>
         </div>
       )}
     </div>

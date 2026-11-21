@@ -282,15 +282,15 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
 }
 .land-center h1 { font-size: 2.2rem; line-height: 1.26; font-weight: 800; }
 .land-center h1 em { font-style: normal; color: var(--green); }
-.land-lead { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.65; }
 .loop-strip {
   width: 100%;
+  max-width: 620px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 12px 18px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .loop-cell {
@@ -1061,18 +1061,6 @@ a.dec .who { font-size: 1.08rem; min-width: 108px; }
   padding: 0;
 }
 .edit-ico:hover { background: var(--mint); color: var(--ink); }
-.action-tip {
-  margin-top: auto;
-  background: var(--mint);
-  border: 1px solid #cfe0b4;
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.action-tip b { font-size: 0.84rem; color: var(--green-ink); }
-.action-tip span { font-size: 0.88rem; color: var(--ink); }
 .word-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .prog-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 720px) { .prog-strip { grid-template-columns: minmax(0, 1fr); } }

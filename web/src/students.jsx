@@ -70,7 +70,7 @@ export function Students({ filter = "all", classroomId = null }) {
           <div class="row stu-bar">
             <div class="search-wrap">
               <Icon n="search" s={16} />
-              <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="ابحث سريعاً باسم الطالب أو الصف..." aria-label="بحث عن طالب" />
+              <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث..." aria-label="بحث عن طالب" />
               {q && <button type="button" class="search-x" aria-label="مسح البحث" onClick={() => setQ("")}>×</button>}
             </div>
             {cid == null && (
@@ -198,40 +198,37 @@ export function NewStudent({ classroomId = null }) {
 
   return (
     <div class="body" style="max-width:640px">
-      <div class="row">
-        <h2>طالب جديد</h2>
-        <span class="tag m sp">مرحلة الكشف المبكر (روضة – الرابع)</span>
-      </div>
+      <h2>طالب جديد</h2>
 
       <div class="card" style="display:flex;flex-direction:column;gap:14px">
         <label>اسم الطالب
-          <input type="text" value={name} maxLength={30} autoComplete="off" placeholder="مثال: محمد" onInput={(e) => setName(e.target.value)} />
+          <input type="text" value={name} maxLength={30} autoComplete="off" onInput={(e) => setName(e.target.value)} />
         </label>
         <div class="grid2">
           {rooms.length > 0 && (
             <label>الصف / الشعبة
               <select value={cid} onChange={(e) => onRoomChange(e.target.value)}>
-                <option value="">بدون صف محدد</option>
-                {rooms.map((c) => <option key={c.id} value={String(c.id)}>{c.name} ({c.grade === "روضة" ? "روضة" : `الصف ${c.grade}`})</option>)}
+                <option value="">بدون صف</option>
+                {rooms.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
               </select>
             </label>
           )}
-          <label>المرحلة الدراسية
+          <label>المرحلة
             <select value={grade} onChange={(e) => setGrade(e.target.value)}>
-              {GRADES.map((g) => <option key={g} value={g}>{g === "روضة" ? "روضة (تمهيدي)" : `الصف ${g} الابتدائي`}</option>)}
+              {GRADES.map((g) => <option key={g} value={g}>{g === "روضة" ? "روضة" : `الصف ${g}`}</option>)}
             </select>
           </label>
-          <label>العمر (اختياري)
-            <input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} placeholder="6 – 9 سنوات" />
+          <label>العمر
+            <input type="number" min="4" max="16" value={age} onInput={(e) => setAge(e.target.value)} aria-invalid={bad} />
             {bad && <span style="color:var(--amber);font-size:.85rem">بين 4 و16</span>}
           </label>
         </div>
-        <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر على التسجيل والمتابعة</span></label>
-        {!isDemo && <Fold label="خيارات البحث"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث وتدريب النماذج</span></label></Fold>}
+        <label class="chk"><input type="checkbox" checked={agreed} onChange={(e) => setOk(e.target.checked)} /><span>موافقة ولي الأمر</span></label>
+        {!isDemo && <Fold label="خيارات البحث"><label class="chk"><input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} /><span>استخدام مجهول للبحث</span></label></Fold>}
       </div>
 
       <div class="card" style="padding:12px 16px">
-        <Fold label="بطاقة البداية (اختياري — اللهجة وفحص السمع والبصر)">
+        <Fold label="بطاقة البداية">
           <div style="margin-top:10px">
             <IntakeFields value={intake} onChange={setIntake} />
           </div>

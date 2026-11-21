@@ -127,36 +127,12 @@ export function AdminData() {
 }
 
 const PLAIN_DISCLOSURE = [
-  {
-    match: "ctc-forced-aligner",
-    title: "تحديد توقيت الكلمات في الصوت",
-    desc: "يطابق تسجيل الطفل مع نص القراءة ليحدد موضع كل كلمة ويلتقط الكلمات المتعثَّر فيها، ويبقى القرار النهائي للمعلم دائماً.",
-  },
-  {
-    match: "Silero",
-    title: "عزل فترات الصمت والتردد",
-    desc: "يميّز بين التوقف الصامت والكلام أثناء القراءة لرصد التردد أو المحاولات المتكررة وعرضها للمعلم للاستماع والتأكيد.",
-  },
-  {
-    match: "wav2vec2",
-    title: "التعرّف على أصوات الحروف العربية",
-    desc: "يحلّل المقاطع المشتبه بها صوتياً لتقريب ما نطقه الطفل ومساعدة المعلم على مراجعته بسرعة، دون إصدار حكم تلقائي.",
-  },
-  {
-    match: "arabic-diacritizer",
-    title: "تشكيل النص وتيسير القراءة",
-    desc: "يضيف التشكيل المناسب على الكلمات الصعبة لتسهيل التدريب، مع إمكانية تعديل التشكيل يدوياً من قِبل المعلم.",
-  },
-  {
-    match: "BKT",
-    title: "تتبع تقدّم المهارات",
-    desc: "يقدّر مستوى إتقان كل مهارة قرائية اعتماداً على الأخطاء التي يؤكدها المعلم فقط، وليس على تنبؤات النظام الآلية.",
-  },
-  {
-    match: "ffmpeg",
-    title: "تجهيز الصوت وتوحيد جودته",
-    desc: "يحوّل تسجيل الميكروفون من المتصفح إلى صيغة صوتية واضحة وموحدة لتسهيل الاستماع والتحليل.",
-  },
+  { match: "ctc-forced-aligner", title: "محاذاة الكلمات" },
+  { match: "Silero", title: "كشف الصمت والتردد" },
+  { match: "wav2vec2", title: "تحليل الأصوات" },
+  { match: "arabic-diacritizer", title: "التشكيل الآلي" },
+  { match: "BKT", title: "تتبع المهارات" },
+  { match: "ffmpeg", title: "تجهيز الصوت" },
 ];
 
 export function AdminDisclosure({ onReset }) {
@@ -166,17 +142,14 @@ export function AdminDisclosure({ onReset }) {
     .filter((m) => !/camel|areta/i.test(m.name || ""))
     .map((m) => {
       const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
-      return {
-        title: plain ? plain.title : m.role,
-        tech: m.name,
-      };
+      return { title: plain ? plain.title : m.role, tech: m.name };
     });
 
   const clearDemo = async () => {
     try {
       await api("/api/reset", { method: "POST", body: {} });
       clearLocalRooms();
-      ok("تم مسح البيانات التجريبية");
+      ok("تم المسح");
       refreshDecisions();
       go("home");
       if (onReset) onReset();
@@ -184,16 +157,14 @@ export function AdminDisclosure({ onReset }) {
   };
 
   return (
-    <div class="body" style="max-width:720px">
-      <h2>عن نبرة</h2>
-      <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <p style="margin:0">أداة مساعدة بيد مربي الصف لمتابعة دقة وطلاقة القراءة العربية وتوليد تدريب قصير من كلمات الطالب نفسه.</p>
-        <span class="muted" style="font-size:0.86rem">القرار التربوي بيد المعلم دائماً — لا تشخيص ولا علاج.</span>
+    <div class="body" style="max-width:680px">
+      <div class="row">
+        <h2>عن نبرة</h2>
+        <span class="tag m sp">للمعلم — بلا ادعاء تشخيصي</span>
       </div>
 
       {items.length > 0 && (
-        <div class="card" style="padding:8px 14px">
-          <div class="muted" style="font-size:0.82rem;font-weight:700;padding:4px 0 6px">التقنيات والمكتبات المستخدمة</div>
+        <div class="card" style="padding:6px 14px">
           <table class="tbl">
             <tbody>
               {items.map((it) => (
@@ -209,10 +180,10 @@ export function AdminDisclosure({ onReset }) {
 
       {isDemo && (
         <div class="card row" style="padding:10px 14px">
-          <span class="muted" style="font-size:0.88rem">إعادة المساحة التجريبية لحالة البداية</span>
+          <b>البيانات التجريبية</b>
           <span class="sp">
             <ConfirmBtn class="btn sm" confirmLabel="تأكيد المسح؟" onConfirm={clearDemo}>
-              <Icon n="trash" s={15} /> مسح البيانات
+              <Icon n="trash" s={15} /> مسح
             </ConfirmBtn>
           </span>
         </div>

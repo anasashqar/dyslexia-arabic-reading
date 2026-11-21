@@ -186,10 +186,9 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   };
 
   return (
-    <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← كلمات جديدة ← القراءة"}>
+    <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← إعادة القراءة"}>
       <div class="calm-board" data-sec="transfer-check">
-        <h2 class="center">تحدي 3 كلمات جديدة</h2>
-        <div class="muted" style="font-size:0.9rem;text-align:center">يقرأ الطفل الكلمات الجديدة، ويؤشّر المعلم بنقرة واحدة</div>
+        <h2 class="center">كلمات جديدة</h2>
         <div class="transfer-grid">
           {words.map((w) => {
             const v = marks[w.word_id];
@@ -285,7 +284,7 @@ function Drill({ s, name, sid, lock, onFinish }) {
   const gap = it.sentence_word_index;
 
   return (
-    <ChildChrome name={name} lock={lock} steps={pr.kind === "letter_drill" ? "تدريب الحروف ← كلمات جديدة" : "التدريب ← كلمات جديدة ← القراءة"}>
+    <ChildChrome name={name} lock={lock} steps={pr.kind === "letter_drill" ? "تدريب الحروف" : "التدريب ← إعادة القراءة"}>
       <div class="calm-board">
         <div class="dots" aria-hidden="true">{items.map((_, k) => <i class={k <= i ? "on" : ""} />)}</div>
         {wrong.length > 0 && !okAns && <Art n="mascot-help" w={92} />}
@@ -389,7 +388,7 @@ export default function Child({ s, onExit }) {
 
   if (screen === "welcome") {
     const empty = st.mode === "read" && !st.text;
-    const stepsText = st.mode === "practice" ? "التدريب ← كلمات جديدة ← القراءة" : st.mode === "letter_drill" ? "تدريب الحروف" : "";
+    const stepsText = st.mode === "practice" ? "التدريب ← إعادة القراءة" : st.mode === "letter_drill" ? "تدريب الحروف" : "";
     return (
       <ChildChrome name={st.name} lock={lock} steps={stepsText}>
         <div class="calm-board" style="padding:32px 24px">
