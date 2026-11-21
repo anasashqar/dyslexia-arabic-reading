@@ -82,10 +82,8 @@ export function Home() {
                   <a class="dec" href={it.target} key={`${it.type}:${it.session_id}`} data-type={it.type}>
                     <Who code={it.student_id} name={it.name} />
                     <span class={`tag ${it.type === "result" ? "" : "a"}`}>{LABEL[it.type]}</span>
-                    {(it.count > 0 || it.type === "result") && <span class="tag m" title={HINT[it.type]}>{it.type === "result" ? `${num(it.count)}/${num(it.total)}` : num(it.count)}</span>}
-                    {it.data_origin === "demo" && <span class="tag p">بالغ / تجريبي</span>}
-                    <span class="muted sp" style="font-size:0.85rem">{ago(it.ts)}</span>
-                    <Icon n="next" s={18} />
+                    <span class="muted sp" style="font-size:0.84rem">{ago(it.ts)}</span>
+                    <Icon n="next" s={16} />
                   </a>
                 ))}
               </div>

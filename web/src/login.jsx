@@ -2,13 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session } from "./api.js";
 import { Art, Btn, Icon, toast } from "./ui.jsx";
 
-// Calm, minimal teacher-first landing page (3-step concise loop, zero clutter).
-const STEPS = [
-  ["1", "اقرأ وراجع"],
-  ["2", "تدرّب"],
-  ["3", "أعِد القراءة"],
-];
-
+// Calm, clutter-free landing page: mascot + one headline + one subtle subline + primary action + subtle pattern.
 export default function Login({ onDone, signedIn = false }) {
   const slot = useRef(null);
   const [cfg, setCfg] = useState(null);
@@ -52,7 +46,9 @@ export default function Login({ onDone, signedIn = false }) {
 
       <main class="land-main">
         <section class="land-center">
+          <Art n="mascot-hello" w={116} />
           <h1>من قراءة الطالب إلى <em>قرار مربي الصف</em></h1>
+          <p class="land-lead">رصد صوتي لأخطاء القراءة، تأكيد بنقرة، وتدريب قصير من كلمات الطالب.</p>
           <div class="row" style="justify-content:center;gap:10px;margin-top:8px">
             {signedIn ? (
               <a class="btn g lg" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
@@ -66,16 +62,6 @@ export default function Login({ onDone, signedIn = false }) {
             )}
           </div>
         </section>
-
-        <div class="loop-strip" aria-label="خطوات العمل">
-          {STEPS.map(([n, t], i) => (
-            <div class="loop-cell" key={n}>
-              <span class="loop-n">{n}</span>
-              <b>{t}</b>
-              {i < STEPS.length - 1 && <span class="loop-arr" aria-hidden="true">←</span>}
-            </div>
-          ))}
-        </div>
       </main>
 
       <footer class="land-foot">

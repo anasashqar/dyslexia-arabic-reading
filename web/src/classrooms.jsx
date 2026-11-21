@@ -40,8 +40,8 @@ export function Classrooms() {
 
   const statsOf = (cid) => {
     const mine = students.filter((s) => Number(s.classroom_id) === Number(cid));
-    const tier = (t) => mine.filter((s) => (s.screening || {}).tier === t).length;
-    return { total: mine.length, priority: tier("priority"), watch: tier("watch"), unmeasured: tier("unmeasured") };
+    const need = mine.filter((s) => ["priority", "watch"].includes((s.screening || {}).tier)).length;
+    return { total: mine.length, need };
   };
 
   const unassigned = students.filter((s) => s.classroom_id == null).length;
@@ -91,24 +91,14 @@ export function Classrooms() {
                 onClick={(e) => { if (!e.target.closest("button,a")) go(`classroom/${c.id}`); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.target.closest("button,a")) go(`classroom/${c.id}`); }}>
                 <div class="row">
-                  <h3 class="sec" style="font-size:1.12rem">{c.name}</h3>
-                  <span class="tag m sp">{c.grade === "روضة" ? "روضة" : `الصف ${c.grade}`}</span>
-                </div>
-                <div class="class-count">
-                  <b>{num(st.total)}</b>
-                  <span class="muted">{st.total === 1 ? "طالب" : "طلاب"}</span>
-                </div>
-                <div class="row" style="gap:6px;flex-wrap:wrap">
-                  {st.priority > 0 && <span class="tag p">أولوية {num(st.priority)}</span>}
-                  {st.watch > 0 && <span class="tag a">دعم صفي {num(st.watch)}</span>}
-                  {st.unmeasured > 0 && <span class="tag m">لم يُقَس {num(st.unmeasured)}</span>}
-                  {st.total > 0 && st.priority === 0 && st.watch === 0 && st.unmeasured === 0 && <span class="tag">متابعة مستقرة</span>}
-                </div>
-                <div class="row class-foot">
-                  <a class="link" href={`#/classroom/${c.id}`}>فتح الطلاب <Icon n="next" s={14} /></a>
+                  <h3 class="sec" style="font-size:1.15rem">{c.name}</h3>
                   <span class="sp" onClick={(e) => e.stopPropagation()}>
-                    <ConfirmBtn class="link muted" confirmLabel="تأكيد الحذف؟" onConfirm={() => remove(c.id)}>حذف</ConfirmBtn>
+                    <ConfirmBtn class="link muted" confirmLabel="تأكيد؟" onConfirm={() => remove(c.id)}>حذف</ConfirmBtn>
                   </span>
+                </div>
+                <div class="row" style="gap:10px;margin-top:4px">
+                  <span class="class-count"><b>{num(st.total)}</b> <span class="muted">{st.total === 1 ? "طالب" : "طلاب"}</span></span>
+                  {st.need > 0 && <span class="tag a sp">{num(st.need)} للمتابعة</span>}
                 </div>
               </div>
             );
