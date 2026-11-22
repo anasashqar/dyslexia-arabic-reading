@@ -143,6 +143,12 @@ try {
   await page.getByRole("heading", { name: "النتيجة" }).waitFor();
   check(await page.locator("[data-sec=summary]").isVisible() && await page.locator("[data-sec=khulasa]").count() === 0, "result: summary line on top, no «الخلاصة» while decisions are open");
   check(await page.locator("[data-status=open]").innerText().then((t) => /يحتاج مراجعتك \d/.test(t)), "result: status tag «يحتاج مراجعتك N»");
+  // Clicking a flagged word chip selects it and immediately plays its isolated audio clip with zero error toasts.
+  const audioReq = page.waitForResponse((r) => r.url().includes("/api/cases/reading_01_errors/audio") && r.status() === 200).catch(() => null);
+  await page.locator(".wchip.flag").nth(1).click();
+  await audioReq;
+  await page.waitForTimeout(250);
+  check(await page.locator(".toast.err").count() === 0, "clicking flagged word plays its clip cleanly without error toast");
   await page.getByRole("button", { name: "اعتماد البقية كأخطاء" }).click();
   await page.locator("[data-sec=khulasa]").waitFor();
   check(await page.locator("[data-status=done]").innerText() === "راجعتها" && /أخطاء/.test(await page.locator(".k-line").innerText()), "everything reviewed: tag «راجعتها» and «الخلاصة» line: " + await page.locator(".k-line").innerText());

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session as authSession } from "../../lib/api.js";
-import { playClip, stopClip } from "../../lib/player.js";
+import { playClip, preloadClip, stopClip } from "../../lib/player.js";
 import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
 
@@ -8,11 +8,19 @@ import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skel
 
 function usePlayer() {
   const [playing, setPlaying] = useState(false);
+  const seqRef = useRef(0);
   useEffect(() => stopClip, []);
   const play = (url, start, end) => {
+    const id = ++seqRef.current;
     setPlaying(true);
-    playClip(url, start, end).then(() => setPlaying(false))
-      .catch(() => { setPlaying(false); toast("لا يوجد تسجيل", true); });
+    playClip(url, start, end)
+      .then(() => { if (seqRef.current === id) setPlaying(false); })
+      .catch(() => {
+        if (seqRef.current === id) {
+          setPlaying(false);
+          toast(url ? "تعذّر تشغيل المقطع" : "لا يوجد تسجيل", true);
+        }
+      });
   };
   return [playing, play];
 }
@@ -131,6 +139,10 @@ export function Review({ sid }) {
   const diags = res ? (res.diagnostics || []) : [];
   const cur = diags[sel];
 
+  useEffect(() => {
+    if (res && res.audio_url) preloadClip(res.audio_url);
+  }, [res && res.audio_url]);
+
   const persist = async (nextDec = dec, nextCodes = codes, nextMissed = missed, nextComplete = complete) => {
     if (!res) return null;
     const idx = [...new Set([...Object.keys(nextDec), ...Object.keys(nextCodes)].map(Number))];
@@ -238,9 +250,22 @@ export function Review({ sid }) {
                 const v = d ? dec[d.diag_index] : undefined;
                 const st = d ? (v === undefined ? "flag" : v ? "done" : "no") : "";
                 const isMissed = !d && missed.includes(i);
-                const click = () => (d ? setSel(diags.indexOf(d)) : mm ? toggleMissed(i) : null);
+                const ps = d ? d.play_start : ev.play_start;
+                const pe = d ? d.play_end : ev.play_end;
+                const hasClip = !!res.audio_url && pe > ps;
+                const click = () => {
+                  if (d) {
+                    setSel(diags.indexOf(d));
+                    if (hasClip) play(res.audio_url, ps, pe);
+                  } else if (mm) {
+                    toggleMissed(i);
+                    if (hasClip) play(res.audio_url, ps, pe);
+                  } else if (hasClip) {
+                    play(res.audio_url, ps, pe);
+                  }
+                };
                 return (
-                  <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm ? 0 : -1}>
+                  <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm || hasClip ? 0 : -1} title={hasClip ? "اضغط لسماع الكلمة" : undefined}>
                     {v === true && <Icon n="x" s={14} />}
                     {v === false && <Icon n="chk" s={14} />}
                     {ev.word}
@@ -257,7 +282,8 @@ export function Review({ sid }) {
               tags={cur.dialect_alert ? <span class="tag p">نطق لهجي محتمل</span> : null}
               dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
               band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-              canPlay={!!res.audio_url} onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
+              canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة تجريبية بدون ملف صوتي" : ""}
+              onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
               verdict={dec[cur.diag_index]} onDecide={decide}
               more={<div style="display:flex;flex-direction:column;gap:8px">
                 <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
@@ -324,6 +350,7 @@ export function Letters({ sid }) {
   useEffect(() => {
     if (!data) return;
     setRes(data.session);
+    if (data.session.audio_url) preloadClip(data.session.audio_url);
     if (data.session.items.length) setSel((cur) => (cur != null ? cur : pendingAfter(data.session.items, -1)));
   }, [data]);
   const done = !!res && res.stage === "recorded" && res.summary.pending === 0 && !res.summary.incomplete;
@@ -376,11 +403,16 @@ export function Letters({ sid }) {
             <div class="pane">
               <div class="card">
                 <div class="lgrid" role="group" aria-label="الحروف">
-                  {items.map((x) => (
-                    <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={letterUnread(x) ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index} onClick={() => setSel(x.index)}
-                      title={letterUnread(x) ? "لم يُقرأ" : undefined}
-                      aria-label={`${x.vocalized} ${letterUnread(x) ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
-                  ))}
+                  {items.map((x) => {
+                    const unread = letterUnread(x);
+                    const hasClip = !unread && !!res.audio_url && x.play_end > x.play_start;
+                    return (
+                      <button class={`lcell ${x.band === "low" ? "low" : ""} ${sel === x.index ? "sel" : ""}`} data-s={unread ? "unread" : letterErr(x) ? "err" : "ok"} key={x.index}
+                        onClick={() => { setSel(x.index); if (hasClip) play(res.audio_url, x.play_start, x.play_end); }}
+                        title={unread ? "لم يُقرأ" : hasClip ? "اضغط لسماع الحرف" : undefined}
+                        aria-label={`${x.vocalized} ${unread ? "لم يُقرأ" : letterErr(x) ? "خطأ" : "سليم"}`} aria-pressed={sel === x.index}>{x.vocalized}</button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
