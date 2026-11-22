@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS_DIR = ROOT / "tests"
+FIXTURES_DIR = TESTS_DIR / "fixtures" if (TESTS_DIR / "fixtures" / "demo_cases.json").exists() else TESTS_DIR
 STATIC_DIR = ROOT / "static"
 
 import sys
@@ -170,7 +171,7 @@ def _resave(st: Store, sid: str, session: dict) -> None:
 ADAPTER = TextAdapter()
 LOCAL_ALIGNER = None
 
-with (TESTS_DIR / "demo_cases.json").open("r", encoding="utf-8") as fh:
+with (FIXTURES_DIR / "demo_cases.json").open("r", encoding="utf-8") as fh:
     DEMO_DATA = json.load(fh)
 
 
@@ -606,7 +607,7 @@ def get_case_audio(case_id: str) -> FileResponse:
     case = next((c for c in DEMO_DATA["cases"] if c["id"] == case_id), None)
     if case is None:
         raise HTTPException(status_code=404, detail="Case not found")
-    path = TESTS_DIR / case["audio_file"]
+    path = FIXTURES_DIR / case["audio_file"]
     if not path.exists():
         raise HTTPException(status_code=404, detail="Audio missing")
     return FileResponse(path, media_type="audio/wav")

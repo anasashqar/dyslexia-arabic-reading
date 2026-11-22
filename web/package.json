@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test:e2e": "node e2e/ui_flow.mjs",
+    "test:live": "node e2e/live_check.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-bhaijaan-2": "^5.2.0",

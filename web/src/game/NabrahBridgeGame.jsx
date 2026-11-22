@@ -2,8 +2,8 @@
 // Supports 7 distinct multisensory mechanics, spaced retrieval on missed words, anti-guessing semantic reveal,
 // oral self-read cue, and optional multi-angle Deep Practice cycle («جولة تعميق»).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { api } from "../api.js";
-import { Icon } from "../ui.jsx";
+import { api } from "../lib/api.js";
+import { Icon } from "../components/ui.jsx";
 import {
   biomeFor,
   gameUrl,

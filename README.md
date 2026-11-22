@@ -23,16 +23,20 @@
 
 ## بنية المستودع (Repository Structure)
 
+التفصيل المعماري الكامل في [`docs/architecture.md`](docs/architecture.md).
+
 | المسار | الدور |
 |---|---|
-| `core/` | النواة التحليلية والتربوية (Python): محاذاة الصوت وكشف الوقفات (`aligner.py`)، تحليل الفونيمات والـ G2P/GOP (`phonetics.py`)، تنقيح النمط الثابت للمتحدث (`refine.py`)، تصنيف الأخطاء والرموز الثمانية (`skills.py`)، شبكة الحروف (`letters.py`)، التشكيل والتكييف النصي (`adapter.py`)، مولّد التدريب وكلمات الانتقال (`practice.py`)، المنهج والفهم القرائي (`curriculum.py`)، تتبّع الإتقان البايزي BKT (`tracker.py`)، المصنّف المدمج (`classifier.py`)، التقييم الدقيق (`evaluation.py`)، التلخيص والأولوية (`summary.py`، `intake.py`)، التخزين المعزول بـ SQLite (`storage.py`)، المصادقة (`auth.py`)، والمزامنة السحابية (`hf_sync.py`). |
+| `core/` | النواة التحليلية والتربوية (Python): محاذاة الصوت والفونيمات والتنقيح (`aligner.py`، `phonetics.py`، `refine.py`)، تصنيف الأخطاء والحروف (`skills.py`، `letters.py`)، التشكيل والمنهج والتدريب (`adapter.py`، `curriculum.py`، `practice.py`)، التتبّع والتقييم (`tracker.py`، `classifier.py`، `evaluation.py`، `summary.py`، `intake.py`)، والتخزين والمصادقة والمزامنة (`storage.py`، `auth.py`، `hf_sync.py`). |
 | `server/` | خادم FastAPI (`app.py`) ونقطة دخول Hugging Face Docker Space (`hf_entry.py`). |
-| `web/` | واجهة الويب المبنية بـ Preact + Vite (`src/` للمعلم والطفل والإدارة، `src/game/` للعبة التدريب المدمجة، `public/art/` للأصول الثابتة المنسوخة عند البناء، واختبارات المتصفح `ui_flow.mjs` / `live_check.mjs`). |
-| `static/` | مخرجات بناء Vite الجاهزة للنشر على Cloudflare Pages وخادم FastAPI (`/static`)، إضافةً إلى أصول اللعبة والخطوط المضمّنة (`IBM Plex Sans Arabic`، `Baloo Bhaijaan 2`) وعينات العرض التجريبي (`demo/`). |
-| `scripts/` | أداة تجميع حزمة النشر لـ Hugging Face Space (`build_space.py`) وقالب الحاوية (`space_template/Dockerfile`، `bake_models.py`). |
-| `tests/` | الاختبارات الآلية الشاملة للوحدة والخادم والتقييم الصوتي، وبروتوكول التسجيل (`recording_protocol.md`) وعينات اختبار البالغ التجريبية (`reading_01..03.wav`). |
-| `docs/` | الإطار العلمي (`framework.md`)، مفهوم المنتج (`system_concept.md`)، ومواد التصميم المرجعية (`phase0/`). |
-| `colab/` و`notebooks/` | دفاتر تجارب بحثية لتقييم وتكييف النماذج الصوتية على GPU (غير مطلوبة لتشغيل التطبيق). |
+| `web/` | واجهة الويب بـ Preact + Vite: `src/pages/` (الدخول، المعلم، الطفل، الإدارة)، `src/components/`، `src/lib/`، `src/styles/`، `src/game/` (لعبة «جسر نبرة»)، `public/art/`، واختبارات المتصفح `e2e/`. |
+| `static/` | مخرجات بناء Vite الجاهزة للنشر على Cloudflare Pages وخادم FastAPI (`/static`)، إضافةً إلى أصول اللعبة (`art/game/`) والخطوط المضمّنة (`IBM Plex Sans Arabic`، `Baloo Bhaijaan 2`). |
+| `scripts/` | تجميع حزمة النشر لـ Hugging Face Space (`build_space.py` و`space_template/`)، مشغّل الاختبارات الموحّد (`run_tests.py`)، وأدوات سطر الأوامر الميدانية (`tools/`). |
+| `tests/` | الاختبارات الآلية الشاملة للوحدة والخادم والتقييم الصوتي والمزامنة (`test_*.py`)، وعينات الاختبار الثابتة (`fixtures/`). |
+| `docs/` | الوثائق الحية: الإطار العلمي (`framework.md`)، مفهوم المنتج (`system_concept.md`)، المعمارية (`architecture.md`)، بروتوكول التسجيل (`recording_protocol.md`)، وأرشيف المراحل التصميمية (`archive/`). |
+| `submission/` | ملفات التقديم الرسمية لجائزة الابتكار ADC 2026 (`submission_draft.md`، قائمة التحقق، والعرض التقديمي). |
+| `notebooks/` | دفاتر تجارب بحثية لتقييم وتكييف النماذج الصوتية على GPU (غير مطلوبة لتشغيل التطبيق). |
+| الجذر | ملفات التهيئة القياسية: `requirements.txt`، `pyproject.toml`، `.env.example`، `HANDOFF.md`، و`README.md`. |
 
 ---
 
@@ -40,7 +44,7 @@
 
 ### 1. الخادم الخلفي (FastAPI)
 
-من جذر المشروع `dyslexia/` (على Windows PowerShell):
+انسخ `.env.example` للاطلاع على جميع المتغيرات المدعومة، ثم شغّل من جذر المشروع `dyslexia/` (على Windows PowerShell):
 
 ```powershell
 $env:PYTHONUTF8='1'
@@ -49,43 +53,38 @@ $env:OMP_NUM_THREADS='1'
 .\.venv\Scripts\python.exe -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
 
-- متغيرات بيئة اختيارية:
-  - `ENABLE_LOCAL_ALIGNER=1`: تفعيل التحليل الصوتي محلياً (يحمّل نماذج PyTorch/Transformers).
-  - `DYSLEXIA_DATA_DIR`: مسار حفظ قواعد بيانات SQLite والتسجيلات (`real/` و`demo/`).
-  - `NABRAH_DEV_AUTH=1`: تفعيل الدخول التجريبي المحلي للاختبارات فقط.
-  - `NABRAH_GOOGLE_CLIENT_ID`، `NABRAH_ADMIN_EMAILS`، `NABRAH_SECRET`: إعدادات المصادقة في الإنتاج.
-
 ### 2. الواجهة الأمامية (Preact + Vite)
 
 ```powershell
 cd web
 npm install
-npm run dev      # تطوير محلي على http://localhost:5173 (يوجّه /api إلى :8000)
-npm run build    # يبني الحزمة إلى ../static
+npm run dev       # تطوير محلي على http://localhost:5173 (يوجّه /api إلى :8000)
+npm run build     # يبني الحزمة إلى ../static
 ```
 
 ---
 
 ## الاختبارات (Test Suite)
 
-### اختبارات Python (النواة والخادم والتقييم والمزامنة)
+### تشغيل جميع اختبارات Python بأمر واحد
 
 ```powershell
-$env:PYTHONUTF8='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
-.\.venv\Scripts\python.exe tests/test_core_local.py
-.\.venv\Scripts\python.exe tests/test_phonetics.py
-.\.venv\Scripts\python.exe tests/test_refine.py
-.\.venv\Scripts\python.exe tests/test_evaluation.py
-.\.venv\Scripts\python.exe tests/test_hf_sync.py
-.\.venv\Scripts\python.exe tests/test_server_e2e.py
+.\.venv\Scripts\python.exe scripts/run_tests.py
 ```
 
-### التحقق من بناء الواجهة ومسار المتصفح
+أو شاملة اختبار المتصفح الحقيقي (Edge / Playwright):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_tests.py --e2e
+```
+
+### أوامر الواجهة والمتصفح مباشرةً
 
 ```powershell
 cd web
-npx vite build --outDir $env:TEMP\nabrah-build-check
-node ui_flow.mjs
+npm run build
+npm run test:e2e
+npm run test:live -- https://nabrah.pages.dev
 ```
 
 ---
@@ -105,6 +104,6 @@ node ui_flow.mjs
 
 ## الإفصاح عن النماذج والمكتبات الخارجية
 
-- **الصوت والمحاذاة:** `ctc-forced-aligner` (MMS-300M)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr`، و`ffmpeg`.
+- **الصوت والمحاذاة:** `ctc-forced-aligner` (MMS-300M)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr` (ونموذج الأطفال المكيّف `anasashqar/nabrah-ph-kids`)، و`ffmpeg`.
 - **اللغة العربية والتتبّع:** `arabic-diacritizer`، `CAMeL Tools` / `ARETA` (المرجع اللغوي)، ونموذج تتبّع المعرفة البايزي `BKT` (Corbett & Anderson, 1994).
 - **الواجهة والنطق المرجعي:** `FastAPI` / `Uvicorn`، `Preact` / `Vite`، خطوط `IBM Plex Sans Arabic` و`Baloo Bhaijaan 2` المضمّنة محلياً، وحزمة نطق عربي مرجعي (`ar-KW-NouraNeural`) قابلة للاستبدال بتسجيلات بشرية دون تعديل الشيفرة.

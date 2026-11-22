@@ -33,10 +33,12 @@ def build(out: Path = OUT, code: Path = CODE, version: str = "dev") -> Path:
     (out / "Dockerfile").write_text(df, encoding="utf-8")
     for d in ("core", "server", "static"):
         shutil.copytree(ROOT / d, code / d, ignore=IGNORE)
-    (code / "tests").mkdir()
-    shutil.copy2(ROOT / "tests" / "demo_cases.json", code / "tests" / "demo_cases.json")
-    for wav in sorted((ROOT / "tests").glob("reading_0*.wav")):
-        shutil.copy2(wav, code / "tests" / wav.name)
+    fixtures_out = code / "tests" / "fixtures"
+    fixtures_out.mkdir(parents=True)
+    fixtures_src = ROOT / "tests" / "fixtures"
+    shutil.copy2(fixtures_src / "demo_cases.json", fixtures_out / "demo_cases.json")
+    for wav in sorted(fixtures_src.glob("reading_0*.wav")):
+        shutil.copy2(wav, fixtures_out / wav.name)
     return out
 
 

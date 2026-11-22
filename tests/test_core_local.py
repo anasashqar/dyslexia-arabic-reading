@@ -216,7 +216,7 @@ def test_classifier_smoke() -> None:
     import json
     import numpy as np
 
-    with (ROOT / "tests" / "demo_cases.json").open("r", encoding="utf-8") as fh:
+    with (ROOT / "tests" / "fixtures" / "demo_cases.json").open("r", encoding="utf-8") as fh:
         cases = json.load(fh)["cases"]
     feats = []
     labels = []
