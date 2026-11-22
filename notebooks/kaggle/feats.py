@@ -16,9 +16,9 @@ def word_feats(e):
     ph = e.get("ph") or {}
     g = [v for v in (ph.get("gop") or []) if v is not None]
     return {"word": e["word"], "status": e["status"], "flags": e.get("flags"), "score": e.get("score"),
-            "gop": g, "gop_mean": ph.get("gop_mean"), "gop_min": min(g) if g else None,
+            "gop": g, "gop_mean": ph.get("gop_mean"), "gop_min": ph.get("gop_body_min", min(g) if g else None),
             "kind": ph.get("kind"), "band": ph.get("band"), "strength": ph.get("strength"),
-            "ops": [(o.get("op"), o.get("kind"), o.get("exp"), o.get("obs")) for o in ph.get("ops") or []]}
+            "ops": [(o.get("op"), o.get("kind"), o.get("exp"), o.get("obs"), bool(o.get("lenient"))) for o in ph.get("ops") or []]}
 
 TEXT = "ذهب سالم إلى المدرسة صباحا وحمل معه كتاب العلوم وقلما أزرق"
 adult = {}

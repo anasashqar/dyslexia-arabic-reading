@@ -204,12 +204,12 @@ json.dump({"calib_speakers": hold}, open(OUT + "/calib_speakers.json", "w"))
 tr = [i for i in items if i["spk"] not in set(hold) and not i["wrong"]] + abj
 log("final C: train clips", len(tr), "| held-out children", len(hold))
 m = finetune(tr, epochs=EPOCHS)
-save_dir = OUT + "/nabrah-ph-kids"
+save_dir = os.environ.get("NABRAH_SAVE") or OUT + "/nabrah-ph-kids"
 m.half().save_pretrained(save_dir); proc.save_pretrained(save_dir)
 json.dump({"base_model": MID, "train": "ASMDD correct words (80% children) + Abjad-Kids 86 classes", "epochs": EPOCHS,
            "calib_speakers": hold}, open(save_dir + "/nabrah_training.json", "w"), indent=1)
 log("saved", save_dir)
-tok = os.environ.get("HF_TOKEN")
+tok = os.environ.get("HF_TOKEN") if not os.environ.get("NABRAH_SAVE") else None
 if tok:
     from huggingface_hub import HfApi
     api = HfApi(token=tok); repo = api.whoami()["name"] + "/nabrah-ph-kids"

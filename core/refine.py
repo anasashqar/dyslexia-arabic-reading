@@ -116,11 +116,15 @@ def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[
         # + any-op rule that flagged 93% of children's correct words (ASMDD full pipeline).
         gm = ph.get("gop_mean")
         if gm is not None and GOP_MEAN_BAD is not None:  # None = rule off (A/B comparison)
-            gl = [g for g in ph.get("gop") or [] if g is not None]
+            gmin = ph.get("gop_body_min")
+            if gmin is None:
+                gl = [g for g in ph.get("gop") or [] if g is not None]
+                gmin = min(gl) if gl else None
             strong = ph.get("band") == "high" and any(
-                o.get("kind") in ("consonant", "mixed") or o.get("op") in ("swap", "del") for o in ph.get("ops", []) or []
+                (o.get("kind") in ("consonant", "mixed") or o.get("op") in ("swap", "del")) and not o.get("lenient")
+                for o in ph.get("ops", []) or []
             )
-            bad = gm < GOP_MEAN_BAD or (strong and bool(gl) and min(gl) < GOP_MIN_STRONG)
+            bad = gm < GOP_MEAN_BAD or (strong and gmin is not None and gmin < GOP_MIN_STRONG)
             acc_flag = any(f in ("omitted", "low_alignment_score") or f.startswith("phoneme_") for f in flags)
             if e["status"] in ("omitted", "mismatch_or_disfluent") and acc_flag and not bad:
                 e["status"] = "ok"

@@ -741,6 +741,35 @@ def analyze_word_lp(lp: np.ndarray, vocalized_word: str, tashkeel_source: str = 
     return res
 
 
+_ARTICLE_RE = re.compile(r"^(?:[وفبك]?ال|لل)")
+
+
+def lenient_indices(word: str, expected: Sequence[str]) -> List[int]:
+    """Expected-token indices left out of the word-quality judgement: the hamzat al-wasl ("<" + vowel at a
+    bare-alif start) and the lam of the definite article before moon letters. Children and dialects realise
+    them variably ("el-", "il-", dropped) and they carry no decoding difficulty of interest; on ASMDD the
+    article lam alone was the most frequent phoneme in false alarms on correctly read words."""
+    bare = strip_marks(word)
+    toks = list(expected)
+    if not toks or bare == "الله":
+        return []
+    idx: List[int] = []
+    i = 0
+    if bare.startswith("ا") and toks[0] == "<":
+        idx += [0, 1] if len(toks) > 1 and toks[1] in VOWELS | {WILDCARD} else [0]
+        i = len(idx)
+    if _ARTICLE_RE.match(bare):
+        start = i + (1 if bare.startswith("لل") or bare[0] in "وفبك" else 0)
+        for j in range(start, min(start + 3, len(toks))):
+            if toks[j] == "l":
+                idx.append(j)
+                break
+            if toks[j] not in VOWELS:
+                if j > start or bare[0] not in "وفبكل":
+                    break  # sun letter (assimilated lam) or no article lam in this rendering
+    return sorted(set(idx))
+
+
 def align_passage(lp: np.ndarray, vocalized_words: Sequence[str],
                   strict_final_vowel: bool = False) -> List[Optional[Tuple[int, int]]]:
     """Forced alignment of the whole passage on the phoneme model (alternative to MMS boundaries).

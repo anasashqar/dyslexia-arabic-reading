@@ -338,9 +338,17 @@ class ReadingAligner:
                 if r is not None:
                     ph_res = r.as_dict()
                     ph_res["tashkeel_source"] = tashkeel_source
-                    g = [v for v in r.gop if v is not None]
-                    # whole-word pronunciation quality; calibrated on children (ASMDD) in core.refine
+                    from core.phonetics import lenient_indices
+
+                    # word-body pronunciation quality (article lam / hamzat al-wasl left out); calibrated on
+                    # children (ASMDD) in core.refine
+                    skip = set(lenient_indices(voc_words[idx], r.expected))
+                    g = [v for k, v in enumerate(r.gop) if v is not None and k not in skip]
                     ph_res["gop_mean"] = round(sum(g) / len(g), 3) if g else None
+                    ph_res["gop_body_min"] = round(min(g), 3) if g else None
+                    for o in ph_res.get("ops") or []:
+                        if o.get("exp_idx", -1) in skip:
+                            o["lenient"] = True
                     word_ph = ph_res["observed"]
                     if r.kind != "ok" and status == "ok":
                         status = "mismatch_or_disfluent"
