@@ -25,6 +25,11 @@ PATTERN_MIN_SHARE = 0.8
 MIN_PAUSE_THRESHOLD = 0.85
 PAUSE_MEDIAN_MULT = 2.2
 OMIT_SCORE_FLOOR = -1.50
+# Accuracy thresholds, calibrated on the full pipeline over ASMDD (84 children, 752 expert-marked errors):
+# recall 45%, false alarms 24% on correct words (old MMS-score rule: 99% / 93%). GOP_MIN_STRONG keeps the
+# deliberate adult substitutions (gop_min -8.4..-10.4) detected. See notebooks/RESULTS.md.
+GOP_MEAN_BAD = -3.2
+GOP_MIN_STRONG = -8.0
 PUNCT = "،,.؟?!؛;:"
 
 
@@ -98,6 +103,25 @@ def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[
         ):
             e["status"] = "ok"
             flags.append("short_word_ok" if len(e.get("word", "").strip(PUNCT)) <= 2 else "phoneme_clean_ok")
+
+        # Accuracy axis: a word is an error when the whole word is poor (gop_mean) OR one consonant is
+        # confidently replaced/dropped (strong op + very low per-phoneme GOP: one bad letter is diluted in
+        # the mean, e.g. adult "كتاب"->"كباب" has gop_mean +1.6 but gop_min -10.4). Replaces the MMS score
+        # + any-op rule that flagged 93% of children's correct words (ASMDD full pipeline).
+        gm = ph.get("gop_mean")
+        if gm is not None and GOP_MEAN_BAD is not None:  # None = rule off (A/B comparison)
+            gl = [g for g in ph.get("gop") or [] if g is not None]
+            strong = ph.get("band") == "high" and any(
+                o.get("kind") in ("consonant", "mixed") or o.get("op") in ("swap", "del") for o in ph.get("ops", []) or []
+            )
+            bad = gm < GOP_MEAN_BAD or (strong and bool(gl) and min(gl) < GOP_MIN_STRONG)
+            acc_flag = any(f in ("omitted", "low_alignment_score") or f.startswith("phoneme_") for f in flags)
+            if e["status"] in ("omitted", "mismatch_or_disfluent") and acc_flag and not bad:
+                e["status"] = "ok"
+                flags.append("gop_ok")
+            elif e["status"] == "ok" and bad:
+                e["status"] = "mismatch_or_disfluent"
+                flags.append("phoneme_low_gop")
 
         if e["status"] == "hesitation_or_repeat" and any(f in flags for f in ("pre_gap_speech", "pre_gap_silence")):
             prev = events[i - 1]["word"] if i > 0 else ""

@@ -1,0 +1,26 @@
+{
+ "n": 4703,
+ "errors": 594,
+ "wrong": 704,
+ "tp": 698,
+ "fp": 3750,
+ "fn": 6,
+ "tn": 249,
+ "precision": 0.157,
+ "recall": 0.991,
+ "false_alarm_rate": 0.938,
+ "f1": 0.271,
+ "auc_score_only": 0.57,
+ "status_by_label": {
+  "Right": {
+   "omitted": 3064,
+   "mismatch_or_disfluent": 686,
+   "ok": 249
+  },
+  "Wrong": {
+   "omitted": 595,
+   "mismatch_or_disfluent": 103,
+   "ok": 6
+  }
+ }
+}

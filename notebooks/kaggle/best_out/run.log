@@ -1,0 +1,135 @@
+[{"stream_name":"stderr","time":48.486131252,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":335.674563787,"data":"[288s] ASMDD items 5297 wrong 757 speakers 84\n"}
+,{"stream_name":"stdout","time":356.607533648,"data":"[309s] Abjad files to fetch 3833 of 40646\n"}
+,{"stream_name":"stdout","time":1001.94700798,"data":"[954s] Abjad fetched 3833\n"}
+,{"stream_name":"stdout","time":1005.240023639,"data":"[958s] Abjad items 3833 classes 86 speakers 96\n"}
+,{"stream_name":"stderr","time":1015.618695087,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  60%|██████    | 255/424 [00:00\u003c00:00, 2547.28it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2577.37it/s]\n"}
+,{"stream_name":"stdout","time":1079.581484669,"data":"[1032s] base features done\n"}
+,{"stream_name":"stdout","time":1079.587325832,"data":"[1032s] fold 0: test 190 (24 wrong) | calib 735 | ft 2336 | abjad 3743\n"}
+,{"stream_name":"stdout","time":1079.653619518,"data":"[1032s]   A {'auc_lr': 0.743, 'auc_gop_mean': 0.789, 'recall': 0.5, 'false_alarm': 0.205}\n"}
+,{"stream_name":"stderr","time":1080.190876268,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  60%|██████    | 255/424 [00:00\u003c00:00, 2542.95it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2550.36it/s]\n"}
+,{"stream_name":"stderr","time":1081.472497584,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":1081.472532406,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stderr","time":1081.472602839,"data":"/kaggle/src/script.py:195: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.\n"}
+,{"stream_name":"stderr","time":1081.472615732,"data":"Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)\n"}
+,{"stream_name":"stderr","time":1081.472621541,"data":"  tot += float(loss)\n"}
+,{"stream_name":"stdout","time":1146.101494556,"data":"[1098s]   epoch 1 loss 5.423\n"}
+,{"stream_name":"stdout","time":1210.122908835,"data":"[1162s]   epoch 2 loss 2.321\n"}
+,{"stream_name":"stdout","time":1274.384113941,"data":"[1227s]   epoch 3 loss 2.158\n"}
+,{"stream_name":"stdout","time":1284.439091889,"data":"[1237s]   B {'auc_lr': 0.869, 'auc_gop_mean': 0.879, 'recall': 0.792, 'false_alarm': 0.169}\n"}
+,{"stream_name":"stderr","time":1284.998627044,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  57%|█████▋    | 243/424 [00:00\u003c00:00, 2424.00it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2446.61it/s]\n"}
+,{"stream_name":"stderr","time":1285.732107231,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":1285.73218235,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":1478.023303082,"data":"[1430s]   epoch 1 loss 4.941\n"}
+,{"stream_name":"stdout","time":1671.058358347,"data":"[1623s]   epoch 2 loss 1.984\n"}
+,{"stream_name":"stdout","time":1864.418197552,"data":"[1817s]   epoch 3 loss 1.848\n"}
+,{"stream_name":"stdout","time":1874.295024363,"data":"[1827s]   C {'auc_lr': 0.827, 'auc_gop_mean': 0.854, 'recall': 0.625, 'false_alarm': 0.157}\n"}
+,{"stream_name":"stdout","time":1874.301763188,"data":"[1827s] fold 1: test 212 (24 wrong) | calib 649 | ft 2360 | abjad 3788\n"}
+,{"stream_name":"stdout","time":1874.319719335,"data":"[1827s]   A {'auc_lr': 0.695, 'auc_gop_mean': 0.714, 'recall': 0.25, 'false_alarm': 0.186}\n"}
+,{"stream_name":"stderr","time":1874.860902304,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  60%|█████▉    | 253/424 [00:00\u003c00:00, 2521.76it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2506.60it/s]\n"}
+,{"stream_name":"stderr","time":1875.596339366,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":1875.596407986,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":1940.514214323,"data":"[1893s]   epoch 1 loss 5.399\n"}
+,{"stream_name":"stdout","time":2005.93143156,"data":"[1958s]   epoch 2 loss 2.254\n"}
+,{"stream_name":"stdout","time":2071.028191073,"data":"[2023s]   epoch 3 loss 2.138\n"}
+,{"stream_name":"stdout","time":2080.259064569,"data":"[2033s]   B {'auc_lr': 0.725, 'auc_gop_mean': 0.755, 'recall': 0.542, 'false_alarm': 0.33}\n"}
+,{"stream_name":"stderr","time":2080.80100713,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  61%|██████▏   | 260/424 [00:00\u003c00:00, 2591.91it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2616.05it/s]\n"}
+,{"stream_name":"stderr","time":2081.561825102,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":2081.561861846,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":2275.701821432,"data":"[2228s]   epoch 1 loss 5.042\n"}
+,{"stream_name":"stdout","time":2470.1570021,"data":"[2423s]   epoch 2 loss 1.971\n"}
+,{"stream_name":"stdout","time":2665.707924698,"data":"[2618s]   epoch 3 loss 1.842\n"}
+,{"stream_name":"stdout","time":2674.951193325,"data":"[2627s]   C {'auc_lr': 0.741, 'auc_gop_mean': 0.768, 'recall': 0.5, 'false_alarm': 0.234}\n"}
+,{"stream_name":"stdout","time":2674.963025688,"data":"[2627s] fold 2: test 231 (47 wrong) | calib 675 | ft 2302 | abjad 3743\n"}
+,{"stream_name":"stdout","time":2674.983021913,"data":"[2627s]   A {'auc_lr': 0.684, 'auc_gop_mean': 0.73, 'recall': 0.511, 'false_alarm': 0.288}\n"}
+,{"stream_name":"stderr","time":2675.537781319,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  59%|█████▉    | 250/424 [00:00\u003c00:00, 2493.05it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2492.74it/s]\n"}
+,{"stream_name":"stderr","time":2676.274198482,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":2676.274235548,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":2737.118696185,"data":"[2689s]   epoch 1 loss 5.426\n"}
+,{"stream_name":"stdout","time":2799.029190021,"data":"[2751s]   epoch 2 loss 2.283\n"}
+,{"stream_name":"stdout","time":2861.488555801,"data":"[2814s]   epoch 3 loss 2.164\n"}
+,{"stream_name":"stdout","time":2871.638029696,"data":"[2824s]   B {'auc_lr': 0.706, 'auc_gop_mean': 0.736, 'recall': 0.66, 'false_alarm': 0.364}\n"}
+,{"stream_name":"stderr","time":2872.514861144,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  61%|██████    | 259/424 [00:00\u003c00:00, 2579.71it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2525.40it/s]\n"}
+,{"stream_name":"stderr","time":2873.290989351,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":2873.291031385,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":3063.261492742,"data":"[3016s]   epoch 1 loss 4.953\n"}
+,{"stream_name":"stdout","time":3255.173978432,"data":"[3208s]   epoch 2 loss 1.977\n"}
+,{"stream_name":"stdout","time":3447.526053189,"data":"[3400s]   epoch 3 loss 1.849\n"}
+,{"stream_name":"stdout","time":3457.476129915,"data":"[3410s]   C {'auc_lr': 0.669, 'auc_gop_mean': 0.687, 'recall': 0.511, 'false_alarm': 0.299}\n"}
+,{"stream_name":"stdout","time":3457.484490618,"data":"[3410s] fold 3: test 205 (24 wrong) | calib 713 | ft 2326 | abjad 3698\n"}
+,{"stream_name":"stdout","time":3457.506301381,"data":"[3410s]   A {'auc_lr': 0.775, 'auc_gop_mean': 0.753, 'recall': 0.625, 'false_alarm': 0.204}\n"}
+,{"stream_name":"stderr","time":3458.077208356,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  61%|██████    | 258/424 [00:00\u003c00:00, 2543.19it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2647.61it/s]\n"}
+,{"stream_name":"stderr","time":3458.836878499,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":3458.836924519,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":3522.130889877,"data":"[3474s]   epoch 1 loss 5.571\n"}
+,{"stream_name":"stdout","time":3585.92265132,"data":"[3538s]   epoch 2 loss 2.311\n"}
+,{"stream_name":"stdout","time":3650.405433587,"data":"[3603s]   epoch 3 loss 2.150\n"}
+,{"stream_name":"stdout","time":3660.161107175,"data":"[3613s]   B {'auc_lr': 0.739, 'auc_gop_mean': 0.718, 'recall': 0.708, 'false_alarm': 0.287}\n"}
+,{"stream_name":"stderr","time":3660.709360807,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  59%|█████▉    | 250/424 [00:00\u003c00:00, 2492.22it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2554.15it/s]\n"}
+,{"stream_name":"stderr","time":3661.490355582,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":3661.490391047,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":3851.868940254,"data":"[3804s]   epoch 1 loss 4.975\n"}
+,{"stream_name":"stdout","time":4042.781319894,"data":"[3995s]   epoch 2 loss 1.991\n"}
+,{"stream_name":"stdout","time":4232.97107428,"data":"[4185s]   epoch 3 loss 1.867\n"}
+,{"stream_name":"stdout","time":4242.39009766,"data":"[4195s]   C {'auc_lr': 0.785, 'auc_gop_mean': 0.756, 'recall': 0.625, 'false_alarm': 0.254}\n"}
+,{"stream_name":"stdout","time":4242.397455306,"data":"[4195s] fold 4: test 214 (20 wrong) | calib 592 | ft 2356 | abjad 3735\n"}
+,{"stream_name":"stdout","time":4242.416355051,"data":"[4195s]   A {'auc_lr': 0.609, 'auc_gop_mean': 0.547, 'recall': 0.05, 'false_alarm': 0.113}\n"}
+,{"stream_name":"stderr","time":4242.938638508,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  49%|████▉     | 209/424 [00:00\u003c00:00, 2073.61it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2824.97it/s]\n"}
+,{"stream_name":"stderr","time":4243.807017592,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":4243.807050816,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":4307.950608377,"data":"[4260s]   epoch 1 loss 5.483\n"}
+,{"stream_name":"stdout","time":4372.541152874,"data":"[4325s]   epoch 2 loss 2.326\n"}
+,{"stream_name":"stdout","time":4437.246693051,"data":"[4390s]   epoch 3 loss 2.137\n"}
+,{"stream_name":"stdout","time":4445.697125932,"data":"[4398s]   B {'auc_lr': 0.635, 'auc_gop_mean': 0.62, 'recall': 0.3, 'false_alarm': 0.247}\n"}
+,{"stream_name":"stderr","time":4446.240694406,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  61%|██████▏   | 260/424 [00:00\u003c00:00, 2587.91it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2605.72it/s]\n"}
+,{"stream_name":"stderr","time":4446.991114295,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":4446.991170585,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":4638.082918086,"data":"[4590s]   epoch 1 loss 4.996\n"}
+,{"stream_name":"stdout","time":4830.482360771,"data":"[4783s]   epoch 2 loss 2.012\n"}
+,{"stream_name":"stdout","time":5022.66728247,"data":"[4975s]   epoch 3 loss 1.874\n"}
+,{"stream_name":"stdout","time":5031.076112151,"data":"[4983s]   C {'auc_lr': 0.672, 'auc_gop_mean': 0.664, 'recall': 0.3, 'false_alarm': 0.175}\n"}
+,{"stream_name":"stdout","time":5031.095296352,"data":"[4983s] SUMMARY {\n"}
+,{"stream_name":"stdout","time":5031.0953261,"data":" \"note\": \"test = new children x new words; threshold fixed on separate calibration children\",\n"}
+,{"stream_name":"stdout","time":5031.09533348,"data":" \"epochs\": 3,\n"}
+,{"stream_name":"stdout","time":5031.095339031,"data":" \"abjad_cap\": 45,\n"}
+,{"stream_name":"stdout","time":5031.09534434,"data":" \"A\": {\n"}
+,{"stream_name":"stdout","time":5031.095349722,"data":"  \"auc_lr\": 0.708,\n"}
+,{"stream_name":"stdout","time":5031.095355128,"data":"  \"auc_gop_mean\": 0.718,\n"}
+,{"stream_name":"stdout","time":5031.09536056,"data":"  \"auc_lr_fold_mean\": 0.701,\n"}
+,{"stream_name":"stdout","time":5031.095365924,"data":"  \"auc_lr_fold_std\": 0.057,\n"}
+,{"stream_name":"stdout","time":5031.095372152,"data":"  \"recall\": 0.417,\n"}
+,{"stream_name":"stdout","time":5031.095377923,"data":"  \"false_alarm\": 0.198\n"}
+,{"stream_name":"stdout","time":5031.095383107,"data":" },\n"}
+,{"stream_name":"stdout","time":5031.095388236,"data":" \"B\": {\n"}
+,{"stream_name":"stdout","time":5031.095393175,"data":"  \"auc_lr\": 0.739,\n"}
+,{"stream_name":"stdout","time":5031.095398005,"data":"  \"auc_gop_mean\": 0.75,\n"}
+,{"stream_name":"stdout","time":5031.095403243,"data":"  \"auc_lr_fold_mean\": 0.735,\n"}
+,{"stream_name":"stdout","time":5031.095408358,"data":"  \"auc_lr_fold_std\": 0.076,\n"}
+,{"stream_name":"stdout","time":5031.095413254,"data":"  \"recall\": 0.619,\n"}
+,{"stream_name":"stdout","time":5031.095417948,"data":"  \"false_alarm\": 0.281\n"}
+,{"stream_name":"stdout","time":5031.095422687,"data":" },\n"}
+,{"stream_name":"stdout","time":5031.095427188,"data":" \"C\": {\n"}
+,{"stream_name":"stdout","time":5031.095432014,"data":"  \"auc_lr\": 0.74,\n"}
+,{"stream_name":"stdout","time":5031.095436858,"data":"  \"auc_gop_mean\": 0.749,\n"}
+,{"stream_name":"stdout","time":5031.09544196,"data":"  \"auc_lr_fold_mean\": 0.739,\n"}
+,{"stream_name":"stdout","time":5031.095446957,"data":"  \"auc_lr_fold_std\": 0.062,\n"}
+,{"stream_name":"stdout","time":5031.095452314,"data":"  \"recall\": 0.518,\n"}
+,{"stream_name":"stdout","time":5031.095457428,"data":"  \"false_alarm\": 0.225\n"}
+,{"stream_name":"stdout","time":5031.095462631,"data":" },\n"}
+,{"stream_name":"stdout","time":5031.095467482,"data":" \"best\": \"C\"\n"}
+,{"stream_name":"stdout","time":5031.095472663,"data":"}\n"}
+,{"stream_name":"stderr","time":5031.633492536,"data":"\rLoading weights:   0%|          | 0/424 [00:00\u003c?, ?it/s]\rLoading weights:  62%|██████▏   | 261/424 [00:00\u003c00:00, 2606.44it/s]\rLoading weights: 100%|██████████| 424/424 [00:00\u003c00:00, 2611.88it/s]\n"}
+,{"stream_name":"stderr","time":5032.362999326,"data":"/kaggle/src/script.py:194: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate\n"}
+,{"stream_name":"stderr","time":5032.363034902,"data":"  torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(opt); scaler.update(); sched.step()\n"}
+,{"stream_name":"stdout","time":5271.093852883,"data":"[5223s]   epoch 1 loss 4.516\n"}
+,{"stream_name":"stdout","time":5510.436762492,"data":"[5463s]   epoch 2 loss 2.035\n"}
+,{"stream_name":"stdout","time":5749.242385279,"data":"[5702s]   epoch 3 loss 1.905\n"}
+,{"stream_name":"stderr","time":5759.224022697,"data":"\rWriting model shards:   0%|          | 0/1 [00:00\u003c?, ?it/s]\rWriting model shards: 100%|██████████| 1/1 [00:00\u003c00:00,  1.27it/s]\rWriting model shards: 100%|██████████| 1/1 [00:00\u003c00:00,  1.27it/s]\n"}
+,{"stream_name":"stdout","time":5759.225967786,"data":"[5712s] saved /kaggle/working/nabrah-ph-kids variant C\n"}
+,{"stream_name":"stderr","time":5769.005877132,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":5769.005909843,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":5769.284673087,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":5769.284715055,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":5770.106092862,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":5771.321236288,"data":"[NbConvertApp] Writing 387326 bytes to __results__.html\n"}
+]

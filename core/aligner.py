@@ -335,6 +335,9 @@ class ReadingAligner:
                 if r is not None:
                     ph_res = r.as_dict()
                     ph_res["tashkeel_source"] = tashkeel_source
+                    g = [v for v in r.gop if v is not None]
+                    # whole-word pronunciation quality; calibrated on children (ASMDD) in core.refine
+                    ph_res["gop_mean"] = round(sum(g) / len(g), 3) if g else None
                     word_ph = ph_res["observed"]
                     if r.kind != "ok" and status == "ok":
                         status = "mismatch_or_disfluent"

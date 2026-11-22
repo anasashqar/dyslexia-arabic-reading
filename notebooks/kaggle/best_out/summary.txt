@@ -1,0 +1,34 @@
+SUMMARY {
+ "note": "test = new children x new words; threshold fixed on separate calibration children",
+ "epochs": 3,
+ "abjad_cap": 45,
+ "A": {
+  "auc_lr": 0.708,
+  "auc_gop_mean": 0.718,
+  "auc_lr_fold_mean": 0.701,
+  "auc_lr_fold_std": 0.057,
+  "recall": 0.417,
+  "false_alarm": 0.198
+ },
+ "B": {
+  "auc_lr": 0.739,
+  "auc_gop_mean": 0.75,
+  "auc_lr_fold_mean": 0.735,
+  "auc_lr_fold_std": 0.076,
+  "recall": 0.619,
+  "false_alarm": 0.281
+ },
+ "C": {
+  "auc_lr": 0.74,
+  "auc_gop_mean": 0.749,
+  "auc_lr_fold_mean": 0.739,
+  "auc_lr_fold_std": 0.062,
+  "recall": 0.518,
+  "false_alarm": 0.225
+ },
+ "best": "C"
+}
+[5223s]   epoch 1 loss 4.516
+[5463s]   epoch 2 loss 2.035
+[5702s]   epoch 3 loss 1.905
+[5712s] 

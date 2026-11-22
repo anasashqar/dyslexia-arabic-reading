@@ -97,7 +97,37 @@ def main():
     flagged = [e["word"] for e in slow_events if e["status"] != "ok"]
     assert flagged == ["المدرسة"], f"slow clear words flooded as false alarms: {flagged}"
 
-    print("[PASS] refine: speaker pattern, one-off error kept, short word, adaptive pause, slow-speech non-overlap & false-alarm guard")
+    # 5. gop_mean decides the accuracy axis (children's voices sink the MMS score for every word)
+    def gev(i, word, status, flags, gm, ops=None, band="medium", gap=0.2, gop=None):
+        e = ev(i, word, status, score=-2.5, gap=gap, flags=flags, ops=ops, band=band)
+        e["ph"]["gop_mean"] = gm
+        e["ph"]["gop"] = gop if gop is not None else [gm]
+        return e
+    g_events = [
+        gev(0, "بيت", "omitted", ["omitted"], -0.9),                                   # clearly said, MMS called it omitted
+        gev(1, "قلم", "mismatch_or_disfluent", ["low_alignment_score"], -1.5),        # MMS-only alarm, phonemes fine
+        # adult "كتاب"->"كباب": good mean, one consonant confidently replaced -> kept
+        gev(2, "كتاب", "mismatch_or_disfluent", ["phoneme_consonant"], 1.58, ops=[rl(2)], band="high", gop=[4.0, 5.0, -10.4, 6.0, 4.0]),
+        gev(3, "شمس", "ok", [], -3.6),                                                 # looked fine to MMS, poor phonemes
+        gev(4, "باب", "omitted", ["omitted"], -4.0),                                   # really not said
+        gev(5, "ولد", "mismatch_or_disfluent", ["phoneme_vowel"], -1.0, ops=[{"op": "sub", "kind": "vowel", "exp": "a", "obs": "i"}]),
+        # strong op but only moderately low phoneme (-5): child-voice noise, cleared
+        gev(6, "جمل", "mismatch_or_disfluent", ["phoneme_consonant"], -0.5, ops=[rl(1)], band="high", gop=[2.0, -5.0, 1.5]),
+    ]
+    refine_events(g_events)
+    gs = {e["word"]: e["status"] for e in g_events}
+    assert gs["بيت"] == "ok" and "gop_ok" in g_events[0]["flags"], gs
+    assert gs["قلم"] == "ok", gs
+    assert gs["كتاب"] == "mismatch_or_disfluent", gs
+    assert gs["شمس"] == "mismatch_or_disfluent" and "phoneme_low_gop" in g_events[3]["flags"], gs
+    assert gs["باب"] == "omitted", gs
+    assert gs["ولد"] == "ok", gs  # weak (medium-band) vowel op with good overall quality
+    assert gs["جمل"] == "ok", gs
+    no_gop = [ev(0, "بيت", "omitted", score=-2.5, flags=["omitted"])]
+    refine_events(no_gop)
+    assert no_gop[0]["status"] == "omitted", "without gop_mean the old behaviour must hold"
+
+    print("[PASS] refine: speaker pattern, one-off error kept, short word, adaptive pause, slow-speech non-overlap, false-alarm guard & gop_mean accuracy axis")
 
 
 if __name__ == "__main__":
