@@ -173,26 +173,28 @@ class Store:
         from core.curriculum import LEVELED_TEXTS
 
         with self.lock:
-            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v2_seeded'").fetchone():
+            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v3_synced'").fetchone():
                 return
-            existing_rows = self.db.execute("SELECT id, body, tashkeel, level FROM texts").fetchall()
+            existing_rows = self.db.execute("SELECT id, title, body, tashkeel, level FROM texts").fetchall()
             by_body = {r["body"].strip(): dict(r) for r in existing_rows}
+            by_title = {r["title"].strip(): dict(r) for r in existing_rows}
             now = int(time.time())
             for item in LEVELED_TEXTS:
                 body = item["body"].strip()
-                if body in by_body:
-                    row = by_body[body]
-                    if not row.get("tashkeel") or row.get("level") in (None, "", "sample"):
-                        self.db.execute(
-                            "UPDATE texts SET title=?, tashkeel=?, level=? WHERE id=?",
-                            (item["title"], item["tashkeel"], item["level"], row["id"]),
-                        )
+                title = item["title"].strip()
+                row = by_body.get(body) or by_title.get(title)
+                if row:
+                    self.db.execute(
+                        "UPDATE texts SET title=?, body=?, tashkeel=?, level=? WHERE id=?",
+                        (title, body, item["tashkeel"], item["level"], row["id"]),
+                    )
                 else:
                     self.db.execute(
                         "INSERT INTO texts(title, body, tashkeel, level, created_at) VALUES(?, ?, ?, ?, ?)",
-                        (item["title"], body, item["tashkeel"], item["level"], now),
+                        (title, body, item["tashkeel"], item["level"], now),
                     )
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v2_seeded', '1')")
+            self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v3_synced', '1')")
             self.db.commit()
 
     def texts(self) -> List[dict]:

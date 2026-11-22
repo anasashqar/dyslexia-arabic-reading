@@ -1173,7 +1173,7 @@ def _ensure_demo_seed(st: Store) -> None:
             # so live demo judges experience every peer-reviewed Arabic board immediately!
             c3_sid = "c3_inbox"
             if st.get_session(c3_sid) is None and st.get_student("c3"):
-                c3_ref = "أشرقت الشمس في الصباح وكتب سالم قلما أزرق ثم سلم على أصدقائه وهم يعلمون الدرس في كتاب"
+                c3_ref = "أشرقت الشمس في الصباح وحمل سالم قلما أزرق ثم سلم على أصدقائه وهم يعلمون الدرس من كتاب"
                 c3_words = c3_ref.split()
                 c3_err_map = {
                     "الشمس": ("mismatch_or_disfluent", "a $ m s"),
@@ -1649,6 +1649,8 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
         pre_diac = (out.get("text") or {}).get("tashkeel") if out["mode"] == "read" else None
         if out["mode"] == "read":
             out["comprehension"] = comprehension_for_body(raw_text)
+        is_nonword = out["mode"] == "read" and (out.get("text") or {}).get("level") == "مخترعة"
+        out["is_nonword"] = is_nonword
         if raw_text:
             if not pre_diac:
                 voc, _ = _vocalize(st, raw_text)
@@ -1658,6 +1660,7 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
                 tracker_states=st.tracker(student),
                 confirmed_errors=_recent_confirmed_errors(st, student),
                 pre_diacritized=pre_diac,
+                force_full=is_nonword,
             )
             out["reading_tokens"] = adapted["tokens"]
             out["fading_pct"] = adapted["fading_pct"]
@@ -2317,6 +2320,7 @@ def get_disclosure() -> dict:
             {"name": "ctc-forced-aligner (MMS-300M)", "role": "المحاذاة القسرية الزمنية بالكلمات"},
             {"name": "Silero VAD", "role": "قص الصمت وكشف الكلام داخل الفجوات"},
             {"name": "MostafaMaroof/wav2vec2-arabic-phoneme-asr", "role": "تفريغ الفونيمات للمقاطع المشتبه بها"},
+            {"name": "anasashqar/nabrah-ph-kids (fine-tuned wav2vec2)", "role": "نموذج فونيمات مكيَّف على أصوات الأطفال لتحسين الدقة وتقليل الإنذار الكاذب"},
             {"name": "arabic-diacritizer", "role": "تشكيل الكلمات المتعثَّر فيها لدعم القارئ"},
             {"name": "CAMeL Tools / ARETA", "role": "التحليل اللغوي والإملائي المرجعي"},
             {"name": "BKT (Corbett & Anderson 1994)", "role": "تتبع إتقان المهارات بناءً على الأخطاء المؤكدة"},

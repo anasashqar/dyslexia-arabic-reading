@@ -97,21 +97,22 @@ _FORM_LABELS_AR: Dict[str, str] = {
     "final": "آخر الكلمة",
 }
 
-# Curated MSA Grade 1-4 rhyme & final-CV-weight families (42 families / 126 vocalized words; Saiegh-Haddad 2007; Tibi & Kirby 2018)
-# Each entry: (match_keys, (rhyme_a, rhyme_b, odd_one_out))
+# Curated MSA Grade 1-4 rhyme & final-rime families (42 families / 126 vocalized words; Saiegh-Haddad 2007; Tibi & Kirby 2018)
+# Strict phonological rule: rhyme_a and rhyme_b share the EXACT final Arabic rime (-VC/-VVC + ending letter),
+# while odd_one_out has a completely distinct final consonant and rime.
 RHYME_FAMILIES: Tuple[Tuple[Tuple[str, ...], Tuple[str, str, str]], ...] = (
     (("قلم", "علم", "قلما", "وقلما"), ("قَلَمٌ", "عَلَمٌ", "سَمَكٌ")),
-    (("كتاب", "سحاب", "باب", "بابا"), ("كِتَابٌ", "سَحَابٌ", "عِنَبٌ")),
-    (("المدرسة", "مدرسة", "المكتبة", "مكتبة"), ("مَدْرَسَةٌ", "مَكْتَبَةٌ", "قِطَارٌ")),
-    (("بحر", "نهر", "زهر"), ("بَحْرٌ", "نَهْرٌ", "شَمْسٌ")),
+    (("كتاب", "سحاب", "باب", "بابا"), ("كِتَابٌ", "سَحَابٌ", "قَمَرٌ")),
+    (("المدرسة", "مدرسة", "المكتبة", "مكتبة"), ("مَدْرَسَةٌ", "مِكْنَسَةٌ", "قِطَارٌ")),
+    (("بحر", "نهر", "زهر"), ("نَهْرٌ", "زَهْرٌ", "شَمْسٌ")),
     (("بيت", "زيت"), ("بَيْتٌ", "زَيْتٌ", "قَمَرٌ")),
-    (("جمل", "جبل", "عسل"), ("جَمَلٌ", "جَبَلٌ", "دِيكٌ")),
+    (("جمل", "جبل", "عسل"), ("جَمَلٌ", "عَمَلٌ", "دِيكٌ")),
     (("صباح", "صباحا", "مصباح", "مفتاح"), ("صَبَاحٌ", "مِفْتَاحٌ", "دَفْتَرٌ")),
     (("العلوم", "علوم", "نجوم", "غيوم"), ("عُلُومٌ", "نُجُومٌ", "جِسْرٌ")),
     (("حصان", "بستان", "رمان", "فنجان"), ("حِصَانٌ", "بُسْتَانٌ", "زَهْرَةٌ")),
-    (("ملعب", "ثعلب"), ("مَلْعَبٌ", "ثَعْلَبٌ", "سَفِينَةٌ")),
+    (("ملعب", "ثعلب"), ("مَرْكَبٌ", "كَوْكَبٌ", "سَفِينَةٌ")),
     (("طبل", "حبل"), ("طَبْلٌ", "حَبْلٌ", "نَجْمَةٌ")),
-    (("الشارع", "شارع", "واسع"), ("شَارِعٌ", "وَاسِعٌ", "تُفَّاحٌ")),
+    (("الشارع", "شارع", "واسع"), ("شَارِعٌ", "بَارِعٌ", "تُفَّاحٌ")),
     (("سالم", "عالم", "حالم"), ("سَالِمٌ", "عَالِمٌ", "خَرُوفٌ")),
     (("صديق", "طريق", "عميق"), ("صَدِيقٌ", "طَرِيقٌ", "غَزَالٌ")),
     (("قطار", "نهار", "منار"), ("قِطَارٌ", "نَهَارٌ", "ضِفْدَعٌ")),
@@ -121,7 +122,7 @@ RHYME_FAMILIES: Tuple[Tuple[Tuple[str, ...], Tuple[str, str, str]], ...] = (
     (("فراشة", "شاشة"), ("فَرَاشَةٌ", "شَاشَةٌ", "طَائِرٌ")),
     (("نحلة", "رحلة"), ("نَحْلَةٌ", "رِحْلَةٌ", "صَقْرٌ")),
     (("شجرة", "ثمرة", "بقرة"), ("شَجَرَةٌ", "ثَمَرَةٌ", "مِفْتَاحٌ")),
-    (("وردة", "بردة", "زهرة"), ("وَرْدَةٌ", "زَهْرَةٌ", "قَارِبٌ")),
+    (("وردة", "بردة", "زهرة"), ("زَهْرَةٌ", "مُهْرَةٌ", "قَارِبٌ")),
     (("توت", "حوت", "بيوت"), ("تُوتٌ", "حُوتٌ", "عَسَلٌ")),
     (("فيل", "نيل", "جميل"), ("فِيلٌ", "نِيلٌ", "بَابٌ")),
     (("ديك", "شريك"), ("دِيكٌ", "شَرِيكٌ", "وَرْدَةٌ")),
@@ -133,15 +134,15 @@ RHYME_FAMILIES: Tuple[Tuple[Tuple[str, ...], Tuple[str, str, str]], ...] = (
     (("غزال", "جبال", "رمال"), ("غَزَالٌ", "جِبَالٌ", "ثَلْجٌ")),
     (("غراب", "تراب", "شراب"), ("غُرَابٌ", "تُرَابٌ", "مِقَصٌّ")),
     (("طائر", "زائر", "سائر"), ("طَائِرٌ", "زَائِرٌ", "حِصَانٌ")),
-    (("صقر", "بدر", "فجر"), ("صَقْرٌ", "فَجْرٌ", "تُفَّاحٌ")),
-    (("ثلج", "برج", "درج"), ("ثَلْجٌ", "بُرْجٌ", "قَمَرٌ")),
+    (("صقر", "بدر", "فجر"), ("بَدْرٌ", "صَدْرٌ", "تُفَّاحٌ")),
+    (("ثلج", "برج", "درج"), ("بُرْجٌ", "دُرْجٌ", "قَمَرٌ")),
     (("جسر", "نسر", "قصر"), ("جِسْرٌ", "نَسْرٌ", "زَيْتُونٌ")),
     (("فانوس", "طاووس", "قاموس"), ("فَانُوسٌ", "قَامُوسٌ", "رَمْلٌ")),
     (("عصفور", "نور", "طيور"), ("عُصْفُورٌ", "طُيُورٌ", "بَيْتٌ")),
     (("مصباح", "تفاح", "نجاح"), ("مِصْبَاحٌ", "تُفَّاحٌ", "سَمَكٌ")),
     (("رمان", "أمان", "مكان"), ("رُمَّانٌ", "مَكَانٌ", "دَفْتَرٌ")),
-    (("شاطئ", "هادئ", "دافئ"), ("شَاطِئٌ", "هَادِئٌ", "قَلْعَةٌ")),
-    (("مسرح", "مسبح", "مطبخ"), ("مَسْرَحٌ", "مَسْبَحٌ", "نَهْرٌ")),
+    (("شاطئ", "هادئ", "دافئ"), ("هَادِئٌ", "بَادِئٌ", "قَلْعَةٌ")),
+    (("مسرح", "مسبح", "مطبخ"), ("مَسْرَحٌ", "مَفْرَحٌ", "نَهْرٌ")),
 )
 
 # Arabic dot (I'jam) metadata for multisensory Dot-Constructor game mechanics
@@ -357,6 +358,18 @@ def build_phonological_syllables(target_display: str, bare_word: str) -> List[st
 
     while idx < n:
         ch, marks = pairs[idx]
+        # Drop silent Hamza Wasl 'ا' after proclitic (و/ف/ب/ك/ل) when followed by a sukun consonant
+        # e.g. وَاشْتَدَّ -> وَشْ · تَدْ · دَ, فَاصْطَحَبَ -> فَصْ · طَ · حَ · بَ, بِابْتِسَامَةٍ -> بِبْ · تِ · سَا · مَ · ةٍ
+        if (
+            idx == 1
+            and ch == "ا"
+            and not marks
+            and pairs[0][0] in ("و", "ف", "ب", "ك", "ل")
+            and idx + 1 < n
+            and SUKUN in pairs[idx + 1][1]
+        ):
+            idx += 1
+            continue
         if SHADDA in marks:
             vowel = marks.replace(SHADDA, "").replace(SUKUN, "") or FATHA
             stream.append((ch, SUKUN))
@@ -394,8 +407,8 @@ def build_phonological_syllables(target_display: str, bare_word: str) -> List[st
             if is_long_v:
                 buf += nb
                 i += 1
-                # Attach final sukun coda on CVVC (e.g. كِتَابْ)
-                if i == m - 1 and SUKUN in stream[i][1]:
+                # Attach following sukun coda on CVVC (including geminate after long vowel, e.g. حَادٍّ -> حَادْ · دٍ)
+                if i < m and SUKUN in stream[i][1]:
                     buf += stream[i][0] + stream[i][1]
                     i += 1
                 break
@@ -660,9 +673,10 @@ def analyze_sukun(target_display: str, bare_word: str) -> Optional[dict]:
             if SHADDA in p_m or SUKUN in p_m or p_b in ("ا", "ى"):
                 continue
             p_v = p_m or FATHA
+            long_letter = "و" if DAMMA in p_v else "ي" if KASRA in p_v else "ا"
             closed = f"{p_b}{p_v}{c_b}{SUKUN}"
             open_wrong = f"{p_b}{p_v} + {c_b}{FATHA}"
-            long_wrong = f"{p_b}{p_v}ا + {c_b}"
+            long_wrong = f"{p_b}{p_v}{long_letter} + {c_b}"
             return {
                 "index": idx,
                 "letter": c_b,
@@ -689,6 +703,9 @@ def analyze_tanween(target_display: str, bare_word: str) -> Optional[dict]:
 
     for idx in range(n - 1, max(-1, n - 3), -1):
         c_b, c_m = pairs[idx]
+        if c_b == "ن":
+            # Never ask "Tanween vs Noon?" on a word carrying BOTH real Noon + Tanween (e.g. بُسْتَانٌ)
+            continue
         for tm, kind, lbl in (
             (TANWEEN_FATH, "fath", "تنوين فتح (ـً)"),
             (TANWEEN_DAM, "damm", "تنوين ضم (ـٌ)"),
@@ -713,8 +730,14 @@ def analyze_tanween(target_display: str, bare_word: str) -> Optional[dict]:
                     "cue_ar": f"عندما نحذف صوت النون تبقى الكلمة مفهومة («{stem_plain}») ← إذاً هو {lbl}",
                 }
 
-    # Real letter Noon at end of a 3+ letter word (e.g. بستان، حصان، رمان، فنجان)
-    if bare_word.endswith("ن") and bare_word not in ("من", "عن", "أن", "إن", "لن", "كان"):
+    # Real letter Noon at end of an INDEFINITE noun ONLY (never definite الـ, never verbs/plurals/particles!)
+    _REAL_NOON_NOUNS = {
+        "بستان", "حصان", "رمان", "فنجان", "مكان", "أمان", "لسان", "ثعبان", "مهرجان", "إنسان",
+        "زيتون", "ليمون", "تين", "لبن", "صحن", "بطن", "غصن", "وطن", "زمن", "مخزن", "مسكن",
+        "مؤمن", "لون", "قرن", "فرن", "وزن", "أذن", "عين", "فستان", "دخان", "رمضان",
+    }
+    pref, _ = _detect_definite_prefix(bare_word)
+    if not pref and bare_word in _REAL_NOON_NOUNS:
         pre_raw = "".join(b + m for b, m in pairs[:-1])
         pre = f"{pre_raw}\u0640" if pairs[-2][0] not in _NON_LEFT_JOINERS else pre_raw
         return {
@@ -724,7 +747,7 @@ def analyze_tanween(target_display: str, bare_word: str) -> Optional[dict]:
             "choice_answer": "noon",
             "stem_plain": bare_word[:-1],
             "masked_display": f"{pre}[؟]",
-            "cue_ar": f"النون هنا أصلية في الكلمة ولا تُحذف عند الوقف ← حرف النون (ن)",
+            "cue_ar": "النون هنا أصلية في الكلمة ولا تُحذف عند الوقف ← حرف النون (ن)",
         }
     return None
 
@@ -774,21 +797,15 @@ def analyze_allograph(bare_word: str, focus_idx: int = -1, preferred_letter: str
     form = _form_at(chosen_idx)
     forms = _allograph_forms_for(ch)
     contextual = forms[form]
-    # Build 2 visually confusable distractors at the SAME positional form
+    # True positional allography (Taha, Ibrahim & Khateb 2013): contrast the SAME letter's positional shapes
+    # (e.g. هـ vs ـهـ vs ـه, or د vs ـد for non-connectors) instead of unrelated letters!
     opts: List[str] = [contextual]
-    for alt in _ALLOGRAPH_CONFUSABLES.get(ch, ("ب", "م", "ع")):
-        alt_shape = _allograph_forms_for(alt)[form]
+    for alt_form in ("initial", "medial", "final", "isolated"):
+        alt_shape = forms[alt_form]
         if alt_shape not in opts:
             opts.append(alt_shape)
         if len(opts) >= 3:
             break
-    if len(opts) < 3:
-        for fallback_ch in ("م", "ع", "ك", "ه", "ب"):
-            alt_shape = _allograph_forms_for(fallback_ch)[form]
-            if alt_shape not in opts:
-                opts.append(alt_shape)
-            if len(opts) >= 3:
-                break
 
     pre, suf, _ = build_connected_cloze(bare_word, chosen_idx)
     is_non_conn = ch in _NON_LEFT_JOINERS
@@ -866,17 +883,21 @@ def analyze_transposition(
 
 
 def build_syllable_delete(phono_syls: List[str], bare_word: str) -> Optional[dict]:
-    """Build Arabic syllable deletion puzzle (Tibi & Kirby 2018; Saiegh-Haddad 2007)."""
+    """Build Arabic syllable deletion puzzle (Tibi & Kirby 2018; Saiegh-Haddad 2007).
+
+    Skips Sun-Lam words where spoken assimilation ('أَشْ') diverges from written orthography ('الشَّمْسُ'),
+    and renders Moon-Lam removal with authentic 'الْـ' rather than hamzat-qat' 'أَلْ'.
+    """
     if len(phono_syls) < 3:
         return None
-    # Prefer removing the first syllable (e.g. أَلْ from أَلْ·مَدْ·رَ·سَ·ةِ -> مَدْرَسَةِ, or كِ from كِ·تَا·بَ -> تَابَ)
+    pref, lam_type = _detect_definite_prefix(bare_word)
+    if lam_type == "sun":
+        return None
     remove_idx = 0
     remove_pos = "start"
-    remove_chunk = phono_syls[0]
+    remove_chunk = "الْـ" if (pref == "ال" and lam_type == "moon" and phono_syls[0] == "أَلْ") else phono_syls[0]
     remainder = "".join(phono_syls[1:])
 
-    # Generate 2 distinct plausible syllable-subset distractors from the SAME word (positive phonology)
-    # Avoid joining two identical geminate consonants back-to-back (e.g. أَشْ + شَمْ -> أَشْشَمْ)
     def _clean_join(parts: List[str]) -> str:
         joined = "".join(parts)
         for i in range(len(parts) - 1):
@@ -884,6 +905,12 @@ def build_syllable_delete(phono_syls: List[str], bare_word: str) -> Optional[dic
             b_bare = _strip_tashkeel(parts[i + 1])
             if a_bare and b_bare and a_bare[-1] == b_bare[0] and SUKUN in parts[i]:
                 return ""
+        # Replace phonetic أَلْ with natural الْ when shown in word-like distractor chips
+        if pref == "ال" and lam_type == "moon" and joined.startswith("أَلْ"):
+            rest = joined[len("أَلْ"):]
+            if not rest or rest[0] in ("ة", "ت") and len(_strip_tashkeel(rest)) <= 1:
+                return ""
+            joined = "الْ" + rest
         return joined
 
     d_candidates: List[str] = [
@@ -1586,12 +1613,46 @@ _LETTER_TWINS: Dict[str, Tuple[str, ...]] = {
 }
 
 
+# Vowel-matched Arabic anchor words (Fatha / Damma / Kasra) so `letter_vowel` drills speak unmistakable
+# real Kuwaiti/MSA words beginning with the exact target consonant + target short vowel!
+_LETTER_VOWEL_ANCHORS: Dict[str, Tuple[str, str, str]] = {
+    "ب": ("بَطَّةٌ", "بُسْتَانٌ", "بِنْتٌ"),
+    "ت": ("تَمْرٌ", "تُفَّاحٌ", "تِلْمِيذٌ"),
+    "ث": ("ثَعْلَبٌ", "ثُعْبَانٌ", "ثِيَابٌ"),
+    "ج": ("جَمَلٌ", "جُبْنٌ", "جِسْرٌ"),
+    "ح": ("حَدِيقَةٌ", "حُوتٌ", "حِصَانٌ"),
+    "خ": ("خَرُوفٌ", "خُبْزٌ", "خِيَارٌ"),
+    "د": ("دَفْتَرٌ", "دُبٌّ", "دِيكٌ"),
+    "ذ": ("ذَهَبٌ", "ذُرَةٌ", "ذِئْبٌ"),
+    "ر": ("رَمْلٌ", "رُمَّانٌ", "رِيشَةٌ"),
+    "ز": ("زَهْرَةٌ", "زُجَاجٌ", "زِرٌّ"),
+    "س": ("سَمَكٌ", "سُلَّمٌ", "سِتَارٌ"),
+    "ش": ("شَمْسٌ", "شُرْطِيٌّ", "شِرَاعٌ"),
+    "ص": ("صَقْرٌ", "صُنْدُوقٌ", "صِفْرٌ"),
+    "ض": ("ضَابِطٌ", "ضُيُوفٌ", "ضِفْدَعٌ"),
+    "ط": ("طَبْلٌ", "طُيُورٌ", "طِفْلٌ"),
+    "ظ": ("ظَرْفٌ", "ظُفْرٌ", "ظِلٌّ"),
+    "ع": ("عَسَلٌ", "عُصْفُورٌ", "عِنَبٌ"),
+    "غ": ("غَزَالٌ", "غُرَابٌ", "غِطَاءٌ"),
+    "ف": ("فَرَاشَةٌ", "فُسْتَانٌ", "فِنْجَانٌ"),
+    "ق": ("قَمَرٌ", "قُفْلٌ", "قِطَارٌ"),
+    "ك": ("كَعْكَةٌ", "كُرَةٌ", "كِتَابٌ"),
+    "ل": ("لَبَنٌ", "لُعْبَةٌ", "لِسَانٌ"),
+    "م": ("مَطَرٌ", "مُعَلِّمٌ", "مِفْتَاحٌ"),
+    "ن": ("نَجْمَةٌ", "نُجُومٌ", "نِسْرٌ"),
+    "ه": ("هَرَمٌ", "هُدْهُدٌ", "هِلَالٌ"),
+    "و": ("وَرْدَةٌ", "وُجُوهٌ", "وِسَادَةٌ"),
+    "ي": ("يَدٌ", "يُوسُفُ", "يَقِينٌ"),
+    "أ": ("أَرْنَبٌ", "أُذُنٌ", "إِبْرِيقٌ"),
+}
+
+
 def generate_letter_drills(confirmed_letters: List[str], max_letters: int = 4) -> dict:
     """Build targeted drills from confirmed missed letters in `probe_letters`.
 
     For each missed letter:
     1. Visual dot/shape contrast against its twin (`letter_contrast`).
-    2. Vowel contrast (`letter_vowel`: fatha / damma / kasra).
+    2. Vowel contrast (`letter_vowel`: cycles Fatha / Damma / Kasra with an exact vowel-matched anchor word).
     3. 2 unseen vocalized words starting with the letter (for immediate transfer check).
     """
     unique: List[str] = []
@@ -1604,16 +1665,20 @@ def generate_letter_drills(confirmed_letters: List[str], max_letters: int = 4) -
     items: List[dict] = []
     transfer_words: List[dict] = []
     seen_transfer: Set[str] = set()
+    vowel_cycle = (FATHA, DAMMA, KASRA)
 
-    for ch in chosen:
+    for c_idx, ch in enumerate(chosen):
         twins = [t for t in _LETTER_TWINS.get(ch, ("ب", "ت")) if t != ch][:2]
         contrast_opts = [ch + FATHA] + [t + FATHA for t in twins]
-        # Deterministic shuffle seeded by letter codepoint so tests stay reproducible
         rng = random.Random(f"let:{ch}")
         rng.shuffle(contrast_opts)
 
+        v_idx = c_idx % 3
+        target_vowel = vowel_cycle[v_idx]
         vowel_opts = [ch + FATHA, ch + DAMMA, ch + KASRA]
         rng.shuffle(vowel_opts)
+        anchors = _LETTER_VOWEL_ANCHORS.get(ch)
+        anchor_word = anchors[v_idx] if anchors else (TRANSFER_BANK_BY_LETTER.get(ch, [ch + target_vowel])[0])
 
         unseen_for_letter = TRANSFER_BANK_BY_LETTER.get(ch, [])[:2]
         items.append({
@@ -1634,15 +1699,17 @@ def generate_letter_drills(confirmed_letters: List[str], max_letters: int = 4) -
             "item_id": f"ld_{len(items) + 1}",
             "practice_mode": "letter_vowel",
             "target": ch,
-            "target_display": ch + FATHA,
-            "target_letter": ch + FATHA,
+            "target_display": ch + target_vowel,
+            "target_letter": ch + target_vowel,
+            "audio_cue_text": anchor_word,
+            "anchor_word": anchor_word,
             "letter_options": vowel_opts,
             "confused_with": "",
             "confusion": "vowel_diacritics",
             "error_type": "vowel_length_or_diacritic",
             "code": "substitution",
             "unseen_words": unseen_for_letter,
-            "prompt_ar": "اختر الحركة الصحيحة للحرف",
+            "prompt_ar": f"ما حركة أول حرف في «{anchor_word}»؟",
         })
         for w in unseen_for_letter:
             bare = _normalize_passage_token(w)

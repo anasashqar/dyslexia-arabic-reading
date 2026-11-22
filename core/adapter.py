@@ -39,6 +39,12 @@ WORD_DIACRITIC_OVERRIDES: Dict[str, str] = {
     "صديقتها": "صَدِيقَتَهَا",
     "البارد": "الْبَارِدِ",
     "القريبة": "الْقَرِيبَةِ",
+    "سلم": "سَلَّمَ",
+    "يعلمون": "يَعْلَمُونَ",
+    "الشمس": "الشَّمْسُ",
+    "أشرقت": "أَشْرَقَتِ",
+    "أصدقائه": "أَصْدِقَائِهِ",
+    "الدرس": "الدَّرْسَ",
 }
 
 # Verified fallback lexicon derived automatically from the 18 manually vocalized curriculum passages
@@ -128,6 +134,7 @@ def compute_adaptive_tokens(
     confirmed_errors: Iterable[dict] = (),
     pre_diacritized: str | None = None,
     diacritize_fn=None,
+    force_full: bool = False,
 ) -> dict:
     """Compute per-word adaptive diacritic fading from student BKT state + confirmed errors.
 
@@ -207,7 +214,7 @@ def compute_adaptive_tokens(
         has_focus = any(c in focus_letters for c in raw_core)
         is_errored = raw_core in errored_words
 
-        if is_errored or (has_focus and avg_p < 0.80):
+        if force_full or is_errored or (has_focus and avg_p < 0.80):
             level = "full"
             adapted_core = full_core
             full_count += 1
@@ -215,8 +222,8 @@ def compute_adaptive_tokens(
             level = "faded"
             adapted_core = raw_core
             faded_count += 1
-        elif len(raw_core) <= 3 and not has_focus:
-            # High-frequency short words fade earlier once no direct error exists
+        elif len(raw_core) <= 3 and not has_focus and avg_p >= 0.65:
+            # High-frequency short words fade ONLY once measured skill mastery is >= 0.65 (never on beginners!)
             level = "faded"
             adapted_core = raw_core
             faded_count += 1
@@ -248,12 +255,22 @@ def compute_adaptive_tokens(
 
 
 def _apply_word_override(diac_word: str) -> str:
-    """Apply curated lexical override if the bare word matches `WORD_DIACRITIC_OVERRIDES`."""
+    """Apply curated lexical override and strip impossible mid-word Tanween hallucinations."""
     raw = strip_diacritics(diac_word)
     if raw in WORD_DIACRITIC_OVERRIDES:
         return WORD_DIACRITIC_OVERRIDES[raw]
     pairs = _split_base_and_marks(diac_word)
-    return "".join(b + m for b, m in pairs)
+    n = len(pairs)
+    cleaned: List[str] = []
+    tanween_chars = ("\u064B", "\u064C", "\u064D")
+    for idx, (b, m) in enumerate(pairs):
+        if any(tc in m for tc in tanween_chars):
+            valid_pos = (idx == n - 1) or (idx == n - 2 and pairs[n - 1][0] in ("ا", "ى"))
+            if not valid_pos:
+                for tc in tanween_chars:
+                    m = m.replace(tc, "")
+        cleaned.append(b + m)
+    return "".join(cleaned)
 
 
 def _selective_word(

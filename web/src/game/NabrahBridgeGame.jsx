@@ -148,7 +148,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   const sayTarget = (rate = 0.85, withCue = false) => {
     if (!it) return;
     setMood("listen");
-    const wordText = it.target_display || it.target;
+    const wordText = it.audio_cue_text || it.target_display || it.target;
     const meta = ACTIVITY_META[activity] || {};
     const callbacks = {
       rate,

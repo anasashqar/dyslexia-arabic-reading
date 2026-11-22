@@ -22,7 +22,7 @@ export const ACTIVITY_META = {
   morph_train: { badge: "قطار الكلمة", prompt: "أكمل القطار", spoken: "اختر الكلمة" },
   phrase_bridge: { badge: "أكمل العبارة", prompt: "أكمل العبارة", spoken: "اختر الكلمة" },
   letter_contrast: { badge: "ميّز الحرف", prompt: "اختر الحرف", spoken: "اسمع واختر الحرف" },
-  letter_vowel: { badge: "حركة الحرف", prompt: "اختر الحركة", spoken: "اختر الحركة الصحيحة" },
+  letter_vowel: { badge: "حركة الحرف", prompt: "اختر الحركة", spoken: "اسمع حركة أول حرف" },
   sun_moon: { badge: "الشمس والقمر", prompt: "شمسية أم قمرية؟", spoken: "لام شمسية أم قمرية؟" },
   tanween_check: { badge: "تنوين أم نون؟", prompt: "تنوين أم نون؟", spoken: "تنوين أم حرف النون؟" },
   shadda_split: { badge: "فكّ الشدّة", prompt: "فكّ الشدّة", spoken: "فكّ الحرف المشدّد" },

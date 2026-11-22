@@ -2,13 +2,13 @@
   "pack": "Nabrah Bridge (جسر نبرة) — Complete Production Assets & Educational Data Pack v3",
   "version": "3.5.0",
   "base_url": "/static/art/game/",
-  "total_assets": 1331,
-  "total_size_mb": 9.64,
+  "total_assets": 1297,
+  "total_size_mb": 9.03,
   "counts": {
     "png": 14,
     "svg": 276,
     "sfx_mp3": 16,
-    "voice_mp3": 1005,
+    "voice_mp3": 971,
     "clips_mp4": 12,
     "data_json": 7
   },
@@ -380,14 +380,14 @@
   "third_party_licenses": [
     "THIRD_PARTY_FLUENT_EMOJI_MIT.txt"
   ],
-  "total_files": 1331,
+  "total_files": 1297,
   "vocab_svg_count": 185,
   "vocab_bank_count": 201,
   "voice_pack": {
     "voice": "ar-KW-NouraNeural",
     "index": "data/voice_map.json",
-    "clip_count": 1005,
-    "size_mb": 4.2,
+    "clip_count": 971,
+    "size_mb": 3.6,
     "drop_in_human_replaceable": true
   }
 }

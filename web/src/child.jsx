@@ -383,7 +383,11 @@ export default function Child({ s, onExit }) {
       .catch((e) => { if (live) setStErr(e.message || "تعذّر تحميل الجلسة"); });
     return () => { live = false; };
   }, [retryN]);
-  useEffect(() => { setCurLine(0); setPeeking({}); }, [screen]);
+  useEffect(() => {
+    setCurLine(0);
+    setPeeking({});
+    if (st && st.is_nonword) setDiacMode("full");
+  }, [screen, st?.is_nonword]);
 
   const lock = <LockButton onExit={() => onExit()} />;
 
@@ -458,14 +462,16 @@ export default function Child({ s, onExit }) {
               <button type="button" class={`btn sm ${colorMarks ? "sel" : ""}`} onClick={() => setColorMarks(!colorMarks)} aria-pressed={colorMarks} data-act="color-marks">
                 تلوين الحركات
               </button>
-              <div class="diac-seg" role="group" aria-label="تشكيل ذكي">
-                {DIAC_MODES.map(([k, lbl]) => (
-                  <button key={k} type="button" class={`dseg ${diacMode === k ? "on" : ""}`} aria-pressed={diacMode === k} onClick={() => setDiacMode(k)}>
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-              {diacMode === "adaptive" && (st.fading_pct || 0) > 0 && (
+              {!st.is_nonword && (
+                <div class="diac-seg" role="group" aria-label="تشكيل ذكي">
+                  {DIAC_MODES.map(([k, lbl]) => (
+                    <button key={k} type="button" class={`dseg ${diacMode === k ? "on" : ""}`} aria-pressed={diacMode === k} onClick={() => setDiacMode(k)}>
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!st.is_nonword && diacMode === "adaptive" && (st.fading_pct || 0) > 0 && (
                 <span class="tag m" title="نسبة الكلمات التي تدرّج فيها التشكيل تلقائياً">تدرّج {num(st.fading_pct)}٪</span>
               )}
             </div>

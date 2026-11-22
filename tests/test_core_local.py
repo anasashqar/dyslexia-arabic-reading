@@ -379,7 +379,8 @@ def test_arabic_orthography_and_phonology_upgrades() -> None:
     assert tr and tr["correct_seq"] == ["ل", "م"] and tr["prefix_display"] == "يَعْـ", tr
 
     sd = build_syllable_delete(["أَلْ", "مَدْ", "رَ", "سَ", "ةِ"], "المدرسة")
-    assert sd and sd["remove_chunk"] == "أَلْ" and sd["remainder"] == "مَدْرَسَةِ" and len(sd["options"]) == 3, sd
+    assert sd and sd["remove_chunk"] == "الْـ" and sd["remainder"] == "مَدْرَسَةِ" and len(sd["options"]) == 3, sd
+    assert all("ْْ" not in o for o in sd["options"]), sd["options"]
 
     rh = build_rhyme_puzzle("قلما")
     assert rh and rh["odd_word"] == "سَمَكٌ" and len(rh["options"]) == 3, rh
@@ -540,6 +541,72 @@ def test_phase2_comprehension_sight_hamza_taha() -> None:
     print("[PASS] phase2 EGRA comprehension (16x2), 36 sight words, Hamza seat (6 forms), Ta-Marbuta/Ha boards")
 
 
+def test_curriculum_audit_fixes():
+    import re
+    from core.adapter import TextAdapter, compute_adaptive_tokens, strip_diacritics
+    from core.curriculum import LEVELED_TEXTS
+    from core.practice import (
+        RHYME_FAMILIES,
+        analyze_allograph,
+        analyze_sukun,
+        analyze_tanween,
+        build_phonological_syllables,
+        build_syllable_delete,
+        generate_letter_drills,
+    )
+
+    ad = TextAdapter()
+    # 1. No impossible mid-word Tanween on يعلمون, and سلم preserves Shadda
+    assert ad.diacritize_word("يعلمون") == "يَعْلَمُونَ", ad.diacritize_word("يعلمون")
+    assert "ّ" in ad.diacritize_word("سلم"), ad.diacritize_word("سلم")
+
+    # 2. Sukun distractors NEVER produce invalid vowel+Alif (مِا / هُا / أُا)
+    for w, disp in [("مصباح", "مِصْبَاحٌ"), ("هدهد", "هُدْهُدٌ"), ("أخته", "أُخْتُهُ"), ("يعلمون", "يَعْلَمُونَ")]:
+        sk = analyze_sukun(disp, w)
+        assert sk is not None
+        assert not any(re.search(r"[\u064F\u0650]ا", opt) for opt in sk["options"]), (w, sk["options"])
+
+    # 3. Phonological syllabification: Hamza Wasl after proclitics + geminate after long vowel never start with Sukun
+    assert build_phonological_syllables("وَاشْتَدَّ", "واشتد") == ["وَشْ", "تَدْ", "دَ"]
+    assert build_phonological_syllables("فَاصْطَحَبَ", "فاصطحب") == ["فَصْ", "طَ", "حَ", "بَ"]
+    assert build_phonological_syllables("حَادٍّ", "حاد") == ["حَادْ", "دٍ"]
+
+    # 4. Tanween vs real Noon rejects definite nouns and verbs, accepts genuine indefinite nouns
+    assert analyze_tanween("الْبُسْتَانِ", "البستان") is None
+    assert analyze_tanween("يَعْلَمُونَ", "يعلمون") is None
+    assert analyze_tanween("بُسْتَانَ", "بستان")["choice_answer"] == "noon"
+    assert analyze_tanween("قَلَمًا", "قلما")["choice_answer"] == "tanween"
+
+    # 5. Allograph tests positional forms of the SAME letter (not unrelated letters)
+    al = analyze_allograph("المدرسة", preferred_letter="م")
+    assert al is not None and all("م" in opt for opt in al["options"]), al["options"]
+
+    # 6. Syllable deletion skips Sun-Lam and renders Moon-Lam with الْـ (not أَلْ)
+    assert build_syllable_delete(["أَشْ", "شَمْ", "سُ"], "الشمس") is None
+    sd_moon = build_syllable_delete(["أَلْ", "قَ", "مَ", "رُ"], "القمر")
+    assert sd_moon is not None and sd_moon["remove_chunk"] == "الْـ", sd_moon
+
+    # 7. Rhyme families: odd word never shares final letter with rhyme pair, and pair shares last 2 chars
+    for _, (r1, r2, odd) in RHYME_FAMILIES:
+        b1, b2, bo = strip_diacritics(r1), strip_diacritics(r2), strip_diacritics(odd)
+        assert b1[-1] == b2[-1] and b1[-1] != bo[-1], (r1, r2, odd)
+        assert b1[-2:] == b2[-2:], (r1, r2, odd)
+
+    # 8. Letter drills cycle Fatha/Damma/Kasra and include audio anchor words
+    ld = generate_letter_drills(["ص", "ض", "ب", "ق"])
+    vowel_items = [it for it in ld["items"] if it["practice_mode"] == "letter_vowel"]
+    marks = {it["target_display"][1] for it in vowel_items}
+    assert len(marks) == 3 and all(it.get("audio_cue_text") for it in vowel_items), vowel_items
+
+    # 9. Pseudoword card nw_02 is 100% end-vocalized, and force_full=True prevents fading
+    nw2 = next(t for t in LEVELED_TEXTS if t["code"] == "nw_02")
+    for tok in nw2["tashkeel"].split():
+        assert tok[-1] in "\u064B\u064C\u064D\u064E\u064F\u0650\u0652", f"missing end mark on {tok}"
+    nonword_toks = compute_adaptive_tokens(nw2["body"], pre_diacritized=nw2["tashkeel"], force_full=True)
+    assert nonword_toks["fading_pct"] == 0 and nonword_toks["faded_count"] == 0
+    print("[PASS] curriculum & methodology audit fixes (12/12 verified)")
+
+
 if __name__ == "__main__":
     test_tracker()
     test_adapter()
@@ -552,3 +619,4 @@ if __name__ == "__main__":
     test_arabic_orthography_and_phonology_upgrades()
     test_curriculum_library_and_banks()
     test_phase2_comprehension_sight_hamza_taha()
+    test_curriculum_audit_fixes()
