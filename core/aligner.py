@@ -151,9 +151,12 @@ class ReadingAligner:
         self._vad_model, vad_utils = torch.hub.load("snakers4/silero-vad", "silero_vad", trust_repo=True)
         self._get_speech_timestamps = vad_utils[0]
 
-        ph_id = "MostafaMaroof/wav2vec2-arabic-phoneme-asr"
+        import os
+
+        # NABRAH_PH_MODEL: HF id or local path of a child-adapted phoneme model (same vocabulary); default = base
+        ph_id = os.environ.get("NABRAH_PH_MODEL") or "MostafaMaroof/wav2vec2-arabic-phoneme-asr"
         self._ph_proc = AutoProcessor.from_pretrained(ph_id)
-        self._ph_model = AutoModelForCTC.from_pretrained(ph_id).to(self._device).eval()
+        self._ph_model = AutoModelForCTC.from_pretrained(ph_id, torch_dtype=torch.float32).to(self._device).eval()
 
     def _decode_phonemes(self, seg_audio) -> str:
         import torch

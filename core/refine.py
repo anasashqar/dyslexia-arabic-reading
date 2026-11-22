@@ -25,10 +25,16 @@ PATTERN_MIN_SHARE = 0.8
 MIN_PAUSE_THRESHOLD = 0.85
 PAUSE_MEDIAN_MULT = 2.2
 OMIT_SCORE_FLOOR = -1.50
-# Accuracy thresholds, calibrated on the full pipeline over ASMDD (84 children, 752 expert-marked errors):
-# recall 45%, false alarms 24% on correct words (old MMS-score rule: 99% / 93%). GOP_MIN_STRONG keeps the
-# deliberate adult substitutions (gop_min -8.4..-10.4) detected. See notebooks/RESULTS.md.
-GOP_MEAN_BAD = -3.2
+# Accuracy thresholds, calibrated on the full pipeline over ASMDD children (notebooks/RESULTS.md):
+#  - base phoneme model: recall 45%, false alarms 24% on all 84 children (old MMS-score rule: 99% / 93%).
+#  - child-adapted model (NABRAH_PH_MODEL, e.g. anasashqar/nabrah-ph-kids): it scores children more
+#    confidently, so its cut-off sits higher. On 17 held-out children never seen in fine-tuning:
+#    recall 47% / false alarms 23% (base model on the same children: 32% / 27%).
+# GOP_MIN_STRONG keeps confident single-consonant substitutions (adult "كتاب"->"كباب", gop_min -9..-11).
+import os as _os
+
+KIDS_MODEL = bool(_os.environ.get("NABRAH_PH_MODEL"))
+GOP_MEAN_BAD = -1.0 if KIDS_MODEL else -3.2
 GOP_MIN_STRONG = -8.0
 PUNCT = "،,.؟?!؛;:"
 

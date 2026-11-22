@@ -24,12 +24,13 @@ ENV HOME=/home/user \
     OMP_NUM_THREADS=2 \
     DYSLEXIA_DATA_DIR=/home/user/data \
     ENABLE_LOCAL_ALIGNER=1 \
-    MODAL_ANALYZE_URL=
+    MODAL_ANALYZE_URL= \
+    NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids
 WORKDIR /home/user/app
 
 # Models are baked at build time into the user's caches (alignment, VAD, phoneme ASR); the diacritizer ships in its package.
 COPY --chown=user bake_models.py .
-RUN python bake_models.py
+RUN --mount=type=secret,id=HF_TOKEN,mode=0444,required=true python bake_models.py
 
 # App code lives in a PRIVATE repo (the public Space holds only this file). Pulled at build time with the
 # HF_TOKEN build secret; CODE_VERSION changes on every deploy so this layer is rebuilt.

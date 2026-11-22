@@ -10,5 +10,13 @@ torch.hub.load(repo_or_dir="snakers4/silero-vad", model="silero_vad", force_relo
 PHONEME_ID = "MostafaMaroof/wav2vec2-arabic-phoneme-asr"
 AutoProcessor.from_pretrained(PHONEME_ID)
 AutoModelForCTC.from_pretrained(PHONEME_ID)
+import os
+
+kids = os.environ.get("NABRAH_PH_MODEL")  # child-adapted phoneme model (private repo -> HF_TOKEN build secret)
+if kids:
+    tok_path = "/run/secrets/HF_TOKEN"
+    tok = open(tok_path).read().strip() if os.path.exists(tok_path) else None
+    AutoProcessor.from_pretrained(kids, token=tok)
+    AutoModelForCTC.from_pretrained(kids, token=tok)
 Diacritizer.from_pretrained(no_cache=True)
 print("models baked")

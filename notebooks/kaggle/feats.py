@@ -8,6 +8,8 @@ import core.refine as R
 from core.aligner import ReadingAligner
 R.GOP_MEAN_BAD = None
 OUT = "/content/out"; os.makedirs(OUT, exist_ok=True)
+TAG = os.environ.get("NABRAH_TAG", "")
+CAL = set(json.load(open(OUT + "/calib_speakers.json"))["calib_speakers"]) if os.environ.get("NABRAH_CALIB_ONLY") else None
 al = ReadingAligner(); al.load_models()
 
 def word_feats(e):
@@ -22,7 +24,7 @@ TEXT = "ذهب سالم إلى المدرسة صباحا وحمل معه كتا�
 adult = {}
 for wav in sorted(glob.glob(os.path.join(ROOT, "adult", "*.wav"))):
     adult[os.path.basename(wav)] = [word_feats(e) for e in al.analyze(wav, TEXT, task="reading")["events"]]
-json.dump(adult, open(OUT + "/feats_adult.json", "w", encoding="utf-8"), ensure_ascii=False)
+json.dump(adult, open(OUT + f"/feats_adult{TAG}.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("adult done", flush=True)
 
 words = json.load(open(os.path.join(ROOT, "asmdd_words.json"), encoding="utf-8"))
@@ -31,7 +33,7 @@ csv_path = glob.glob("/content/data/**/ASMDD.csv", recursive=True)[0]; root = os
 kids = []; t0 = time.time()
 for i, r in enumerate(csv.DictReader(open(csv_path, encoding="utf-8"))):
     m_ = re.match(r"\d+", r["Word ID"].strip()); wid = str(int(m_.group())) if m_ else "?"
-    if wid not in words:
+    if wid not in words or (CAL is not None and r["Speaker ID"] not in CAL):
         continue
     try:
         y, _ = librosa.load(os.path.join(root, r["Path"]), sr=16000, mono=True)
@@ -43,5 +45,5 @@ for i, r in enumerate(csv.DictReader(open(csv_path, encoding="utf-8"))):
         pass
     if i % 500 == 0:
         print(i, int(time.time() - t0), "s", flush=True)
-json.dump(kids, open(OUT + "/feats_kids.json", "w", encoding="utf-8"), ensure_ascii=False)
+json.dump(kids, open(OUT + f"/feats_kids{TAG}.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("kids done", len(kids), flush=True)
