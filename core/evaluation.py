@@ -16,7 +16,23 @@ from typing import Dict, List, Optional
 
 MIN_N = 20
 MIN_CHILDREN = 3
-GRID = [round(-3.0 + 0.05 * i, 2) for i in range(61)]  # -3.00 .. 0.00
+# The tunable threshold is the word-quality cut-off (gop_mean, core.refine.GOP_MEAN_BAD): teacher decisions
+# recalibrate the same rule the analyzer applies. Words without a phoneme score fall back to the MMS score.
+GRID = [round(-4.0 + 0.1 * i, 1) for i in range(51)]  # -4.0 .. +1.0
+MMS_FALLBACK = -0.45
+
+
+def word_flagged(ev: dict, t: float) -> bool:
+    from core.refine import word_is_bad
+
+    bad = word_is_bad(ev.get("ph") or {}, gop_mean_bad=t)
+    return float(ev.get("score", 0.0)) < MMS_FALLBACK if bad is None else bad
+
+
+def default_threshold() -> float:
+    from core.refine import GOP_MEAN_BAD
+
+    return GOP_MEAN_BAD
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> Optional[List[float]]:
@@ -81,12 +97,12 @@ def complete_metrics(sessions: List[dict]) -> dict:
 
 
 def _rule_counts(sessions: List[dict], t: float) -> Dict[str, int]:
-    """Counts of the single-rule detector `score < t` against teacher truth."""
+    """Counts of the word-accuracy rule at word-quality threshold `t` against teacher truth."""
     tp = fp = fn = tn = 0
     for s in sessions:
         truth = _truth(s)
         for i, ev in enumerate(s["events"]):
-            flag = float(ev.get("score", 0.0)) < t
+            flag = word_flagged(ev, t)
             pos = i in truth
             if flag and pos:
                 tp += 1

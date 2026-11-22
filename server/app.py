@@ -1753,12 +1753,21 @@ def _eval_group(group: str) -> str:
     return group
 
 
+def _thresholds(st: Store) -> dict:
+    """Saved analyzer thresholds; `gop` (word-quality cut-off) defaults to the model's calibrated value."""
+    thr = dict(st.get_meta("thresholds", {}) or {})
+    out = {"score": -0.45, "omit": -1.5, "gap": 0.3, **thr}
+    if out.get("gop") is None:
+        out["gop"] = evaluation.default_threshold()
+    return out
+
+
 @app.get("/api/eval")
 def eval_report(group: str = "child", claims: dict = Depends(need("admin"))) -> dict:
     """Detector quality against teacher decisions. Child and adult/demo numbers are never mixed."""
     group = _eval_group(group)
     st = _store(claims)
-    return {"group": group, "thresholds": st.get_meta("thresholds", {"score": -0.45, "omit": -1.5, "gap": 0.3}),
+    return {"group": group, "thresholds": _thresholds(st),
             **evaluation.evaluate(st.eval_sessions(group))}
 
 
@@ -1769,7 +1778,7 @@ class WhatIfRequest(BaseModel):
 
 @app.post("/api/eval/whatif")
 def eval_whatif(body: WhatIfRequest, claims: dict = Depends(need("admin"))) -> dict:
-    """Recompute the score-rule metrics with another threshold on the saved labels (no new analysis)."""
+    """Recompute the word-accuracy metrics at another word-quality threshold on the saved labels (no new analysis)."""
     return evaluation.what_if(_store(claims).eval_sessions(_eval_group(body.group)), body.threshold)
 
 
@@ -1779,30 +1788,33 @@ def eval_recalibrate(body: WhatIfRequest, claims: dict = Depends(need("admin")))
     st = _store(claims)
     sessions = st.eval_sessions(_eval_group(body.group))
     best = evaluation.best_threshold(sessions)
-    cur = st.get_meta("thresholds", {"score": -0.45})["score"]
+    cur = _thresholds(st)["gop"]
     if best is None:
         return {"proposal": None, "message": "لا توجد جلسات مراجَعة بالكامل"}
     return {"proposal": best, "current": evaluation.what_if(sessions, cur), "proposed": evaluation.what_if(sessions, best)}
 
 
 class ThresholdsRequest(BaseModel):
-    score: float
+    score: float = -0.45
     omit: float = -1.5
     gap: float = 0.3
+    gop: Optional[float] = None  # word-quality cut-off (gop_mean); None keeps the current one
 
 
 @app.get("/api/settings/thresholds")
 def get_thresholds(claims: dict = Depends(need("admin"))) -> dict:
-    return _store(claims).get_meta("thresholds", {"score": -0.45, "omit": -1.5, "gap": 0.3})
+    return _thresholds(_store(claims))
 
 
 @app.post("/api/settings/thresholds")
 def set_thresholds(body: ThresholdsRequest, claims: dict = Depends(need("admin"))) -> dict:
-    if not (-3.0 <= body.score <= 0.0 and -6.0 <= body.omit <= 0.0 and 0.1 <= body.gap <= 2.0):
+    gop = body.gop
+    if not (-3.0 <= body.score <= 0.0 and -6.0 <= body.omit <= 0.0 and 0.1 <= body.gap <= 2.0 and (gop is None or -6.0 <= gop <= 2.0)):
         raise HTTPException(status_code=400, detail="قيمة خارج المدى")
     st = _store(claims)
-    st.set_meta("thresholds", {"score": body.score, "omit": body.omit, "gap": body.gap})
-    st.append_history({"kind": "thresholds", "score": body.score, "omit": body.omit, "gap": body.gap})
+    gop = _thresholds(st)["gop"] if gop is None else gop
+    st.set_meta("thresholds", {"score": body.score, "omit": body.omit, "gap": body.gap, "gop": gop})
+    st.append_history({"kind": "thresholds", "score": body.score, "omit": body.omit, "gap": body.gap, "gop": gop})
     return {"applied": True}
 
 
@@ -1810,7 +1822,7 @@ def set_thresholds(body: ThresholdsRequest, claims: dict = Depends(need("admin")
 def label_queue(claims: dict = Depends(need("teacher"))) -> dict:
     """Undecided suggestions across sessions, closest to the threshold first (the most informative to label)."""
     st = _store(claims)
-    thr = st.get_meta("thresholds", {"score": -0.45})["score"]
+    thr = _thresholds(st)["gop"]
     items = []
     for stu in st.students():
         for sess in st.list_sessions(stu["code"]):
@@ -1827,7 +1839,7 @@ def label_queue(claims: dict = Depends(need("teacher"))) -> dict:
                     "observed_approx": d.get("observed_approx", ""), "score": ev.get("score"),
                     "play_start": d.get("play_start"), "play_end": d.get("play_end"), "audio_url": res.get("audio_url", ""),
                     "speaker_group": sess["speaker_group"],
-                    "distance": abs((ev.get("score") or 0.0) - thr),
+                    "distance": abs(((ev.get("ph") or {}).get("gop_mean") if (ev.get("ph") or {}).get("gop_mean") is not None else thr + 5.0) - thr),
                 })
     items.sort(key=lambda x: x["distance"])
     return {"items": items[:50], "total": len(items)}
@@ -1968,6 +1980,10 @@ def _run_aligner_on_wav(wav_bytes: bytes, reference_text: str, vocalized_text: O
                 thr = get_store("real").get_meta("thresholds")
                 if thr:  # thresholds chosen by the admin from the evaluation screen
                     LOCAL_ALIGNER.score_threshold, LOCAL_ALIGNER.omit_threshold, LOCAL_ALIGNER.gap_threshold = thr["score"], thr["omit"], thr["gap"]
+                    if thr.get("gop") is not None:  # teacher-recalibrated word-quality cut-off
+                        import core.refine as _refine
+
+                        _refine.GOP_MEAN_BAD = float(thr["gop"])
                 return LOCAL_ALIGNER.analyze(str(wav_path), reference_text, vocalized_text=vocalized_text,
                                              tashkeel_source=tashkeel_source, task=task)
             except ValueError as exc:

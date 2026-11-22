@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 PATTERN_MIN_WORDS = 3
 PATTERN_MIN_SHARE = 0.8
@@ -74,6 +74,25 @@ def speaker_patterns(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def word_is_bad(ph: Dict[str, Any], gop_mean_bad: Optional[float] = None) -> Optional[bool]:
+    """Accuracy verdict from phoneme evidence: whole word poor (gop_mean) OR one consonant confidently
+    replaced/dropped. None when the word has no phoneme score. `gop_mean_bad` overrides the default
+    threshold (teacher-driven recalibration in core.evaluation)."""
+    gm = ph.get("gop_mean")
+    if gm is None:
+        return None
+    t = GOP_MEAN_BAD if gop_mean_bad is None else gop_mean_bad
+    gmin = ph.get("gop_body_min")
+    if gmin is None:
+        gl = [g for g in ph.get("gop") or [] if g is not None]
+        gmin = min(gl) if gl else None
+    strong = ph.get("band") == "high" and any(
+        (o.get("kind") in ("consonant", "mixed") or o.get("op") in ("swap", "del")) and not o.get("lenient")
+        for o in ph.get("ops", []) or []
+    )
+    return bool(gm < t or (strong and gmin is not None and gmin < GOP_MIN_STRONG))
+
+
 def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[str, Any]:
     """Mutates `events` in place (status/flags) and returns {"speaker_patterns", "gap_threshold"}."""
     patterns = speaker_patterns(events)
@@ -116,15 +135,7 @@ def refine_events(events: List[Dict[str, Any]], base_gap: float = 0.30) -> Dict[
         # + any-op rule that flagged 93% of children's correct words (ASMDD full pipeline).
         gm = ph.get("gop_mean")
         if gm is not None and GOP_MEAN_BAD is not None:  # None = rule off (A/B comparison)
-            gmin = ph.get("gop_body_min")
-            if gmin is None:
-                gl = [g for g in ph.get("gop") or [] if g is not None]
-                gmin = min(gl) if gl else None
-            strong = ph.get("band") == "high" and any(
-                (o.get("kind") in ("consonant", "mixed") or o.get("op") in ("swap", "del")) and not o.get("lenient")
-                for o in ph.get("ops", []) or []
-            )
-            bad = gm < GOP_MEAN_BAD or (strong and gmin is not None and gmin < GOP_MIN_STRONG)
+            bad = word_is_bad(ph)
             acc_flag = any(f in ("omitted", "low_alignment_score") or f.startswith("phoneme_") for f in flags)
             if e["status"] in ("omitted", "mismatch_or_disfluent") and acc_flag and not bad:
                 e["status"] = "ok"

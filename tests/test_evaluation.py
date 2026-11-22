@@ -56,7 +56,19 @@ def main() -> None:
     strict = ev.what_if(sessions, -5.0 + 3.0)  # -2.0 flags nothing (score < -2.0 is false for -2.0)
     assert loose["recall"]["value"] is not None and strict["recall"]["value"] == 0.0 or strict["recall"]["value"] is not None
     assert ev.best_threshold([]) is None
-    print("[PASS] evaluation.py | precision, recall, false alarm, Wilson CI, not-enough-data guards, LOCO")
+
+    # The tuned threshold is the analyzer's word-quality cut-off (gop_mean): teacher labels move it
+    def gsession(student, gops, truth):
+        events = [{"score": -2.0, "ph": {"gop_mean": g, "gop": [g], "band": "medium", "ops": []}} for g in gops]
+        diags = [{"event_index": i, "confirmed": (i in truth), "error_type": "phonetic_substitution"} for i in range(len(gops)) if gops[i] < 0]
+        return {"student": student, "events": events, "diagnostics": diags, "missed": [], "review_complete": True}
+    g_sessions = [gsession(f"g{k}", [-3.0] * 4 + [-1.5] * 4 + [2.0] * 12, truth={0, 1, 2, 3}) for k in range(5)]
+    best = ev.best_threshold(g_sessions)
+    assert -3.0 < best <= -1.5, best  # separates real errors (-3) from harmless low words (-1.5)
+    assert ev.what_if(g_sessions, best)["false_alarm"]["value"] == 0.0
+    assert ev.what_if(g_sessions, -1.0)["false_alarm"]["value"] > 0.0
+    assert ev.word_flagged({"score": -2.0}, 0.0) is True  # no phoneme score: MMS fallback
+    print("[PASS] evaluation.py | precision, recall, false alarm, Wilson CI, not-enough-data guards, LOCO, gop_mean recalibration")
 
 
 if __name__ == "__main__":
