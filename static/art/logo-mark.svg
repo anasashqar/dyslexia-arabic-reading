@@ -1,1 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34" role="img"><rect x="3" y="13" width="4" height="8" rx="2" fill="#4D7C0F"/><rect x="10" y="8" width="4" height="18" rx="2" fill="#4D7C0F"/><rect x="17" y="3" width="4" height="28" rx="2" fill="#4D7C0F"/><rect x="24" y="9" width="4" height="16" rx="2" fill="#4D7C0F"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="شعار نبرة">
+  <defs>
+    <radialGradient id="nbHead" cx="38%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#9AC636"/>
+      <stop offset="52%" stop-color="#729E1C"/>
+      <stop offset="100%" stop-color="#4A6D0E"/>
+    </radialGradient>
+    <linearGradient id="nbCrest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5B8619"/>
+      <stop offset="100%" stop-color="#35550B"/>
+    </linearGradient>
+    <linearGradient id="nbChest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF9E6"/>
+      <stop offset="100%" stop-color="#EBDCA8"/>
+    </linearGradient>
+    <linearGradient id="nbBeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDBE49"/>
+      <stop offset="100%" stop-color="#DF7716"/>
+    </linearGradient>
+    <linearGradient id="nbWingL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#608A15"/>
+      <stop offset="100%" stop-color="#3E5D0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Signature 3 stepped Nabrah sound-bar crest feathers -->
+  <rect x="20.5" y="7.5" width="5.6" height="14.5" rx="2.8" fill="url(#nbCrest)"/>
+  <rect x="29.1" y="2.5" width="6.2" height="19.5" rx="3.1" fill="url(#nbCrest)"/>
+  <rect x="38.1" y="9.2" width="5.6" height="12.8" rx="2.8" fill="url(#nbCrest)"/>
+
+  <!-- Subtle tucked side wing arcs for iconic bird silhouette -->
+  <path d="M12.5 34.5C6.5 36.8 5.2 46.2 10.6 51.4C12.8 53.5 16 54.4 18.8 53.6Z" fill="url(#nbWingL)"/>
+  <path d="M51.5 34.5C57.5 36.8 58.8 46.2 53.4 51.4C51.2 53.5 48 54.4 45.2 53.6Z" fill="url(#nbWingL)"/>
+
+  <!-- Sculpted Nabrah bird body/head silhouette -->
+  <path d="M32 15.2C45.8 15.2 54.8 25.4 54.8 39.2C54.8 52.8 45.6 61.5 32 61.5C18.4 61.5 9.2 52.8 9.2 39.2C9.2 25.4 18.2 15.2 32 15.2Z" fill="url(#nbHead)"/>
+
+  <!-- Soft crown highlight -->
+  <path d="M19.5 22.2Q32 15.8 44.5 22.2" fill="none" stroke="#B6DF52" stroke-width="2.2" stroke-linecap="round" opacity="0.58"/>
+
+  <!-- Warm cream chest crescent -->
+  <path d="M32 42.4C41.8 42.4 47.4 49 46.2 56.6C42.4 59.8 37.5 61.2 32 61.2C26.5 61.2 21.6 59.8 17.8 56.6C16.6 49 22.2 42.4 32 42.4Z" fill="url(#nbChest)"/>
+
+  <!-- Expressive Duolingo-scale eyes (legible even at 16x16 favicon) -->
+  <circle cx="22.6" cy="31.8" r="6.8" fill="#FFFFFF"/>
+  <circle cx="41.4" cy="31.8" r="6.8" fill="#FFFFFF"/>
+  <circle cx="23.6" cy="32.2" r="4.1" fill="#231F1B"/>
+  <circle cx="40.4" cy="32.2" r="4.1" fill="#231F1B"/>
+  <circle cx="22.1" cy="30.5" r="1.55" fill="#FFFFFF"/>
+  <circle cx="38.9" cy="30.5" r="1.55" fill="#FFFFFF"/>
+
+  <!-- Warm coral blush cheeks -->
+  <ellipse cx="15.8" cy="39.4" rx="3.7" ry="2.3" fill="#EF765B" opacity="0.82"/>
+  <ellipse cx="48.2" cy="39.4" rx="3.7" ry="2.3" fill="#EF765B" opacity="0.82"/>
+
+  <!-- Sculpted golden beak -->
+  <path d="M26.2 37.2C28.4 33.4 35.6 33.4 37.8 37.2C35.8 43.2 28.2 43.2 26.2 37.2Z" fill="#D56C12"/>
+  <path d="M25.4 37.1C28 32.3 36 32.3 38.6 37.1C35.2 39.2 28.8 39.2 25.4 37.1Z" fill="url(#nbBeak)"/>
+  <path d="M28.6 35.2Q32 33.9 35.4 35.2" fill="none" stroke="#FFE199" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+</svg>

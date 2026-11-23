@@ -7,6 +7,7 @@ import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles/styles.css";
 import { api, prefetchWorkspace, session, setUnauthorizedHandler } from "./lib/api.js";
 import { Art, Icon, Toaster, go, num, toast } from "./components/ui.jsx";
+import { ReadingA11y, initReadingA11y } from "./components/a11y.jsx";
 import Login from "./pages/auth/login.jsx";
 import { Home } from "./pages/teacher/home.jsx";
 import { Classrooms } from "./pages/teacher/classrooms.jsx";
@@ -72,10 +73,13 @@ function TeacherShell({ s, here, rk, children }) {
       <aside class="side">
         <div class="side-head">
           <a class="side-brand" href="#/landing" title="الصفحة الرئيسية لنبرة">
-            <span class="side-logo"><Art n="logo-mark" w={20} cls="invert" /></span>
+            <span class="side-logo"><Art n="logo-mark" w={32} /></span>
             <span>نبرة</span>
           </a>
-          {demo && <span class="tag a sp">تجريبي</span>}
+          <div class="side-head-tools">
+            {demo && <span class="tag a">تجريبي</span>}
+            <ReadingA11y compact />
+          </div>
         </div>
         <nav aria-label="القائمة">
           {nav.map(([k, t, ic]) => (
@@ -93,7 +97,7 @@ function TeacherShell({ s, here, rk, children }) {
             </a>
           )}
           <a href="#/disclosure" class={`snav ${here === "disclosure" ? "on" : ""}`} aria-current={here === "disclosure" ? "page" : undefined}>
-            <Icon n="info" s={18} /><span>عن نبرة</span>
+            <Icon n="info" s={18} /><span>التقنيات والنماذج</span>
           </a>
           <button class="snav" onClick={out} title="خروج" aria-label="خروج">
             <Icon n="out" s={18} /><span>خروج</span>
@@ -123,7 +127,7 @@ const ADMIN_NAV = [
   { group: "المدرسة" },
   ["texts", "النصوص"], ["users", "الحسابات"], ["consent", "الموافقات"],
   { group: "الحوكمة" },
-  ["data", "التصدير والحذف"], ["disclosure", "الإفصاح"],
+  ["data", "التصدير والحذف"], ["disclosure", "التقنيات والنماذج"],
 ];
 const ADMIN_VIEWS = { eval: AdminEval, accuracy: Accuracy, queue: AdminQueue, upload: AdminUpload, settings: AdminSettings, texts: Library, users: AdminUsers, consent: AdminConsent, data: AdminData, disclosure: AdminDisclosure };
 
@@ -135,10 +139,13 @@ function AdminShell({ s, sub, rk }) {
       <aside class="side amenu">
         <div class="side-head">
           <a class="side-brand brand" href="#/admin/eval">
-            <span class="side-logo"><Art n="logo-mark" w={20} cls="invert" /></span>
+            <span class="side-logo"><Art n="logo-mark" w={30} /></span>
             <span>نبرة · إدارة</span>
           </a>
-          {demo && <span class="tag a sp">تجريبي</span>}
+          <div class="side-head-tools">
+            {demo && <span class="tag a">تجريبي</span>}
+            <ReadingA11y compact align="start" />
+          </div>
         </div>
         <nav aria-label="الإدارة">
           {ADMIN_NAV.map((x, idx) => (Array.isArray(x)
@@ -166,29 +173,30 @@ function App() {
   useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
   const s = session.get();
   const [page, a] = [parts[0] || "home", parts[1]];
-  const TITLES = { landing: "نبرة", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "عن نبرة", admin: "إدارة", child: "نبرة" };
+  const TITLES = { landing: "نبرة · منصة ذكاء اصطناعي لدعم القراءة العربية والدسلكسيا", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "التقنيات والنماذج", admin: "إدارة", child: "نبرة" };
   useEffect(() => {
-    document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : "نبرة";
+    if (!s || page === "landing") document.title = TITLES.landing;
+    else document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : TITLES.landing;
     const h = document.querySelector("h2");
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
-  }, [parts.join("/")]);
+  }, [parts.join("/"), !!s]);
 
   if (!s) {
     if (page === "disclosure") {
       return (
-        <div class="shell">
+        <div class="shell land-shell">
           <div class="body" style="max-width:860px">
-            <div class="row"><a class="btn sm" href="#/login">رجوع</a></div>
+            <div class="row"><a class="btn sm" href="#/login">رجوع</a><div class="sp"><ReadingA11y compact align="end" /></div></div>
             <AdminDisclosure />
           </div>
           <Toaster />
         </div>
       );
     }
-    return <div class="shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
+    return <div class="shell land-shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
   }
   if (s.role === "child") return <div class="shell"><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /><Toaster /></div>;
-  if (page === "landing") return <div class="shell"><Login signedIn onDone={() => go("home")} /><Toaster /></div>;
+  if (page === "landing") return <div class="shell land-shell"><Login signedIn onDone={() => go("home")} /><Toaster /></div>;
   if (page === "login" || page === "decisions") { go("home"); return null; }
   if (page === "class") { go("classrooms"); return null; }
   if (page === "accuracy") { go(s.role === "admin" && s.ws !== "demo" ? "admin/accuracy" : "home"); return null; }
@@ -219,4 +227,5 @@ function App() {
   return <TeacherShell s={s} here={page} rk={`${parts.join("/")}:${rev}`}>{view}</TeacherShell>;
 }
 
+initReadingA11y();
 render(<App />, document.getElementById("app"));

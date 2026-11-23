@@ -85,7 +85,9 @@ function Khulasa({ line, children, primary, secondary }) {
 }
 
 export function DecisionBar({ sid, session, rereads }) {
-  const [dec, setDec] = useState(session.reread_decision ? session.reread_decision.decision : "");
+  const savedDec = session.reread_decision ? session.reread_decision.decision : "";
+  const [dec, setDec] = useState(savedDec);
+  useEffect(() => { setDec(savedDec); }, [sid, savedDec]);
   useEffect(() => {
     if (rereads.some((r) => !r.seen)) api(`/api/sessions/${sid}/seen`, { method: "POST", body: {} }).then(refreshDecisions).catch(() => {});
   }, [sid]);

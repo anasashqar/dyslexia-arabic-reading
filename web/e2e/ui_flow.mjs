@@ -507,12 +507,12 @@ try {
   await page.getByRole("heading", { name: "التقييم" }).waitFor();
   check(location_is(page.url(), "#/admin/eval"), "one click to admin side opens #/admin/eval");
   check((await page.locator(".adm .brand").innerText()).trim() === "نبرة · إدارة", "admin header: «نبرة · إدارة»");
-  check(await page.locator(".amenu nav a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الإعدادات|الوسم|رفع|النصوص|الحسابات|الموافقات|التصدير والحذف|الإفصاح", "real admin menu lists all 10 governance & research tools");
+  check(await page.locator(".amenu nav a").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "التقييم|الدقة|الإعدادات|الوسم|رفع|النصوص|الحسابات|الموافقات|التصدير والحذف|التقنيات والنماذج", "real admin menu lists all 10 governance & research tools");
   for (const [route, navLbl, head] of [
     ["eval", "التقييم", "التقييم"], ["accuracy", "الدقة", "الدقة"], ["settings", "الإعدادات", "الإعدادات"],
     ["queue", "الوسم", "الوسم"], ["upload", "رفع", "رفع"], ["texts", "النصوص", "النصوص"],
     ["users", "الحسابات", "الحسابات"], ["consent", "الموافقات", "الموافقات"],
-    ["data", "التصدير والحذف", "التصدير والحذف"], ["disclosure", "الإفصاح", "عن نبرة"],
+    ["data", "التصدير والحذف", "التصدير والحذف"], ["disclosure", "التقنيات والنماذج", "التقنيات والنماذج"],
   ]) {
     await hash(`admin/${route}`);
     await page.getByRole("heading", { name: head, exact: true }).waitFor();

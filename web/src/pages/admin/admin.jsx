@@ -160,8 +160,8 @@ export function AdminDisclosure({ onReset }) {
   return (
     <div class="body" style="max-width:680px">
       <div class="row">
-        <h2>عن نبرة</h2>
-        <span class="tag m sp">للمعلم — بلا ادعاء تشخيصي</span>
+        <h2>التقنيات والنماذج</h2>
+        <span class="tag m sp">ADC 2026</span>
       </div>
 
       {items.length > 0 && (
