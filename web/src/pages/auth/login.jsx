@@ -4,98 +4,30 @@ import { Art, Btn, Icon, toast } from "../../components/ui.jsx";
 import { ReadingA11y } from "../../components/a11y.jsx";
 
 const STAGES = [
-  { id: "read", num: "1", label: "قراءة" },
-  { id: "confirm", num: "2", label: "تأكيد" },
-  { id: "bridge", num: "3", label: "تدريب" },
-  { id: "transfer", num: "4", label: "الأثر" },
+  { id: "read", num: "01", label: "قراءة", img: "/static/art/landing/stage-read.webp", alt: "شاشة قراءة الطالب" },
+  { id: "confirm", num: "02", label: "تأكيد", img: "/static/art/landing/stage-confirm.webp", alt: "شاشة مراجعة المعلم" },
+  { id: "bridge", num: "03", label: "جسر نبرة", img: "/static/art/landing/stage-bridge.webp", alt: "لعبة جسر نبرة" },
+  { id: "impact", num: "04", label: "الأثر", img: "/static/art/landing/stage-impact.webp", alt: "تقرير قياس الأثر" },
 ];
 
 const NAV_SECTIONS = [
-  ["nb-hero", "المسار"],
-  ["nb-pillars", "المنصة"],
+  ["nb-hero", "العرض"],
+  ["nb-index", "المسار"],
   ["nb-science", "الأساس"],
 ];
 
-function StageVisual({ stage }) {
-  if (stage === "read") {
-    return (
-      <div class="nb-stage-body" key="read">
-        <div class="nb-st-ruler">
-          <div class="nb-st-line cur">
-            ذَهَبَ <span class="m-f">سَالِمٌ</span> إِلَى <span class="m-k">الْمَدْرَسَةِ</span>
-          </div>
-        </div>
-        <div class="nb-st-wave">
-          <span class="nb-st-rec" aria-hidden="true"><Icon n="mic" s={15} /></span>
-          <span class="nb-bars">
-            <i style="--h:38%" /><i style="--h:78%" /><i style="--h:94%" /><i style="--h:56%" />
-            <i style="--h:88%" /><i style="--h:44%" /><i style="--h:76%" /><i style="--h:62%" />
-            <i style="--h:34%" /><i style="--h:84%" /><i style="--h:50%" /><i style="--h:32%" />
-          </span>
-        </div>
-      </div>
-    );
-  }
+const INDEX_ITEMS = [
+  { num: "01", title: "تحليل صوتي", meta: "محاذاة · تردد · أصوات أطفال" },
+  { num: "02", title: "جسر نبرة", meta: "10 ألواح · 201 مفردة ناطقة" },
+  { num: "03", title: "مكتبة وأثر", meta: "18 نصاً · إعادة قراءة" },
+];
 
-  if (stage === "confirm") {
-    return (
-      <div class="nb-stage-body" key="confirm">
-        <div class="nb-st-chips">
-          <span class="sc">سالم</span>
-          <span class="sc">إلى</span>
-          <span class="sc flag sel">المدرسة</span>
-          <span class="sc flag">كتاب</span>
-        </div>
-        <div class="nb-st-panel">
-          <div class="nb-st-word">
-            <b>الْمَدْرَسَة</b>
-          </div>
-          <div class="nb-st-acts">
-            <span class="nb-st-play pulse-soft"><Icon n="play" s={13} /> اسمع</span>
-            <span class="nb-st-v err tap-demo"><Icon n="x" s={13} /> خطأ</span>
-            <span class="nb-st-v ok"><Icon n="chk" s={13} /> سليم</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (stage === "bridge") {
-    return (
-      <div class="nb-stage-body" key="bridge">
-        <div class="nb-mini-b solo">
-          <small>جسر نبرة</small>
-          <b>كِ<i class="slot pop-in">ت</i>اب</b>
-          <div class="nb-mini-o">
-            <span>ب</span>
-            <span class="hit pop-in">ت</span>
-            <span>ث</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div class="nb-stage-body" key="transfer">
-      <div class="nb-st-metrics two">
-        <div class="nb-st-m pop-in" style="--dl:0ms">
-          <small>الأخطاء</small>
-          <b>2 ← 0</b>
-        </div>
-        <div class="nb-st-m pop-in" style="--dl:100ms">
-          <small>السرعة</small>
-          <b>54 ← 62</b>
-        </div>
-      </div>
-      <div class="nb-st-tr-words">
-        <span class="tw ok pop-in" style="--dl:180ms"><Icon n="chk" s={12} /> شَجَرَةٌ</span>
-        <span class="tw ok pop-in" style="--dl:260ms"><Icon n="chk" s={12} /> مَلْعَبٌ</span>
-        <span class="tw pop-in" style="--dl:340ms"><Icon n="x" s={12} /> مَطْبَخٌ</span>
-      </div>
-    </div>
-  );
-}
+const SCIENCE_ITEMS = [
+  ["MTSS / RTI", "مجموعات الدعم"],
+  ["BDA", "عرض هادئ"],
+  ["BKT", "تتبع الإتقان"],
+  ["EGRA", "قراءة وفهم"],
+];
 
 export default function Login({ onDone, signedIn = false }) {
   const slot = useRef(null);
@@ -104,7 +36,7 @@ export default function Login({ onDone, signedIn = false }) {
   const indRef = useRef(null);
 
   const [cfg, setCfg] = useState(null);
-  const [stageIdx, setStageIdx] = useState(1);
+  const [stageIdx, setStageIdx] = useState(0);
   const [manual, setManual] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
@@ -133,17 +65,15 @@ export default function Login({ onDone, signedIn = false }) {
     document.head.appendChild(sc);
   }, [cfg]);
 
-  // Auto-cycle the 4-stage interactive Nabrah loop unless paused by user or «إيقاف الحركة»
   useEffect(() => {
     if (manual) return undefined;
     const id = setInterval(() => {
       if (document.documentElement.dataset.a11yMotion === "1") return;
       setStageIdx((n) => (n + 1) % STAGES.length);
-    }, 4200);
+    }, 4500);
     return () => clearInterval(id);
   }, [manual]);
 
-  // Scroll-reactive morphing header, top progress bar, active nav tracking & scroll-reveal observer
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
@@ -166,7 +96,7 @@ export default function Login({ onDone, signedIn = false }) {
       const vh = scroller === window ? window.innerHeight : scroller.clientHeight;
       for (const [id] of NAV_SECTIONS) {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= vh * 0.42) current = id;
+        if (el && el.getBoundingClientRect().top <= vh * 0.45) current = id;
       }
       setActiveSec(current);
     };
@@ -198,7 +128,6 @@ export default function Login({ onDone, signedIn = false }) {
     };
   }, []);
 
-  // Pixel-exact RTL-safe sliding indicator using getBoundingClientRect + font-ready + ResizeObserver
   useEffect(() => {
     const nav = navRef.current;
     const ind = indRef.current;
@@ -247,7 +176,7 @@ export default function Login({ onDone, signedIn = false }) {
       <header class={`land-top ${scrolled ? "scrolled" : ""}`}>
         <div class="land-top-in">
           <a class="land-brand" href="#/landing" aria-label="نبرة">
-            <Art n="logo-mark" w={38} cls="land-logo-img" />
+            <Art n="logo-mark" w={36} cls="land-logo-img" />
             <span class="land-brand-txt">
               <b>نبرة</b>
               <small>القراءة العربية</small>
@@ -282,152 +211,108 @@ export default function Login({ onDone, signedIn = false }) {
       </header>
 
       <main class="land-wrap">
-        <section class="nb-hero" id="nb-hero" aria-label="نبرة">
-          <div class="nb-hero-grid">
-            <div class="nb-hero-copy">
-              <div class="nb-award-chip nb-enter" style="--d:0ms">
-                <i aria-hidden="true" />
-                <span>مسابقة الابتكار · ADC 2026</span>
-              </div>
-
-              <h1 class="nb-enter" style="--d:80ms">
-                من صوت الطالب إلى <em>تدريب مخصّص</em>
-              </h1>
-
-              <div class="nb-hero-acts nb-enter" style="--d:160ms">
-                {signedIn ? (
-                  <a class="btn g lg nb-cta-main" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
-                ) : (
-                  <>
-                    <Btn class="g lg nb-cta-main" onClick={demo}>
-                      <Icon n="play" s={20} /> ابدأ التجربة
-                    </Btn>
-                    {hasGoogle && <div class="land-google-slot" ref={slot} />}
-                  </>
-                )}
-                <a class="btn lg nb-cta-sec" href="#/disclosure">التقنيات والنماذج</a>
-              </div>
-
-              <div class="nb-hero-stats nb-enter" style="--d:240ms">
-                <div><b>18</b><span>نصاً</span></div>
-                <div><b>10</b><span>ألواح</span></div>
-                <div><b>201</b><span>مفردة</span></div>
-              </div>
+        {/* Open-Canvas Editorial Hero + Real App Showcase */}
+        <section class="nb-ed-hero" id="nb-hero" aria-label="نبرة">
+          <div class="nb-ed-top">
+            <div class="nb-ed-eyebrow nb-enter" style="--d:0ms">
+              مسابقة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026
             </div>
 
-            <div class="nb-stage-card nb-enter" style="--d:140ms" aria-label="مسار نبرة">
-              <div class="nb-stage-tabs" role="tablist" aria-label="المراحل">
-                {STAGES.map((st, idx) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={stageIdx === idx}
-                    class={`nb-st-tab ${stageIdx === idx ? "on" : ""} ${!manual && stageIdx === idx ? "auto" : ""}`}
-                    onClick={() => { setManual(true); setStageIdx(idx); }}
-                  >
-                    <i>{st.num}</i>
-                    <span>{st.label}</span>
-                  </button>
-                ))}
-              </div>
-              <StageVisual stage={STAGES[stageIdx].id} />
-            </div>
-          </div>
-        </section>
+            <h1 class="nb-enter" style="--d:70ms">
+              من صوت الطالب إلى <em>تدريب مخصّص</em>
+            </h1>
 
-        <section class="nb-sec" id="nb-pillars" aria-labelledby="nb-pillars-h">
-          <div class="nb-sec-head" data-rv>
-            <h2 id="nb-pillars-h">المنصة</h2>
-          </div>
-
-          <div class="nb-pillars-grid">
-            <article class="nb-pillar" data-rv style="--rd:0ms">
-              <div class="nb-pillar-vis v-ai" aria-hidden="true">
-                <div class="pv-row">
-                  <span class="pv-pill g">محاذاة</span>
-                  <span class="pv-pill p">تردد</span>
-                </div>
-                <div class="pv-meter">
-                  <span dir="ltr">gop</span>
-                  <b dir="ltr">-3.2</b>
-                </div>
-                <div class="pv-track"><i /></div>
-              </div>
-              <h3>تحليل صوتي</h3>
-            </article>
-
-            <article class="nb-pillar" data-rv style="--rd:100ms">
-              <div class="nb-pillar-vis v-bridge" aria-hidden="true">
-                <div class="pv-tags">
-                  <span>الشمس والقمر</span>
-                  <span>النقاط</span>
-                  <span>الشدّة</span>
-                </div>
-              </div>
-              <h3>جسر نبرة</h3>
-            </article>
-
-            <article class="nb-pillar" data-rv style="--rd:200ms">
-              <div class="nb-pillar-vis v-cur" aria-hidden="true">
-                <div class="pv-grades">
-                  <span>1</span>
-                  <span class="on">2</span>
-                  <span>3</span>
-                  <span>4</span>
-                </div>
-                <div class="pv-transfer">
-                  <span dir="ltr">EGRA</span>
-                  <b>قبل ← بعد</b>
-                </div>
-              </div>
-              <h3>نصوص وأثر</h3>
-            </article>
-          </div>
-        </section>
-
-        <section class="nb-sec" id="nb-science" aria-labelledby="nb-science-h">
-          <div class="nb-sec-head" data-rv>
-            <h2 id="nb-science-h">الأساس العلمي</h2>
-          </div>
-
-          <div class="nb-sci-grid">
-            <div class="nb-sci-item" data-rv style="--rd:0ms">
-              <b dir="ltr">MTSS / RTI</b>
-              <span>مجموعات الدعم</span>
-            </div>
-            <div class="nb-sci-item" data-rv style="--rd:80ms">
-              <b dir="ltr">BDA</b>
-              <span>عرض هادئ</span>
-            </div>
-            <div class="nb-sci-item" data-rv style="--rd:160ms">
-              <b dir="ltr">BKT</b>
-              <span>تتبع الإتقان</span>
-            </div>
-            <div class="nb-sci-item" data-rv style="--rd:240ms">
-              <b dir="ltr">EGRA</b>
-              <span>قراءة وفهم</span>
-            </div>
-          </div>
-        </section>
-
-        <footer class="nb-foot" data-rv>
-          <div class="nb-foot-in">
-            <div class="nb-foot-id">
-              <Art n="logo-mark" w={34} />
-              <div>
-                <b>نبرة</b>
-                <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
-              </div>
-            </div>
-            <div class="nb-foot-acts">
-              <a class="btn sm" href="#/disclosure">التقنيات والنماذج</a>
+            <div class="nb-ed-acts nb-enter" style="--d:140ms">
               {signedIn ? (
-                <a class="btn g sm" href="#/home">لوحة المعلم</a>
+                <a class="btn g lg nb-cta-main" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
               ) : (
-                <Btn class="g sm" onClick={demo}>دخول</Btn>
+                <>
+                  <Btn class="g lg nb-cta-main" onClick={demo}>
+                    <Icon n="play" s={20} /> ابدأ التجربة
+                  </Btn>
+                  {hasGoogle && <div class="land-google-slot" ref={slot} />}
+                </>
               )}
+              <a class="btn lg nb-cta-sec" href="#/disclosure">التقنيات والنماذج</a>
             </div>
+          </div>
+
+          {/* Real Live-App Showcase (Actual Nabrah Screens, Zero Fake Toy Cards) */}
+          <div class="nb-showcase nb-enter" style="--d:210ms">
+            <div class="nb-sc-tabs" role="tablist" aria-label="مراحل المنصة">
+              {STAGES.map((st, idx) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={stageIdx === idx}
+                  class={`nb-sc-tab ${stageIdx === idx ? "on" : ""} ${!manual && stageIdx === idx ? "auto" : ""}`}
+                  onClick={() => { setManual(true); setStageIdx(idx); }}
+                >
+                  <span class="nb-sc-num" dir="ltr">{st.num}</span>
+                  <span>{st.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div class="nb-sc-stage">
+              {STAGES.map((st, idx) => (
+                <img
+                  key={st.id}
+                  src={st.img}
+                  alt={st.alt}
+                  width="1200"
+                  height="675"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  class={`nb-sc-img ${stageIdx === idx ? "on" : ""}`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Open Architectural Index — Zero Cards, Hairline Dividers Only */}
+        <section class="nb-ledger" id="nb-index" aria-label="المسار" data-rv>
+          <div class="nb-ledger-grid">
+            {INDEX_ITEMS.map((item) => (
+              <div class="nb-ledger-col" key={item.num}>
+                <span class="nb-ledger-num" dir="ltr">{item.num}</span>
+                <h2>{item.title}</h2>
+                <span class="nb-ledger-meta">{item.meta}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Scientific Basis Hairline Strip — Zero Cards */}
+        <section class="nb-sci-band" id="nb-science" aria-label="الأساس العلمي" data-rv>
+          <span class="nb-sci-label">الأساس العلمي</span>
+          <div class="nb-sci-row">
+            {SCIENCE_ITEMS.map(([code, lbl]) => (
+              <div class="nb-sci-col" key={code}>
+                <b dir="ltr">{code}</b>
+                <span>{lbl}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Open Hairline Footer — Zero Box */}
+        <footer class="nb-ed-foot" data-rv>
+          <div class="nb-ed-foot-id">
+            <Art n="logo-mark" w={30} />
+            <b>نبرة</b>
+            <span class="nb-ed-sep" aria-hidden="true">·</span>
+            <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
+          </div>
+          <div class="nb-ed-foot-acts">
+            <a class="link" href="#/disclosure">التقنيات والنماذج</a>
+            {signedIn ? (
+              <a class="btn g sm" href="#/home">لوحة المعلم</a>
+            ) : (
+              <Btn class="g sm" onClick={demo}>دخول</Btn>
+            )}
           </div>
         </footer>
       </main>
