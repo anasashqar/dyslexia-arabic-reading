@@ -118,7 +118,7 @@ export function AdminData() {
           <div class="row">
             <input type="text" style="width:160px" placeholder="اكتب: تصفير" value={resetWord} onInput={(e) => setResetWord(e.target.value)} aria-label="تأكيد التصفير" />
             <Btn class="a sm" disabled={resetWord.trim() !== "تصفير"} onClick={resetWorkspace}>تصفير الآن</Btn>
-            <span class="muted" style="font-size:0.84rem">{demo ? "يمسح التجارب المتراكمة ويعيد بيانات العرض" : "يمسح كل الطلاب والتسجيلات ويبقي النصوص والحسابات"}</span>
+            <span class="muted" style="font-size:0.84rem">{demo ? "يعيد بيانات العرض" : "يمسح الطلاب والتسجيلات"}</span>
           </div>
         </Fold>
       </div>
@@ -134,18 +134,18 @@ const STACK_GROUPS = [
 
 const VERIFIED_STACK = [
   { category: "runtime", role: "محاذاة الكلمات", name: "ctc-forced-aligner (MMS-300M)" },
-  { category: "runtime", role: "عزل الصمت والتردد", name: "Silero VAD" },
-  { category: "runtime", role: "تحليل أصوات الأطفال", name: "nabrah-ph-kids (MostafaMaroof/wav2vec2-arabic-phoneme-asr)" },
+  { category: "runtime", role: "عزل التردد", name: "Silero VAD" },
+  { category: "runtime", role: "أصوات الأطفال", name: "nabrah-ph-kids (MostafaMaroof/wav2vec2-arabic-phoneme-asr)" },
   { category: "runtime", role: "التشكيل الآلي", name: "arabic-diacritizer" },
   { category: "runtime", role: "تجهيز الصوت", name: "ffmpeg" },
   { category: "runtime", role: "تشغيل النماذج", name: "PyTorch / Transformers" },
   { category: "runtime", role: "الخادم والواجهة", name: "FastAPI · Uvicorn · Preact" },
-  { category: "runtime", role: "النطق المرجعي (تجريبي)", name: "edge-tts (ar-KW-NouraNeural)" },
+  { category: "runtime", role: "النطق المرجعي", name: "edge-tts (ar-KW-NouraNeural)" },
   { category: "runtime", role: "الخطوط العربية", name: "IBM Plex Sans Arabic · Baloo Bhaijaan 2 · Noto Sans Arabic" },
   { category: "runtime", role: "الاستضافة", name: "Cloudflare Pages · Hugging Face Spaces" },
-  { category: "inhouse", role: "تتبع الإتقان (مكتوب داخل المشروع)", name: "BKT (core/tracker.py)" },
-  { category: "eval", role: "بيانات المعايرة والتكييف", name: "ASMDD (CC0) · Abjad-Kids (MIT)" },
-  { category: "eval", role: "اختبارات مقارنة فقط", name: "Whisper · wav2vec2 الحر" },
+  { category: "inhouse", role: "تتبع الإتقان", name: "BKT (core/tracker.py)" },
+  { category: "eval", role: "بيانات التدريب", name: "ASMDD (CC0) · Abjad-Kids (MIT)" },
+  { category: "eval", role: "مقارنة مرجعية", name: "Whisper · wav2vec2 الحر" },
 ];
 
 export function AdminDisclosure({ onReset }) {

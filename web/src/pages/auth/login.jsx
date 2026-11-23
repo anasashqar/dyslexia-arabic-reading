@@ -3,45 +3,35 @@ import { api, session } from "../../lib/api.js";
 import { Art, Btn, Icon, toast } from "../../components/ui.jsx";
 import { ReadingA11y } from "../../components/a11y.jsx";
 
-// Original Nabrah landing portal:
-// Built from first principles for Arabic reading & dyslexia AI intervention (ADC 2026):
-// Calm BDA warm-paper canvas + morphing floating header + scroll reveals + interactive animated 4-stage live loop
-// + 3 Arabic innovation pillars + scientific foundations strip.
 const STAGES = [
-  { id: "read", num: "1", label: "يقرأ" },
-  { id: "confirm", num: "2", label: "يؤكّد" },
-  { id: "bridge", num: "3", label: "يتدرّب" },
-  { id: "transfer", num: "4", label: "يقيس الأثر" },
+  { id: "read", num: "1", label: "قراءة" },
+  { id: "confirm", num: "2", label: "تأكيد" },
+  { id: "bridge", num: "3", label: "تدريب" },
+  { id: "transfer", num: "4", label: "الأثر" },
 ];
 
 const NAV_SECTIONS = [
   ["nb-hero", "المسار"],
-  ["nb-pillars", "مكوّنات المنصة"],
-  ["nb-science", "الأساس العلمي"],
+  ["nb-pillars", "المنصة"],
+  ["nb-science", "الأساس"],
 ];
 
 function StageVisual({ stage }) {
   if (stage === "read") {
     return (
       <div class="nb-stage-body" key="read">
-        <div class="nb-st-top">
-          <span class="nb-st-tag p">قراءة الطالب · الصف الثالث</span>
-          <span class="nb-st-meta">تركيز السطر · تشكيل تكيّفي</span>
-        </div>
         <div class="nb-st-ruler">
           <div class="nb-st-line cur">
-            ذَهَبَ <span class="m-f">سَالِمٌ</span> إِلَى <span class="m-k">الْمَدْرَسَةِ</span> <span class="m-f">صَبَاحًا</span>
+            ذَهَبَ <span class="m-f">سَالِمٌ</span> إِلَى <span class="m-k">الْمَدْرَسَةِ</span>
           </div>
-          <div class="nb-st-line dim">وَحَمَلَ مَعَهُ كِتَابَ الْعُلُومِ وَقَلَمًا أَزْرَقَ</div>
         </div>
         <div class="nb-st-wave">
-          <span class="nb-st-rec"><Icon n="mic" s={14} /> تحليل صوتي</span>
+          <span class="nb-st-rec" aria-hidden="true"><Icon n="mic" s={15} /></span>
           <span class="nb-bars">
-            <i style="--h:38%;--d:0s" /><i style="--h:78%;--d:.12s" /><i style="--h:94%;--d:.24s" /><i style="--h:56%;--d:.08s" />
-            <i style="--h:88%;--d:.32s" /><i style="--h:44%;--d:.18s" /><i style="--h:76%;--d:.4s" /><i style="--h:62%;--d:.14s" />
-            <i style="--h:34%;--d:.28s" /><i style="--h:84%;--d:.06s" /><i style="--h:50%;--d:.22s" /><i style="--h:32%;--d:.36s" />
+            <i style="--h:38%" /><i style="--h:78%" /><i style="--h:94%" /><i style="--h:56%" />
+            <i style="--h:88%" /><i style="--h:44%" /><i style="--h:76%" /><i style="--h:62%" />
+            <i style="--h:34%" /><i style="--h:84%" /><i style="--h:50%" /><i style="--h:32%" />
           </span>
-          <span class="nb-st-tech" dir="ltr">MMS · VAD · ph-kids</span>
         </div>
       </div>
     );
@@ -50,27 +40,18 @@ function StageVisual({ stage }) {
   if (stage === "confirm") {
     return (
       <div class="nb-stage-body" key="confirm">
-        <div class="nb-st-top">
-          <span class="nb-st-tag g">مراجعة المعلم · 54 ك/د</span>
-          <span class="nb-st-meta">حماية BKT من الإنذار الكاذب</span>
-        </div>
         <div class="nb-st-chips">
-          <span class="sc">ذهب</span>
           <span class="sc">سالم</span>
           <span class="sc">إلى</span>
           <span class="sc flag sel">المدرسة</span>
-          <span class="sc flag">صباحاً</span>
-          <span class="sc">وحمل</span>
           <span class="sc flag">كتاب</span>
         </div>
         <div class="nb-st-panel">
           <div class="nb-st-word">
             <b>الْمَدْرَسَة</b>
-            <span class="nb-st-tag a">إبدال صوتي</span>
-            <span class="nb-st-heard">سمع النظام: <b>لمضر</b></span>
           </div>
           <div class="nb-st-acts">
-            <span class="nb-st-play pulse-soft"><Icon n="play" s={13} /> اسمع · 0.42s</span>
+            <span class="nb-st-play pulse-soft"><Icon n="play" s={13} /> اسمع</span>
             <span class="nb-st-v err tap-demo"><Icon n="x" s={13} /> خطأ</span>
             <span class="nb-st-v ok"><Icon n="chk" s={13} /> سليم</span>
           </div>
@@ -82,20 +63,13 @@ function StageVisual({ stage }) {
   if (stage === "bridge") {
     return (
       <div class="nb-stage-body" key="bridge">
-        <div class="nb-st-top">
-          <span class="nb-st-tag p">جسر نبرة · من كلمات الطالب</span>
-          <span class="nb-st-meta">بلا مؤقت · صوت مرجعي</span>
-        </div>
-        <div class="nb-st-boards">
-          <div class="nb-mini-b">
-            <small>الشمس والقمر</small>
-            <b>الشَّمْسُ</b>
-            <div class="nb-mini-o"><span class="hit pop-in">شمسية</span><span>قمرية</span></div>
-          </div>
-          <div class="nb-mini-b">
-            <small>ضع النقاط</small>
-            <b>كِ<i class="slot pop-in">ت</i>اب</b>
-            <div class="nb-mini-o"><span>ب</span><span class="hit pop-in">ت</span><span>ث</span></div>
+        <div class="nb-mini-b solo">
+          <small>جسر نبرة</small>
+          <b>كِ<i class="slot pop-in">ت</i>اب</b>
+          <div class="nb-mini-o">
+            <span>ب</span>
+            <span class="hit pop-in">ت</span>
+            <span>ث</span>
           </div>
         </div>
       </div>
@@ -104,28 +78,20 @@ function StageVisual({ stage }) {
 
   return (
     <div class="nb-stage-body" key="transfer">
-      <div class="nb-st-top">
-        <span class="nb-st-tag g">قياس انتقال الأثر</span>
-        <span class="nb-st-meta">إعادة القراءة + كلمات جديدة</span>
-      </div>
-      <div class="nb-st-metrics">
+      <div class="nb-st-metrics two">
         <div class="nb-st-m pop-in" style="--dl:0ms">
-          <small>إعادة الجملة</small>
-          <b>قبل 2 ← بعد 0</b>
+          <small>الأخطاء</small>
+          <b>2 ← 0</b>
         </div>
         <div class="nb-st-m pop-in" style="--dl:100ms">
           <small>السرعة</small>
-          <b>54 ← 62 ك/د</b>
-        </div>
-        <div class="nb-st-m pop-in" style="--dl:200ms">
-          <small>كلمات جديدة</small>
-          <b>2/3 سليمة</b>
+          <b>54 ← 62</b>
         </div>
       </div>
       <div class="nb-st-tr-words">
-        <span class="tw ok pop-in" style="--dl:260ms"><Icon n="chk" s={12} /> شَجَرَةٌ</span>
-        <span class="tw ok pop-in" style="--dl:360ms"><Icon n="chk" s={12} /> مَلْعَبٌ</span>
-        <span class="tw pop-in" style="--dl:460ms"><Icon n="x" s={12} /> مَطْبَخٌ</span>
+        <span class="tw ok pop-in" style="--dl:180ms"><Icon n="chk" s={12} /> شَجَرَةٌ</span>
+        <span class="tw ok pop-in" style="--dl:260ms"><Icon n="chk" s={12} /> مَلْعَبٌ</span>
+        <span class="tw pop-in" style="--dl:340ms"><Icon n="x" s={12} /> مَطْبَخٌ</span>
       </div>
     </div>
   );
@@ -177,7 +143,7 @@ export default function Login({ onDone, signedIn = false }) {
     return () => clearInterval(id);
   }, [manual]);
 
-  // Scroll-reactive morphing header, top progress bar, active nav section tracking & scroll-reveal observer
+  // Scroll-reactive morphing header, top progress bar, active nav tracking & scroll-reveal observer
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
@@ -209,7 +175,6 @@ export default function Login({ onDone, signedIn = false }) {
     scroller.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
 
-    // IntersectionObserver for smooth scroll-reveal on sections/cards
     const rvEls = [...root.querySelectorAll("[data-rv]")];
     let io;
     if ("IntersectionObserver" in window) {
@@ -233,16 +198,39 @@ export default function Login({ onDone, signedIn = false }) {
     };
   }, []);
 
-  // Move the sliding pill indicator under the active top-nav button
+  // Pixel-exact RTL-safe sliding indicator using getBoundingClientRect + font-ready + ResizeObserver
   useEffect(() => {
     const nav = navRef.current;
     const ind = indRef.current;
-    if (!nav || !ind) return;
-    const activeBtn = nav.querySelector(`[data-sec-btn="${activeSec}"]`);
-    if (!activeBtn) { ind.style.opacity = "0"; return; }
-    ind.style.opacity = "1";
-    ind.style.width = `${activeBtn.offsetWidth}px`;
-    ind.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+    if (!nav || !ind) return undefined;
+
+    const place = () => {
+      const activeBtn = nav.querySelector(`[data-sec-btn="${activeSec}"]`);
+      if (!activeBtn) { ind.style.opacity = "0"; return; }
+      const nr = nav.getBoundingClientRect();
+      const br = activeBtn.getBoundingClientRect();
+      if (!br.width) return;
+      ind.style.opacity = "1";
+      ind.style.width = `${br.width}px`;
+      ind.style.transform = `translateX(${br.left - nr.left}px)`;
+    };
+
+    place();
+    const raf = requestAnimationFrame(place);
+    let alive = true;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { if (alive) place(); });
+    }
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    if (ro) ro.observe(nav);
+    window.addEventListener("resize", place);
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, [activeSec, scrolled]);
 
   const scrollToId = (id) => {
@@ -258,11 +246,11 @@ export default function Login({ onDone, signedIn = false }) {
 
       <header class={`land-top ${scrolled ? "scrolled" : ""}`}>
         <div class="land-top-in">
-          <a class="land-brand" href="#/landing" aria-label="نبرة — دعم القراءة العربية والدسلكسيا">
+          <a class="land-brand" href="#/landing" aria-label="نبرة">
             <Art n="logo-mark" w={38} cls="land-logo-img" />
             <span class="land-brand-txt">
               <b>نبرة</b>
-              <small>دعم القراءة العربية</small>
+              <small>القراءة العربية</small>
             </span>
           </a>
 
@@ -287,37 +275,32 @@ export default function Login({ onDone, signedIn = false }) {
             {signedIn ? (
               <a class="btn g sm" href="#/home"><Icon n="home" s={16} /> لوحة المعلم</a>
             ) : (
-              <Btn class="g sm" onClick={demo}>دخول المنصة</Btn>
+              <Btn class="g sm" onClick={demo}>دخول</Btn>
             )}
           </div>
         </div>
       </header>
 
       <main class="land-wrap">
-        {/* Authentic Nabrah Hero: Calm Paper Surface + Interactive 4-Stage Reading Loop */}
-        <section class="nb-hero" id="nb-hero" aria-label="تعريف منصة نبرة">
+        <section class="nb-hero" id="nb-hero" aria-label="نبرة">
           <div class="nb-hero-grid">
             <div class="nb-hero-copy">
               <div class="nb-award-chip nb-enter" style="--d:0ms">
                 <i aria-hidden="true" />
-                <span>جائزة الابتكار لخدمة ذوي الدسلكسيا · ADC 2026</span>
+                <span>مسابقة الابتكار · ADC 2026</span>
               </div>
 
               <h1 class="nb-enter" style="--d:80ms">
-                يقرأ الطفل، فيؤكّد المعلم، <em>ويتدرّب من كلماته</em>
+                من صوت الطالب إلى <em>تدريب مخصّص</em>
               </h1>
 
-              <p class="nb-hero-lead nb-enter" style="--d:160ms">
-                تحليل صوتي عربي بالذكاء الاصطناعي وتدريب تكيّفي يقيس انتقال الأثر.
-              </p>
-
-              <div class="nb-hero-acts nb-enter" style="--d:240ms">
+              <div class="nb-hero-acts nb-enter" style="--d:160ms">
                 {signedIn ? (
                   <a class="btn g lg nb-cta-main" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
                 ) : (
                   <>
                     <Btn class="g lg nb-cta-main" onClick={demo}>
-                      <Icon n="play" s={20} /> ابدأ تجربة المعلم
+                      <Icon n="play" s={20} /> ابدأ التجربة
                     </Btn>
                     {hasGoogle && <div class="land-google-slot" ref={slot} />}
                   </>
@@ -325,16 +308,15 @@ export default function Login({ onDone, signedIn = false }) {
                 <a class="btn lg nb-cta-sec" href="#/disclosure">التقنيات والنماذج</a>
               </div>
 
-              <div class="nb-hero-stats nb-enter" style="--d:320ms">
-                <div><b>18</b><span>نصاً متدرجاً + EGRA</span></div>
-                <div><b>10</b><span>ألواح عربية متخصصة</span></div>
-                <div><b>201</b><span>مفردة مصوَّرة وناطقة</span></div>
+              <div class="nb-hero-stats nb-enter" style="--d:240ms">
+                <div><b>18</b><span>نصاً</span></div>
+                <div><b>10</b><span>ألواح</span></div>
+                <div><b>201</b><span>مفردة</span></div>
               </div>
             </div>
 
-            {/* Interactive 4-Stage Nabrah Loop Board */}
-            <div class="nb-stage-card nb-enter" style="--d:180ms" aria-label="معاينة حلقة نبرة التعليمية">
-              <div class="nb-stage-tabs" role="tablist" aria-label="مراحل الحلقة">
+            <div class="nb-stage-card nb-enter" style="--d:140ms" aria-label="مسار نبرة">
+              <div class="nb-stage-tabs" role="tablist" aria-label="المراحل">
                 {STAGES.map((st, idx) => (
                   <button
                     key={st.id}
@@ -354,68 +336,56 @@ export default function Login({ onDone, signedIn = false }) {
           </div>
         </section>
 
-        {/* 3 Core Arabic Innovation Pillars */}
         <section class="nb-sec" id="nb-pillars" aria-labelledby="nb-pillars-h">
           <div class="nb-sec-head" data-rv>
-            <h2 id="nb-pillars-h">مكوّنات المنصة</h2>
+            <h2 id="nb-pillars-h">المنصة</h2>
           </div>
 
           <div class="nb-pillars-grid">
             <article class="nb-pillar" data-rv style="--rd:0ms">
               <div class="nb-pillar-vis v-ai" aria-hidden="true">
                 <div class="pv-row">
-                  <span class="pv-pill g">محاذاة زمنية</span>
-                  <span class="pv-pill p">عزل التردد</span>
-                  <span class="pv-pill a">حارس اللهجة</span>
+                  <span class="pv-pill g">محاذاة</span>
+                  <span class="pv-pill p">تردد</span>
                 </div>
                 <div class="pv-meter">
-                  <span>عتبة دقة الأصوات (<span dir="ltr">gop</span>)</span>
+                  <span dir="ltr">gop</span>
                   <b dir="ltr">-3.2</b>
                 </div>
                 <div class="pv-track"><i /></div>
               </div>
-              <h3>تحليل صوتي لأصوات الأطفال</h3>
-              <p>محاذاة قسرية على النص، كشف التردد، ومعايرة للعتبات من تأكيدات المعلم.</p>
+              <h3>تحليل صوتي</h3>
             </article>
 
-            <article class="nb-pillar" data-rv style="--rd:110ms">
+            <article class="nb-pillar" data-rv style="--rd:100ms">
               <div class="nb-pillar-vis v-bridge" aria-hidden="true">
                 <div class="pv-tags">
                   <span>الشمس والقمر</span>
-                  <span>التنوين والنون</span>
-                  <span>فكّ الشدّة</span>
-                  <span>تبديل المواضع</span>
                   <span>النقاط</span>
-                  <span>كرسي الهمزة</span>
-                  <span>ة · ت · ه</span>
-                  <span>تتبع بالإصبع</span>
+                  <span>الشدّة</span>
                 </div>
               </div>
-              <h3>لعبة «جسر نبرة» العربية</h3>
-              <p>ألواح تفاعلية مولَّدة من أخطاء الطفل مع نطق مرجعي كويتي وتتبّع حسي.</p>
+              <h3>جسر نبرة</h3>
             </article>
 
-            <article class="nb-pillar" data-rv style="--rd:220ms">
+            <article class="nb-pillar" data-rv style="--rd:200ms">
               <div class="nb-pillar-vis v-cur" aria-hidden="true">
                 <div class="pv-grades">
-                  <span>الأول</span>
-                  <span class="on">الثاني</span>
-                  <span>الثالث</span>
-                  <span>الرابع</span>
-                  <span>مخترعة</span>
+                  <span>1</span>
+                  <span class="on">2</span>
+                  <span>3</span>
+                  <span>4</span>
                 </div>
                 <div class="pv-transfer">
-                  <span>فهم حرفي (EGRA)</span>
+                  <span dir="ltr">EGRA</span>
                   <b>قبل ← بعد</b>
                 </div>
               </div>
-              <h3>مكتبة متدرجة وقياس أثر</h3>
-              <p>18 نصاً مشكولاً، تشكيل تكيّفي، وتقارير للمعلم وولي الأمر بقياس انتقال الأثر.</p>
+              <h3>نصوص وأثر</h3>
             </article>
           </div>
         </section>
 
-        {/* Scientific Foundations Strip */}
         <section class="nb-sec" id="nb-science" aria-labelledby="nb-science-h">
           <div class="nb-sec-head" data-rv>
             <h2 id="nb-science-h">الأساس العلمي</h2>
@@ -424,31 +394,30 @@ export default function Login({ onDone, signedIn = false }) {
           <div class="nb-sci-grid">
             <div class="nb-sci-item" data-rv style="--rd:0ms">
               <b dir="ltr">MTSS / RTI</b>
-              <span>فرز صفّي ومجموعات دعم</span>
+              <span>مجموعات الدعم</span>
             </div>
             <div class="nb-sci-item" data-rv style="--rd:80ms">
               <b dir="ltr">BDA</b>
-              <span>عرض هادئ بلا مؤقت</span>
+              <span>عرض هادئ</span>
             </div>
             <div class="nb-sci-item" data-rv style="--rd:160ms">
               <b dir="ltr">BKT</b>
-              <span>تتبع 6 مهارات بالمؤكَّد</span>
+              <span>تتبع الإتقان</span>
             </div>
             <div class="nb-sci-item" data-rv style="--rd:240ms">
               <b dir="ltr">EGRA</b>
-              <span>كلمات مخترعة وفهم نص</span>
+              <span>قراءة وفهم</span>
             </div>
           </div>
         </section>
 
-        {/* Calm Official Footer */}
         <footer class="nb-foot" data-rv>
           <div class="nb-foot-in">
             <div class="nb-foot-id">
               <Art n="logo-mark" w={34} />
               <div>
-                <b>نبرة · دعم القراءة العربية والدسلكسيا</b>
-                <span>جائزة الابتكار بالذكاء الاصطناعي · الجمعية الكويتية للدسلكسيا (ADC 2026)</span>
+                <b>نبرة</b>
+                <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
               </div>
             </div>
             <div class="nb-foot-acts">
@@ -456,7 +425,7 @@ export default function Login({ onDone, signedIn = false }) {
               {signedIn ? (
                 <a class="btn g sm" href="#/home">لوحة المعلم</a>
               ) : (
-                <Btn class="g sm" onClick={demo}>دخول المنصة</Btn>
+                <Btn class="g sm" onClick={demo}>دخول</Btn>
               )}
             </div>
           </div>

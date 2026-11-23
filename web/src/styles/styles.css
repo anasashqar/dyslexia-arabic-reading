@@ -493,6 +493,7 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
   top: 0;
   bottom: 0;
   left: 0;
+  right: auto;
   border-radius: 999px;
   background: var(--mint);
   pointer-events: none;
@@ -507,6 +508,7 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
   color: var(--ink);
   opacity: 0.78;
   text-decoration: none;
+  white-space: nowrap;
   font-size: 0.88rem;
   font-weight: 700;
   padding: 6px 13px;
@@ -688,12 +690,12 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 15px;
-  padding: 16px;
-  min-height: 224px;
+  padding: 18px;
+  min-height: 196px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 14px;
   animation: fade 0.18s ease both;
 }
 .nb-st-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -776,37 +778,38 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
 .nb-st-v.err { background: var(--amber); border-color: var(--amber); color: #fff; }
 .nb-st-v.ok { color: var(--green-ink); }
 
-/* Stage 3: Nabrah Bridge Boards */
-.nb-st-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Stage 3: Nabrah Bridge Board */
 .nb-mini-b {
   background: var(--surface);
   border: 1.5px solid #dfd5f3;
   border-radius: 14px;
-  padding: 12px 10px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   text-align: center;
 }
-.nb-mini-b small { font-size: 0.74rem; font-weight: 800; color: var(--purple-ink); }
-.nb-mini-b b { font-family: var(--display); font-size: 1.5rem; color: var(--ink); }
+.nb-mini-b.solo { width: 100%; max-width: 280px; margin: 0 auto; }
+.nb-mini-b small { font-size: 0.76rem; font-weight: 800; color: var(--purple-ink); }
+.nb-mini-b b { font-family: var(--display); font-size: 1.7rem; color: var(--ink); }
 .nb-mini-b .slot {
   font-style: normal;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 32px; margin-inline: 2px;
-  border-radius: 8px; background: var(--mint); border: 2px solid var(--green); color: var(--green-ink);
+  width: 32px; height: 36px; margin-inline: 2px;
+  border-radius: 9px; background: var(--mint); border: 2px solid var(--green); color: var(--green-ink);
 }
-.nb-mini-o { display: flex; gap: 6px; width: 100%; justify-content: center; }
+.nb-mini-o { display: flex; gap: 8px; width: 100%; justify-content: center; }
 .nb-mini-o span {
-  flex: 1; padding: 5px 6px; border-radius: 9px;
+  flex: 1; padding: 6px 8px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--paper);
-  font-size: 0.82rem; font-weight: 700;
+  font-size: 0.92rem; font-weight: 700;
 }
 .nb-mini-o .hit { background: var(--mint); border-color: var(--green); color: var(--green-ink); }
 
 /* Stage 4: Transfer & Reread */
-.nb-st-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nb-st-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nb-st-metrics.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nb-st-m {
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   padding: 10px 8px; text-align: center; display: flex; flex-direction: column; gap: 3px;
@@ -841,22 +844,22 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   box-shadow: 0 6px 18px rgba(24, 32, 44, 0.04);
 }
 .nb-pillar-vis {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 13px;
-  padding: 12px;
-  min-height: 112px;
+  padding: 14px;
+  min-height: 98px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
 }
 .nb-pillar-vis.v-bridge { background: var(--purple-soft); border-color: #dfd0f6; }
 .nb-pillar-vis.v-cur { background: var(--mint); border-color: #cde0b1; }
