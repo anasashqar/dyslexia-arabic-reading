@@ -102,8 +102,10 @@ npm run test:live -- https://nabrah.pages.dev
 
 ---
 
-## الإفصاح عن النماذج والمكتبات الخارجية
+## التقنيات والنماذج المستخدمة
 
-- **الصوت والمحاذاة:** `ctc-forced-aligner` (MMS-300M)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr` (ونموذج الأطفال المكيّف `anasashqar/nabrah-ph-kids`)، و`ffmpeg`.
-- **اللغة العربية والتتبّع:** `arabic-diacritizer`، `CAMeL Tools` / `ARETA` (المرجع اللغوي)، ونموذج تتبّع المعرفة البايزي `BKT` (Corbett & Anderson, 1994).
-- **الواجهة والنطق المرجعي:** `FastAPI` / `Uvicorn`، `Preact` / `Vite`، خطوط `IBM Plex Sans Arabic` و`Baloo Bhaijaan 2` المضمّنة محلياً، وحزمة نطق عربي مرجعي (`ar-KW-NouraNeural`) قابلة للاستبدال بتسجيلات بشرية دون تعديل الشيفرة.
+- **التشغيل الحي (الذكاء الاصطناعي والصوت):** `ctc-forced-aligner` (`MMS-300M`)، `Silero VAD`، `MostafaMaroof/wav2vec2-arabic-phoneme-asr` المكيَّف في `anasashqar/nabrah-ph-kids`، `arabic-diacritizer`، `ffmpeg`، و`PyTorch` / `Transformers`.
+- **المنصة والاستضافة والخطوط:** `FastAPI` / `Uvicorn` (`SQLite`)، `Preact` (`Vite`)، خطوط `IBM Plex Sans Arabic` و`Baloo Bhaijaan 2` (مع `Noto Sans Arabic`)، والاستضافة عبر `Cloudflare Pages` و`Hugging Face Spaces`.
+- **النطق المرجعي (العرض التجريبي):** `edge-tts` بصوت `ar-KW-NouraNeural` (مفصول عبر `voice_map.json` للاستبدال بـ Azure AI Speech المرخّص تجارياً أو تسجيلات بشرية قبل نقل الملكية).
+- **مبني داخل المشروع:** نموذج تتبع المعرفة البايزي `BKT` (`core/tracker.py`، وفق Corbett & Anderson 1994).
+- **بيانات واختبارات فقط (غير مستخدمة في التشغيل الحي):** بيانات `ASMDD` (`CC0`) و`Abjad-Kids` (`MIT`) للمعايرة والتكييف، و`Whisper` و`wav2vec2` الحر لاختبارات المقارنة الأولية فقط.

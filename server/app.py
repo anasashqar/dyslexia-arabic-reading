@@ -2333,17 +2333,23 @@ def assign_letter_drill(session_id: str, claims: dict = Depends(need("teacher"))
 @app.get("/api/disclosure")
 def get_disclosure() -> dict:
     return {
+        "schema_version": 2,
         "models_and_libraries": [
-            {"name": "ctc-forced-aligner (MMS-300M)", "role": "المحاذاة القسرية الزمنية بالكلمات"},
-            {"name": "Silero VAD", "role": "قص الصمت وكشف الكلام داخل الفجوات"},
-            {"name": "MostafaMaroof/wav2vec2-arabic-phoneme-asr", "role": "تفريغ الفونيمات للمقاطع المشتبه بها"},
-            {"name": "anasashqar/nabrah-ph-kids (fine-tuned wav2vec2)", "role": "نموذج فونيمات مكيَّف على أصوات الأطفال لتحسين الدقة وتقليل الإنذار الكاذب"},
-            {"name": "arabic-diacritizer", "role": "تشكيل الكلمات المتعثَّر فيها لدعم القارئ"},
-            {"name": "CAMeL Tools / ARETA", "role": "التحليل اللغوي والإملائي المرجعي"},
-            {"name": "BKT (Corbett & Anderson 1994)", "role": "تتبع إتقان المهارات بناءً على الأخطاء المؤكدة"},
-            {"name": "ffmpeg", "role": "تحويل وتوحيد الصوت إلى 16kHz أحادي"},
-            {"name": "Microsoft Neural TTS (ar-KW-NouraNeural)", "role": "حزمة نطق عربي مرجعي للتدريب (قابلة للاستبدال بتسجيلات بشرية دون تعديل الكود)"},
-        ]
+            {"category": "runtime", "name": "ctc-forced-aligner (MMS-300M)", "role": "محاذاة زمنية للكلمات على النص"},
+            {"category": "runtime", "name": "Silero VAD", "role": "عزل الصمت وكشف التردد"},
+            {"category": "runtime", "name": "anasashqar/nabrah-ph-kids (مكيَّف من MostafaMaroof/wav2vec2-arabic-phoneme-asr)", "role": "تحليل أصوات الحروف المكيَّف للأطفال"},
+            {"category": "runtime", "name": "arabic-diacritizer", "role": "التشكيل الآلي للنصوص"},
+            {"category": "runtime", "name": "ffmpeg", "role": "تجهيز الصوت وتوحيده (16kHz أحادي)"},
+            {"category": "runtime", "name": "PyTorch / Transformers", "role": "تشغيل النماذج الصوتية"},
+            {"category": "runtime", "name": "FastAPI / Uvicorn", "role": "خادم الواجهة البرمجية (SQLite)"},
+            {"category": "runtime", "name": "Preact", "role": "واجهة الويب التفاعلية"},
+            {"category": "runtime", "name": "edge-tts (ar-KW-NouraNeural)", "role": "نطق مرجعي للعرض التجريبي (يُستبدل بـ Azure AI Speech أو تسجيل بشري لنقل الملكية)"},
+            {"category": "runtime", "name": "IBM Plex Sans Arabic · Baloo Bhaijaan 2 · Noto Sans Arabic", "role": "الخطوط العربية"},
+            {"category": "runtime", "name": "Cloudflare Pages · Hugging Face Spaces", "role": "استضافة الواجهة وخادم التحليل"},
+            {"category": "inhouse", "name": "BKT (core/tracker.py)", "role": "نموذج تتبع إتقان المهارات — مكتوب داخل المشروع وفق Corbett & Anderson (1994)"},
+            {"category": "eval", "name": "ASMDD (CC0) · Abjad-Kids (MIT)", "role": "بيانات معايرة وتكييف نموذج أصوات الأطفال"},
+            {"category": "eval", "name": "Whisper · wav2vec2 الحر", "role": "اختبارات مقارنة أولية فقط (غير مستخدمة في التشغيل الحي)"},
+        ],
     }
 
 

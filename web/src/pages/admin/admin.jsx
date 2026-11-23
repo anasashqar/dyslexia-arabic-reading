@@ -126,25 +126,34 @@ export function AdminData() {
   );
 }
 
-const PLAIN_DISCLOSURE = [
-  { match: "ctc-forced-aligner", title: "محاذاة الكلمات" },
-  { match: "Silero", title: "كشف الصمت والتردد" },
-  { match: "wav2vec2", title: "تحليل الأصوات" },
-  { match: "arabic-diacritizer", title: "التشكيل الآلي" },
-  { match: "BKT", title: "تتبع المهارات" },
-  { match: "ffmpeg", title: "تجهيز الصوت" },
-  { match: "NouraNeural", title: "النطق المرجعي العربي" },
+const STACK_GROUPS = [
+  { key: "runtime", title: "التشغيل الحي" },
+  { key: "inhouse", title: "مبني داخل المشروع" },
+  { key: "eval", title: "بيانات واختبارات فقط" },
+];
+
+const VERIFIED_STACK = [
+  { category: "runtime", role: "محاذاة الكلمات", name: "ctc-forced-aligner (MMS-300M)" },
+  { category: "runtime", role: "عزل الصمت والتردد", name: "Silero VAD" },
+  { category: "runtime", role: "تحليل أصوات الأطفال", name: "nabrah-ph-kids (MostafaMaroof/wav2vec2-arabic-phoneme-asr)" },
+  { category: "runtime", role: "التشكيل الآلي", name: "arabic-diacritizer" },
+  { category: "runtime", role: "تجهيز الصوت", name: "ffmpeg" },
+  { category: "runtime", role: "تشغيل النماذج", name: "PyTorch / Transformers" },
+  { category: "runtime", role: "الخادم والواجهة", name: "FastAPI · Uvicorn · Preact" },
+  { category: "runtime", role: "النطق المرجعي (تجريبي)", name: "edge-tts (ar-KW-NouraNeural)" },
+  { category: "runtime", role: "الخطوط العربية", name: "IBM Plex Sans Arabic · Baloo Bhaijaan 2 · Noto Sans Arabic" },
+  { category: "runtime", role: "الاستضافة", name: "Cloudflare Pages · Hugging Face Spaces" },
+  { category: "inhouse", role: "تتبع الإتقان (مكتوب داخل المشروع)", name: "BKT (core/tracker.py)" },
+  { category: "eval", role: "بيانات المعايرة والتكييف", name: "ASMDD (CC0) · Abjad-Kids (MIT)" },
+  { category: "eval", role: "اختبارات مقارنة فقط", name: "Whisper · wav2vec2 الحر" },
 ];
 
 export function AdminDisclosure({ onReset }) {
   const [data] = useLoad("/api/disclosure");
   const isDemo = (session.get() || {}).ws === "demo";
-  const items = (data && data.models_and_libraries ? data.models_and_libraries : [])
-    .filter((m) => !/camel|areta/i.test(m.name || ""))
-    .map((m) => {
-      const plain = PLAIN_DISCLOSURE.find((p) => m.name.toLowerCase().includes(p.match.toLowerCase()));
-      return { title: plain ? plain.title : m.role, tech: m.name };
-    });
+  const rows = (data && data.schema_version === 2 && Array.isArray(data.models_and_libraries))
+    ? data.models_and_libraries
+    : VERIFIED_STACK;
 
   const clearDemo = async () => {
     try {
@@ -158,26 +167,31 @@ export function AdminDisclosure({ onReset }) {
   };
 
   return (
-    <div class="body" style="max-width:680px">
+    <div class="body" style="max-width:740px">
       <div class="row">
         <h2>التقنيات والنماذج</h2>
         <span class="tag m sp">ADC 2026</span>
       </div>
 
-      {items.length > 0 && (
-        <div class="card" style="padding:6px 14px">
-          <table class="tbl">
-            <tbody>
-              {items.map((it) => (
-                <tr key={it.tech}>
-                  <td><b>{it.title}</b></td>
-                  <td style="text-align:end"><span class="disc-tech" dir="ltr">{it.tech}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {STACK_GROUPS.map((grp) => {
+        const list = rows.filter((x) => (x.category || "runtime") === grp.key);
+        if (!list.length) return null;
+        return (
+          <div class="card" key={grp.key} style="padding:10px 14px 6px">
+            <h3 class="sec" style="margin-bottom:6px">{grp.title}</h3>
+            <table class="tbl">
+              <tbody>
+                {list.map((it) => (
+                  <tr key={it.name}>
+                    <td><b>{it.role}</b></td>
+                    <td style="text-align:end"><span class="disc-tech" dir="ltr">{it.name}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
 
       {isDemo && (
         <div class="card row" style="padding:10px 14px">
