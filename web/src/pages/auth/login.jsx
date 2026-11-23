@@ -3,23 +3,54 @@ import { api, session } from "../../lib/api.js";
 import { Art, Btn, Icon, toast } from "../../components/ui.jsx";
 import { ReadingA11y } from "../../components/a11y.jsx";
 
-const STAGES = [
-  { id: "read", num: "01", label: "قراءة", img: "/static/art/landing/stage-read.webp", alt: "شاشة قراءة الطالب" },
-  { id: "confirm", num: "02", label: "تأكيد", img: "/static/art/landing/stage-confirm.webp", alt: "شاشة مراجعة المعلم" },
-  { id: "bridge", num: "03", label: "جسر نبرة", img: "/static/art/landing/stage-bridge.webp", alt: "لعبة جسر نبرة" },
-  { id: "impact", num: "04", label: "الأثر", img: "/static/art/landing/stage-impact.webp", alt: "تقرير قياس الأثر" },
-];
-
 const NAV_SECTIONS = [
-  ["nb-hero", "العرض"],
-  ["nb-index", "المسار"],
-  ["nb-science", "الأساس"],
+  ["ch-read", "القراءة"],
+  ["ch-confirm", "التأكيد"],
+  ["ch-bridge", "جسر نبرة"],
+  ["ch-impact", "الأثر"],
 ];
 
-const INDEX_ITEMS = [
-  { num: "01", title: "تحليل صوتي", meta: "محاذاة · تردد · أصوات أطفال" },
-  { num: "02", title: "جسر نبرة", meta: "10 ألواح · 201 مفردة ناطقة" },
-  { num: "03", title: "مكتبة وأثر", meta: "18 نصاً · إعادة قراءة" },
+const CHAPTERS = [
+  {
+    id: "ch-read",
+    num: "01",
+    title: "قراءة هادئة",
+    sub: "تركيز سطر وتشكيل تكيّفي بلا مؤقت",
+    img: "/static/art/landing/stage-read.webp",
+    alt: "شاشة قراءة الطالب",
+    tone: "purple",
+    fx: "grow-l",
+  },
+  {
+    id: "ch-confirm",
+    num: "02",
+    title: "تأكيد بنقرة",
+    sub: "استماع فوري للمقطع المشتبه به",
+    img: "/static/art/landing/stage-confirm.webp",
+    alt: "شاشة مراجعة المعلم",
+    tone: "olive",
+    fx: "grow-r",
+  },
+  {
+    id: "ch-bridge",
+    num: "03",
+    title: "جسر نبرة",
+    sub: "تدريب مولَّد من كلمات الطالب نفسه",
+    img: "/static/art/landing/stage-bridge.webp",
+    alt: "لعبة جسر نبرة العربية",
+    tone: "plum",
+    fx: "zoom",
+  },
+  {
+    id: "ch-impact",
+    num: "04",
+    title: "قياس الأثر",
+    sub: "إعادة القراءة وكلمات جديدة",
+    img: "/static/art/landing/stage-impact.webp",
+    alt: "تقرير قياس انتقال الأثر",
+    tone: "forest",
+    fx: "grow-r",
+  },
 ];
 
 const SCIENCE_ITEMS = [
@@ -29,18 +60,31 @@ const SCIENCE_ITEMS = [
   ["EGRA", "قراءة وفهم"],
 ];
 
+function SplitWords({ text, offset = 0, accent = false }) {
+  const words = text.split(" ");
+  return words.map((w, i) => (
+    <span key={`${offset}-${i}`}>
+      <span class={`nb-w ${accent ? "ac" : ""}`} style={`--i:${offset + i};--s:${(offset + i) % 2 ? -1 : 1}`}>
+        {w}
+      </span>
+      {i < words.length - 1 ? " " : ""}
+    </span>
+  ));
+}
+
 export default function Login({ onDone, signedIn = false }) {
   const slot = useRef(null);
   const rootRef = useRef(null);
   const navRef = useRef(null);
   const indRef = useRef(null);
+  const heroRef = useRef(null);
+  const endRef = useRef(null);
 
   const [cfg, setCfg] = useState(null);
-  const [stageIdx, setStageIdx] = useState(0);
-  const [manual, setManual] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [navHide, setNavHide] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
-  const [activeSec, setActiveSec] = useState("nb-hero");
+  const [activeSec, setActiveSec] = useState(null);
 
   const finish = (r) => { session.set(r); onDone(); };
   const google = async (credential) => {
@@ -65,76 +109,128 @@ export default function Login({ onDone, signedIn = false }) {
     document.head.appendChild(sc);
   }, [cfg]);
 
-  useEffect(() => {
-    if (manual) return undefined;
-    const id = setInterval(() => {
-      if (document.documentElement.dataset.a11yMotion === "1") return;
-      setStageIdx((n) => (n + 1) % STAGES.length);
-    }, 4500);
-    return () => clearInterval(id);
-  }, [manual]);
-
+  // Scroll-driven choreography: progress bar, morphing/auto-hide header, parallax, panel motion & reveal observer
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
     const scroller = root.closest(".land-shell") || window;
+    const panels = [...root.querySelectorAll(".nb-ch-stage")];
+
+    let lastY = 0;
+    let rafId = 0;
 
     const getScroll = () => {
       if (scroller === window) {
-        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        return { y: window.scrollY, pct: Math.min(1, Math.max(0, window.scrollY / max)) };
+        const vh = window.innerHeight;
+        const max = Math.max(1, document.documentElement.scrollHeight - vh);
+        return { y: window.scrollY, vh, pct: Math.min(1, Math.max(0, window.scrollY / max)) };
       }
-      const max = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
-      return { y: scroller.scrollTop, pct: Math.min(1, Math.max(0, scroller.scrollTop / max)) };
+      const vh = scroller.clientHeight;
+      const max = Math.max(1, scroller.scrollHeight - vh);
+      return { y: scroller.scrollTop, vh, pct: Math.min(1, Math.max(0, scroller.scrollTop / max)) };
     };
 
-    const onScroll = () => {
-      const { y, pct } = getScroll();
-      setScrolled(y > 14);
+    const frame = () => {
+      rafId = 0;
+      const { y, vh, pct } = getScroll();
+      const still = document.documentElement.dataset.a11yMotion === "1" || window.innerWidth <= 900;
+
+      setScrolled(y > 12);
       setScrollPct(pct);
-      let current = "nb-hero";
-      const vh = scroller === window ? window.innerHeight : scroller.clientHeight;
+      if (y > 380 && y > lastY + 5) setNavHide(true);
+      else if (y < lastY - 5 || y <= 380) setNavHide(false);
+      lastY = y;
+
+      // Active section tracking
+      let cur = null;
       for (const [id] of NAV_SECTIONS) {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= vh * 0.45) current = id;
+        if (el && el.getBoundingClientRect().top < vh * 0.45) cur = id;
       }
-      setActiveSec(current);
+      const endEl = endRef.current;
+      if (endEl && endEl.getBoundingClientRect().top < vh * 0.52) cur = null;
+      setActiveSec(cur);
+
+      // Subtle GPU parallax on hero, feature frames, and closing CTA
+      const heroEl = heroRef.current;
+      if (heroEl) {
+        if (still) {
+          heroEl.style.setProperty("--par", "0");
+          heroEl.style.setProperty("--hs", "1");
+        } else {
+          const par = Math.min(1, Math.max(0, y / Math.max(1, heroEl.offsetHeight)));
+          heroEl.style.setProperty("--par", par.toFixed(3));
+          heroEl.style.setProperty("--hs", (1 - par * 0.045).toFixed(4));
+        }
+      }
+
+      if (!still) {
+        for (const p of panels) {
+          const r = p.getBoundingClientRect();
+          if (r.bottom < -120 || r.top > vh + 120) continue;
+          const pp = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+          p.style.setProperty("--pp", pp.toFixed(3));
+        }
+      }
+
+      if (endEl) {
+        if (still) {
+          endEl.style.setProperty("--es", "1");
+        } else {
+          const er = endEl.getBoundingClientRect();
+          const es = 0.94 + Math.min(1, Math.max(0, (vh - er.top) / (vh * 0.6))) * 0.06;
+          endEl.style.setProperty("--es", es.toFixed(4));
+        }
+      }
     };
 
-    onScroll();
+    const onScroll = () => { if (!rafId) rafId = requestAnimationFrame(frame); };
+    frame();
     scroller.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
 
-    const rvEls = [...root.querySelectorAll("[data-rv]")];
+    // IntersectionObserver for scroll-reveal (observed via stable parent so offset children always trigger)
+    const fxEls = [...root.querySelectorAll("[data-rv], [data-fx]")];
+    const groups = new Map();
+    fxEls.forEach((el) => {
+      const box = el.hasAttribute("data-fx") ? el.parentElement : el;
+      if (!groups.has(box)) groups.set(box, []);
+      groups.get(box).push(el);
+    });
+
     let io;
     if ("IntersectionObserver" in window) {
       io = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
-            if (entry.isIntersecting) entry.target.classList.add("in");
+            const list = groups.get(entry.target) || [];
+            if (entry.isIntersecting) list.forEach((el) => el.classList.add("in"));
+            else if (entry.boundingClientRect.top > window.innerHeight * 0.55) list.forEach((el) => el.classList.remove("in"));
           });
         },
-        { root: scroller === window ? null : scroller, threshold: 0.12 }
+        { root: scroller === window ? null : scroller, rootMargin: "0px 0px -12% 0px" }
       );
-      rvEls.forEach((el) => io.observe(el));
+      groups.forEach((_, box) => io.observe(box));
     } else {
-      rvEls.forEach((el) => el.classList.add("in"));
+      fxEls.forEach((el) => el.classList.add("in"));
     }
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       scroller.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (io) io.disconnect();
     };
   }, []);
 
+  // Pixel-exact RTL sliding indicator with font-ready + ResizeObserver
   useEffect(() => {
     const nav = navRef.current;
     const ind = indRef.current;
     if (!nav || !ind) return undefined;
 
     const place = () => {
-      const activeBtn = nav.querySelector(`[data-sec-btn="${activeSec}"]`);
+      const activeBtn = activeSec ? nav.querySelector(`[data-sec-btn="${activeSec}"]`) : null;
       if (!activeBtn) { ind.style.opacity = "0"; return; }
       const nr = nav.getBoundingClientRect();
       const br = activeBtn.getBoundingClientRect();
@@ -173,7 +269,7 @@ export default function Login({ onDone, signedIn = false }) {
     <div class="land" ref={rootRef}>
       <div class="nb-scroll-prog" style={`transform:scaleX(${scrollPct.toFixed(3)})`} aria-hidden="true" />
 
-      <header class={`land-top ${scrolled ? "scrolled" : ""}`}>
+      <header class={`land-top ${scrolled ? "scrolled" : ""} ${navHide ? "hide" : ""}`}>
         <div class="land-top-in">
           <a class="land-brand" href="#/landing" aria-label="نبرة">
             <Art n="logo-mark" w={36} cls="land-logo-img" />
@@ -210,109 +306,149 @@ export default function Login({ onDone, signedIn = false }) {
         </div>
       </header>
 
-      <main class="land-wrap">
-        {/* Open-Canvas Editorial Hero + Real App Showcase */}
-        <section class="nb-ed-hero" id="nb-hero" aria-label="نبرة">
-          <div class="nb-ed-top">
-            <div class="nb-ed-eyebrow nb-enter" style="--d:0ms">
-              مسابقة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026
+      <main class="nb-main">
+        {/* Cinematic Full-Width Forest-Olive Hero with Floating Real App Composition */}
+        <section class="nb-hero-band" ref={heroRef} aria-label="نبرة">
+          <div class="nb-hero-in">
+            <div class="nb-hero-copy">
+              <div class="nb-hero-kicker nb-in d1">
+                مسابقة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026
+              </div>
+
+              <h1 class="nb-hero-h1">
+                <SplitWords text="من صوت الطالب إلى" offset={0} />{" "}
+                <SplitWords text="تدريب مخصّص" offset={4} accent />
+              </h1>
+
+              <div class="nb-hero-btns nb-in d3">
+                {signedIn ? (
+                  <a class="btn lg nb-btn-bright" href="#/home">
+                    <Icon n="home" s={20} /> لوحة المعلم
+                  </a>
+                ) : (
+                  <>
+                    <Btn class="lg nb-btn-bright" onClick={demo}>
+                      <Icon n="play" s={20} /> ابدأ التجربة
+                    </Btn>
+                    {hasGoogle && <div class="land-google-slot" ref={slot} />}
+                  </>
+                )}
+                <a class="btn lg nb-btn-outline" href="#/disclosure">التقنيات والنماذج</a>
+              </div>
+
+              <div class="nb-hero-meta nb-in d4">
+                <span>18 نصاً</span>
+                <i aria-hidden="true" />
+                <span>10 ألواح عربية</span>
+                <i aria-hidden="true" />
+                <span>201 مفردة ناطقة</span>
+              </div>
             </div>
 
-            <h1 class="nb-enter" style="--d:70ms">
-              من صوت الطالب إلى <em>تدريب مخصّص</em>
-            </h1>
-
-            <div class="nb-ed-acts nb-enter" style="--d:140ms">
-              {signedIn ? (
-                <a class="btn g lg nb-cta-main" href="#/home"><Icon n="home" s={20} /> لوحة المعلم</a>
-              ) : (
-                <>
-                  <Btn class="g lg nb-cta-main" onClick={demo}>
-                    <Icon n="play" s={20} /> ابدأ التجربة
-                  </Btn>
-                  {hasGoogle && <div class="land-google-slot" ref={slot} />}
-                </>
-              )}
-              <a class="btn lg nb-cta-sec" href="#/disclosure">التقنيات والنماذج</a>
-            </div>
-          </div>
-
-          {/* Real Live-App Showcase (Actual Nabrah Screens, Zero Fake Toy Cards) */}
-          <div class="nb-showcase nb-enter" style="--d:210ms">
-            <div class="nb-sc-tabs" role="tablist" aria-label="مراحل المنصة">
-              {STAGES.map((st, idx) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={stageIdx === idx}
-                  class={`nb-sc-tab ${stageIdx === idx ? "on" : ""} ${!manual && stageIdx === idx ? "auto" : ""}`}
-                  onClick={() => { setManual(true); setStageIdx(idx); }}
-                >
-                  <span class="nb-sc-num" dir="ltr">{st.num}</span>
-                  <span>{st.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div class="nb-sc-stage">
-              {STAGES.map((st, idx) => (
+            {/* Layered Real Product Composition (Zero Fake CSS Widgets) */}
+            <div class="nb-scene" aria-hidden="true">
+              <figure class="nb-shot-main">
                 <img
-                  key={st.id}
-                  src={st.img}
-                  alt={st.alt}
+                  src="/static/art/landing/stage-confirm.webp"
+                  alt=""
                   width="1200"
                   height="675"
-                  loading={idx === 0 ? "eager" : "lazy"}
+                  loading="eager"
                   decoding="async"
-                  class={`nb-sc-img ${stageIdx === idx ? "on" : ""}`}
                 />
+              </figure>
+              <figure class="nb-shot-front">
+                <img
+                  src="/static/art/landing/stage-bridge.webp"
+                  alt=""
+                  width="1200"
+                  height="675"
+                  loading="eager"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="nb-cue"
+            aria-label="التمرير للأسفل"
+            onClick={() => scrollToId("ch-read")}
+          />
+        </section>
+
+        {/* 4 Alternating Real-Product Storytelling Chapters (Zero Generic Card Grids) */}
+        <div class="nb-chapters">
+          {CHAPTERS.map((ch, idx) => (
+            <section
+              key={ch.id}
+              id={ch.id}
+              class={`nb-ch ${idx % 2 === 1 ? "alt" : ""}`}
+              aria-labelledby={`${ch.id}-h`}
+            >
+              <div class="nb-ch-in">
+                <div class="nb-ch-copy" data-fx={idx % 2 === 0 ? "right" : "left"}>
+                  <span class="nb-ch-num" dir="ltr">{ch.num}</span>
+                  <h2 id={`${ch.id}-h`}>{ch.title}</h2>
+                  <span class="nb-ch-sub">{ch.sub}</span>
+                </div>
+
+                <div class={`nb-ch-stage tone-${ch.tone}`} data-fx={ch.fx}>
+                  <img
+                    src={ch.img}
+                    alt={ch.alt}
+                    width="1200"
+                    height="675"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              </div>
+            </section>
+          ))}
+        </div>
+
+        {/* Clean Hairline Scientific Ledger (Zero Cards) */}
+        <section class="nb-sci-wrap" aria-label="الأساس العلمي">
+          <div class="nb-sci-band" data-rv>
+            <span class="nb-sci-label">الأساس العلمي</span>
+            <div class="nb-sci-row">
+              {SCIENCE_ITEMS.map(([code, lbl]) => (
+                <div class="nb-sci-col" key={code}>
+                  <b dir="ltr">{code}</b>
+                  <span>{lbl}</span>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Open Architectural Index — Zero Cards, Hairline Dividers Only */}
-        <section class="nb-ledger" id="nb-index" aria-label="المسار" data-rv>
-          <div class="nb-ledger-grid">
-            {INDEX_ITEMS.map((item) => (
-              <div class="nb-ledger-col" key={item.num}>
-                <span class="nb-ledger-num" dir="ltr">{item.num}</span>
-                <h2>{item.title}</h2>
-                <span class="nb-ledger-meta">{item.meta}</span>
-              </div>
-            ))}
+        {/* Bold Forest-Olive Closing Band + Official ADC 2026 Footer */}
+        <footer class="nb-end" ref={endRef}>
+          <div class="nb-end-cta" data-rv>
+            <h2>جرّب المنصة مباشرة</h2>
+            <div class="nb-hero-btns">
+              {signedIn ? (
+                <a class="btn lg nb-btn-bright" href="#/home">
+                  <Icon n="home" s={20} /> لوحة المعلم
+                </a>
+              ) : (
+                <Btn class="lg nb-btn-bright" onClick={demo}>
+                  <Icon n="play" s={20} /> دخول المنصة
+                </Btn>
+              )}
+              <a class="btn lg nb-btn-outline" href="#/disclosure">التقنيات والنماذج</a>
+            </div>
           </div>
-        </section>
 
-        {/* Scientific Basis Hairline Strip — Zero Cards */}
-        <section class="nb-sci-band" id="nb-science" aria-label="الأساس العلمي" data-rv>
-          <span class="nb-sci-label">الأساس العلمي</span>
-          <div class="nb-sci-row">
-            {SCIENCE_ITEMS.map(([code, lbl]) => (
-              <div class="nb-sci-col" key={code}>
-                <b dir="ltr">{code}</b>
-                <span>{lbl}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Open Hairline Footer — Zero Box */}
-        <footer class="nb-ed-foot" data-rv>
-          <div class="nb-ed-foot-id">
-            <Art n="logo-mark" w={30} />
-            <b>نبرة</b>
-            <span class="nb-ed-sep" aria-hidden="true">·</span>
-            <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
-          </div>
-          <div class="nb-ed-foot-acts">
-            <a class="link" href="#/disclosure">التقنيات والنماذج</a>
-            {signedIn ? (
-              <a class="btn g sm" href="#/home">لوحة المعلم</a>
-            ) : (
-              <Btn class="g sm" onClick={demo}>دخول</Btn>
-            )}
+          <div class="nb-end-bar">
+            <div class="nb-end-id">
+              <Art n="logo-mark" w={30} />
+              <b>نبرة</b>
+              <span aria-hidden="true">·</span>
+              <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
+            </div>
+            <a class="nb-end-link" href="#/disclosure">التقنيات والنماذج</a>
           </div>
         </footer>
       </main>
