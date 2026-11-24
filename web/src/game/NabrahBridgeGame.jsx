@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../lib/api.js";
 import { Icon } from "../components/ui.jsx";
 import {
+  biomeFor,
   gameUrl,
   hintTextForItem,
   loadGameData,
@@ -90,6 +91,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   const [okAns, setOkAns] = useState(false);
   const [solvedMap, setSolvedMap] = useState({});
   const [speaking, setSpeaking] = useState(false);
+  const [leaping, setLeaping] = useState(false);
   const [chestOpen, setChestOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [showHelp, setShowHelp] = useState(false);
@@ -316,11 +318,13 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
       onFinish(pr, trials.current);
       return;
     }
+    setLeaping(true);
+    setTimeout(() => setLeaping(false), 500);
     if (i + 1 >= rounds.length) {
       setChestOpen(true);
       playSfx("session_complete");
     } else {
-      playSfx("card_transition");
+      playSfx("bird_hop");
       setI(i + 1);
     }
   }
@@ -341,15 +345,23 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
     ? "الخطوة القادمة: كلمات جديدة"
     : pr.kind === "letter_drill" ? "اكتمل تدريب الحروف" : "الخطوة القادمة: إعادة قراءة الجملة";
 
+  const biome = biomeFor(it.confusion, it.practice_mode, activity);
+  const bgUrl = gameUrl(chestOpen ? "bg/bg-celebration.png" : biome.bg);
+  const mood = chestOpen ? "cheer" : speaking ? "listen" : okAns ? "cheer" : wrong.length ? "encourage" : "idle";
+  const hasOwnSolvedChip = okAns && [
+    "sun_moon", "tanween_check", "shadda_split", "hamza_seat", "ta_ha_check", "allograph_match", "syllable_count",
+  ].includes(activity);
+
   const onTapWord = () => {
     playSfx("ui_tap");
     sayTarget(0.82, false);
   };
 
   return (
-    <Chrome name={name} lock={lock} steps="تدريب الكلمات">
+    <Chrome name={name} lock={lock} steps="جسر نبرة">
       <div
         class={`nb-world-frame ${chestOpen ? "celebrate" : ""}`}
+        style={`--nb-bg: url(${bgUrl})`}
         data-game="nabrah-bridge"
         data-mode={chestOpen ? "bridge_complete" : activity}
       >
@@ -359,15 +371,19 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
           solvedMap={solvedMap}
           trying={wrong.length > 0 && !okAns}
           finished={chestOpen}
+          leaping={leaping}
+          mood={mood}
           muted={muted}
           onToggleMute={toggleMute}
+          onTapBird={() => { playSfx("bird_hop"); sayTarget(0.85, false); }}
         />
 
         {chestOpen ? (
           <div class="nb-play-board nb-chest-climax" data-sec="bridge-chest">
+            <img src={gameUrl("rewards/treasure-chest-open.svg")} alt="" width="116" height="108" class="nb-chest-pop" />
             <h2 class="nb-climax-title">أحسنت، اكتمل التدريب</h2>
             <div class="muted">{nextStepHint}</div>
-            <div class="row" style="justify-content:center;gap:12px;margin-top:8px">
+            <div class="row" style="justify-content:center;gap:12px;margin-top:4px">
               <button type="button" class="btn g lg nb-next-btn" onClick={handleNext}>
                 <span>متابعة</span>
                 <Icon n="next" s={18} />
@@ -586,9 +602,11 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
             )}
 
             <div class="nb-foot-zone">
-              <div class={`nb-feedback ${okAns ? "ok" : wrong.length ? "try" : ""}`} role="status">
-                {feedback}
-              </div>
+              {!hasOwnSolvedChip && (
+                <div class={`nb-feedback ${okAns ? "ok" : wrong.length ? "try" : ""}`} role="status">
+                  {feedback}
+                </div>
+              )}
 
               {okAns && cfg.kind === "letter_probe" && (it.unseen_words || []).length > 0 && (
                 <div class="nb-examples-row">

@@ -26,8 +26,32 @@ export function SunMoonBoard({ item, okAns, wrong, onPick, onSpeak }) {
   if (!sm) return null;
 
   const choices = [
-    { key: "sun", title: "لام شمسية" },
-    { key: "moon", title: "لام قمرية" },
+    {
+      key: "sun",
+      tone: "sun",
+      title: "لام شمسية",
+      icon: (
+        <svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
+          <circle cx="18" cy="18" r="8" fill="#f59e0b" />
+          <g stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="4" x2="18" y2="7" /><line x1="18" y1="29" x2="18" y2="32" />
+            <line x1="4" y1="18" x2="7" y2="18" /><line x1="29" y1="18" x2="32" y2="18" />
+            <line x1="8" y1="8" x2="10.2" y2="10.2" /><line x1="25.8" y1="25.8" x2="28" y2="28" />
+            <line x1="28" y1="8" x2="25.8" y2="10.2" /><line x1="10.2" y1="25.8" x2="8" y2="28" />
+          </g>
+        </svg>
+      ),
+    },
+    {
+      key: "moon",
+      tone: "moon",
+      title: "لام قمرية",
+      icon: (
+        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
+          <path d="M24.5 22.8A10.5 10.5 0 0 1 13.2 11.5a10.5 10.5 0 1 0 11.3 11.3Z" fill="#7a3dc8" />
+        </svg>
+      ),
+    },
   ];
 
   return (
@@ -57,10 +81,11 @@ export function SunMoonBoard({ item, okAns, wrong, onPick, onSpeak }) {
             <button
               key={c.key}
               type="button"
-              class={`opt nb-opt nb-theme-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
+              class={`opt nb-opt nb-theme-opt ${c.tone} ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
               disabled={okAns || isWrong}
               onClick={() => onPick(c.key)}
             >
+              <span class="nb-theme-ico">{c.icon}</span>
               <span class="nb-theme-title">{c.title}</span>
             </button>
           );
@@ -77,8 +102,8 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
 
   const badge = tw.badge_ar || (tw.kind === "damm" ? "ـٌ" : tw.kind === "kasr" ? "ـٍ" : "ـً");
   const choices = [
-    { key: "tanween", badge, title: "تنوين" },
-    { key: "noon", badge: "ن", title: "نون أصلية" },
+    { key: "tanween", tone: "sun", badge, title: "تنوين" },
+    { key: "noon", tone: "moon", badge: "ن", title: "نون أصلية" },
   ];
 
   const pauseStem = tw.pause_word || tw.stem_plain || item.target;
@@ -110,7 +135,7 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
             <button
               key={c.key}
               type="button"
-              class={`opt nb-opt nb-theme-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
+              class={`opt nb-opt nb-theme-opt ${c.tone} ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
               disabled={okAns || isWrong}
               onClick={() => onPick(c.key)}
             >

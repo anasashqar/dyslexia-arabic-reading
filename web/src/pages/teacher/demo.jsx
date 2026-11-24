@@ -11,7 +11,7 @@ const STATIONS = [
     title: "قراءة الطفل",
     tag: "لوح هادئ · تشكيل تكيّفي",
     cta: "اقرأ النص",
-    img: "/static/art/landing/stage-read.webp?v=2",
+    img: "/static/art/landing/stage-read.webp",
     tone: "purple",
   },
   {
@@ -20,16 +20,16 @@ const STATIONS = [
     title: "تأكيد المعلم",
     tag: "سماع المقطع · نمط الصعوبة",
     cta: "راجِع القراءة",
-    img: "/static/art/landing/stage-confirm.webp?v=2",
+    img: "/static/art/landing/stage-confirm.webp",
     tone: "olive",
   },
   {
     step: 3,
     num: "03",
-    title: "التدريب الموجّه",
-    tag: "من كلمات الطفل نفسه",
+    title: "جسر نبرة",
+    tag: "تدريب من كلمات الطفل",
     cta: "ابدأ التدريب",
-    img: "/static/art/landing/stage-bridge.webp?v=2",
+    img: "/static/art/landing/stage-bridge.webp",
     tone: "plum",
   },
   {
@@ -38,7 +38,7 @@ const STATIONS = [
     title: "قياس الأثر",
     tag: "قبل وبعد · كلمات جديدة",
     cta: "اعرض التقرير",
-    img: "/static/art/landing/stage-impact.webp?v=2",
+    img: "/static/art/landing/stage-impact.webp",
     tone: "forest",
   },
 ];
@@ -116,7 +116,7 @@ export function DemoHub({ onSignOut, onReset }) {
                 <span class="muted demo-card-tag">{st.tag}</span>
                 <button
                   type="button"
-                  class={`btn ${st.step === 1 ? "g" : ""} demo-card-btn`}
+                  class={`btn ${st.step === 1 ? "g" : "p"} demo-card-btn`}
                   disabled={busy > 0}
                   onClick={() => run(st.step)}
                 >

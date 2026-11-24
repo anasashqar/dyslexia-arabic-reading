@@ -148,9 +148,10 @@ function ChildChrome({ name, lock, steps, children }) {
     <div class="child-shell">
       <header class="child-bar">
         {lock}
-        {name && <b style="font-family:var(--display);font-size:1.12rem">{name}</b>}
+        {name && <b style="font-family:var(--display);font-size:1.15rem">{name}</b>}
         {steps && <span class="child-steps sp">{steps}</span>}
       </header>
+      <div class="child-curve" />
       <main class="child-main">{children}</main>
     </div>
   );
@@ -450,8 +451,9 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={lock} steps={stepsText}>
         <div class="nb-hero-board">
-          <h2 style="font-size:2.1rem;color:var(--ink)">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
-          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn g lg" onClick={() => { playSfx("ui_tap"); start(); }}>ابدأ</button>}
+          <img src={gameUrl("mascot/bird-wave.svg")} alt="" width="136" height="136" />
+          <h2 style="font-size:2.2rem;color:#18202c">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
+          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={() => { playSfx("bird_hop"); start(); }}>ابدأ</button>}
         </div>
       </ChildChrome>
     );
@@ -617,7 +619,8 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={null}>
         <div class="nb-hero-board celebrate">
-          <h2 style="font-size:2rem;color:var(--ink)">أحسنت</h2>
+          <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="136" height="136" />
+          <h2 style="font-size:2.1rem;color:#18202c">أحسنت</h2>
           <LockButton big instant={isDemo} onExit={() => onExit(`letters/${st.session_id}`)} />
         </div>
       </ChildChrome>
@@ -628,7 +631,8 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={null}>
         <div class="nb-hero-board">
-          <h2 style="font-size:2rem;color:var(--ink)">شكراً</h2>
+          <img src={gameUrl("mascot/bird-read-focus.svg")} alt="" width="136" height="136" />
+          <h2 style="font-size:2rem;color:#18202c">شكراً</h2>
           <LockButton big instant={isDemo} onExit={() => onExit(base ? `review/${base}` : null)} />
         </div>
       </ChildChrome>
@@ -638,7 +642,8 @@ export default function Child({ s, onExit }) {
   return (
     <ChildChrome name={st.name} lock={null}>
       <div class="nb-hero-board celebrate">
-        <h2 style="font-size:2rem;color:var(--ink)">أحسنت</h2>
+        <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="142" height="142" />
+        <h2 style="font-size:2.1rem;color:#18202c">أحسنت</h2>
         <LockButton big instant={isDemo} onExit={() => onExit(`report/${st.session_id}`)} />
       </div>
     </ChildChrome>
