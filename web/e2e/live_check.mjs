@@ -1,4 +1,4 @@
-// Smoke check of a deployed copy: demo login, home inbox, texts library, students, profile, voice pack, and demo admin guard.
+// Smoke check of a deployed copy: demo login -> prototype tour (#/demo), teacher home, texts library, students, profile, voice pack, and demo admin guard.
 // Run: node e2e/live_check.mjs https://nabrah.pages.dev
 import { chromium } from "playwright-core";
 const url = process.argv[2] || "https://nabrah.pages.dev";
@@ -9,8 +9,13 @@ p.on("pageerror", (e) => bad.push(String(e)));
 p.on("response", (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
 await p.goto(url + "/", { timeout: 60000 });
 await p.getByRole("button", { name: /تجربة/ }).click({ timeout: 60000 });
-await p.getByRole("heading", { name: "الرئيسية" }).waitFor({ timeout: 90000 });
-await p.locator("a.dec").first().waitFor({ timeout: 30000 });  // demo inbox is never empty
+await p.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor({ timeout: 90000 });
+const stations = await p.locator(".demo-card").count();
+if (stations !== 4) throw new Error(`Expected 4 demo stations, got ${stations}`);
+if (process.env.OUT) await p.screenshot({ path: process.env.OUT });
+await p.goto(url + "/#/home");
+await p.getByRole("heading", { name: "الرئيسية" }).waitFor({ timeout: 60000 });
+await p.locator("a.dec").first().waitFor({ timeout: 30000 });
 const items = await p.locator("a.dec").count();
 await p.goto(url + "/#/texts");
 await p.getByRole("heading", { name: "النصوص" }).waitFor({ timeout: 30000 });
@@ -20,12 +25,11 @@ await p.getByRole("heading", { name: "الطلاب" }).waitFor({ timeout: 30000 
 await p.goto(url + "/#/student/c3");
 await p.getByRole("tab", { name: "الملخص" }).or(p.getByRole("button", { name: "الملخص" })).first().waitFor({ timeout: 30000 });
 await p.locator("svg.radar").waitFor({ timeout: 30000 });
-if (process.env.OUT) await p.screenshot({ path: process.env.OUT });
 const vmOk = await p.evaluate(async () => (await fetch("/static/art/game/data/voice_map.json")).ok);
 if (!vmOk) throw new Error("voice_map.json not reachable on live deployment");
 // Demo mode intentionally guards #/admin/* back to «الرئيسية»
 await p.goto(url + "/#/admin/eval");
 await p.getByRole("heading", { name: "الرئيسية" }).waitFor({ timeout: 30000 });
-console.log(`LIVE OK: demo login, home (${items} decisions), texts (${textCount}), students, profile+radar, voice_map, and demo guard work at`, url);
+console.log(`LIVE OK: demo login -> tour (${stations} stations), home (${items} decisions), texts (${textCount}), students, profile+radar, voice_map, and demo guard work at`, url);
 if (bad.length) console.log("notes:", bad.join(" | "));
 await b.close();

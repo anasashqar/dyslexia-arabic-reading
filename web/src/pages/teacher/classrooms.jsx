@@ -49,6 +49,7 @@ export function Classrooms() {
   return (
     <div class="body">
       <div class="row">
+        <a class="btn sm" href="#/students">الطلاب</a>
         <h2>الصفوف</h2>
         <button type="button" class="btn g sm sp" onClick={() => setAdding(!adding)}>
           <Icon n="plus" s={16} /> صف جديد

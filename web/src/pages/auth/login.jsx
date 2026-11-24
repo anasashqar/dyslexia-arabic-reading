@@ -86,7 +86,7 @@ export default function Login({ onDone, signedIn = false }) {
   const [scrollPct, setScrollPct] = useState(0);
   const [activeSec, setActiveSec] = useState(null);
 
-  const finish = (r) => { session.set(r); onDone(); };
+  const finish = (r) => { session.set(r); onDone(r); };
   const google = async (credential) => {
     try { finish(await api("/api/login/google", { method: "POST", body: { credential } })); }
     catch (e) { toast(e.message, true); }
@@ -264,6 +264,9 @@ export default function Login({ onDone, signedIn = false }) {
   };
 
   const hasGoogle = !!(cfg && cfg.google_client_id);
+  const curSess = signedIn ? session.get() : null;
+  const appHref = curSess && curSess.ws === "demo" ? "#/demo" : "#/home";
+  const appLabel = curSess && curSess.ws === "demo" ? "رحلة العرض" : "لوحة المعلم";
 
   return (
     <div class="land" ref={rootRef}>
@@ -298,7 +301,7 @@ export default function Login({ onDone, signedIn = false }) {
           <div class="land-top-acts">
             <ReadingA11y />
             {signedIn ? (
-              <a class="btn g sm" href="#/home"><Icon n="home" s={16} /> لوحة المعلم</a>
+              <a class="btn g sm" href={appHref}><Icon n="home" s={16} /> {appLabel}</a>
             ) : (
               <Btn class="g sm" onClick={demo}>دخول</Btn>
             )}
@@ -322,8 +325,8 @@ export default function Login({ onDone, signedIn = false }) {
 
               <div class="nb-hero-btns nb-in d3">
                 {signedIn ? (
-                  <a class="btn lg nb-btn-bright" href="#/home">
-                    <Icon n="home" s={20} /> لوحة المعلم
+                  <a class="btn lg nb-btn-bright" href={appHref}>
+                    <Icon n="home" s={20} /> {appLabel}
                   </a>
                 ) : (
                   <>
@@ -429,8 +432,8 @@ export default function Login({ onDone, signedIn = false }) {
             <h2>جرّب المنصة مباشرة</h2>
             <div class="nb-hero-btns">
               {signedIn ? (
-                <a class="btn lg nb-btn-bright" href="#/home">
-                  <Icon n="home" s={20} /> لوحة المعلم
+                <a class="btn lg nb-btn-bright" href={appHref}>
+                  <Icon n="home" s={20} /> {appLabel}
                 </a>
               ) : (
                 <Btn class="lg nb-btn-bright" onClick={demo}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session as authSession } from "../../lib/api.js";
+import { DemoStepsBar, setDemoFlow } from "../../lib/demo_flow.jsx";
 import { playClip, preloadClip, stopClip } from "../../lib/player.js";
 import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
@@ -231,13 +232,16 @@ export function Review({ sid }) {
       const ids = await resolveChosenIds();
       if (!ids.length) { toast("اختر كلمة واحدة على الأقل", true); return; }
       await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: ids } });
-      authSession.enterChild(await api("/api/child-token", { method: "POST", body: { student_id: res.student_id, text_id: null } }));
+      if (isDemo) setDemoFlow({ sid, student: res.student_id });
+      const tok = await api("/api/child-token", { method: "POST", body: { student_id: res.student_id, text_id: null } });
+      authSession.enterChild(isDemo ? { ...tok, direct: true } : tok);
       go("child");
     } catch (e) { toast(e.message, true); }
   };
 
   return (
     <div class="body">
+      <DemoStepsBar active={2} />
       <Head code={res.student_id} demo={data.meta.data_origin === "demo"} ts={data.meta.created_at} />
       <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left}>
         {savedAt > 0 && <span class="muted sp" style="font-size:0.82rem">حُفظ تلقائياً</span>}

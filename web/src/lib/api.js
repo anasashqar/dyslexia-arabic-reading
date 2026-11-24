@@ -97,12 +97,24 @@ export function prefetchWorkspace() {
     });
 }
 
+const DEMO_FLOW_KEY = "nabrah.demo.flow";
+const emitSession = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event("nabrah:session")); };
+
 export const session = {
   get() {
     try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
   },
-  set(v) { clearApiCache(); sessionStorage.setItem(KEY, JSON.stringify(v)); },
-  clear() { clearApiCache(); sessionStorage.removeItem(KEY); sessionStorage.removeItem(TEACHER_KEY); },
+  teacher() {
+    try { return JSON.parse(sessionStorage.getItem(TEACHER_KEY) || "null"); } catch { return null; }
+  },
+  set(v) { clearApiCache(); sessionStorage.setItem(KEY, JSON.stringify(v)); emitSession(); },
+  clear() {
+    clearApiCache();
+    sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(TEACHER_KEY);
+    sessionStorage.removeItem(DEMO_FLOW_KEY);
+    emitSession();
+  },
   // Child mode swaps the token; the teacher's session is kept to come back to.
   enterChild(childSession) {
     sessionStorage.setItem(TEACHER_KEY, sessionStorage.getItem(KEY) || "");
@@ -113,6 +125,7 @@ export const session = {
     if (t) sessionStorage.setItem(KEY, t);
     sessionStorage.removeItem(TEACHER_KEY);
     clearApiCache();
+    emitSession();
   },
 };
 

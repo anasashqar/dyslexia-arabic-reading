@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
+import { DemoStepsBar } from "../../lib/demo_flow.jsx";
 import { NextBar } from "../../components/decisions.jsx";
 import { DecisionBar } from "./result.jsx";
 import { PriorityTag, dialectLabel } from "../../components/intake.jsx";
@@ -40,6 +41,7 @@ export function Report({ sid }) {
 
   return (
     <div class="body">
+      <DemoStepsBar active={4} />
       <div class="row no-print">
         <h2>التقرير</h2>
         <Who code={res.student_id} size="sm" href={`#/student/${res.student_id}`} />

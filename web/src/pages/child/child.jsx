@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api } from "../../lib/api.js";
+import { api, session } from "../../lib/api.js";
+import { setDemoFlow } from "../../lib/demo_flow.jsx";
 import { Btn, Icon, num, toast } from "../../components/ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "../../components/rec.jsx";
 import { NabrahBridgeGame } from "../../game/NabrahBridgeGame.jsx";
@@ -76,22 +77,41 @@ function RenderToken({ tok, idx, diacMode, colorMarks, peeking, onPeek }) {
   return <span class="rtok">{content}</span>;
 }
 
-// Teacher exit: visible in every child screen, needs a 1.2s hold so a child does not leave by accident.
-function LockButton({ onExit, big = false }) {
+// Teacher exit: visible in every child screen; 1.2s hold in real classrooms, instant tap in demo mode.
+function LockButton({ onExit, big = false, instant = false }) {
   const t = useRef(null);
+  const doneRef = useRef(false);
   const [hold, setHold] = useState(false);
-  const down = () => { setHold(true); t.current = setTimeout(() => { setHold(false); onExit(); }, 1200); };
-  const up = (tap) => { if (hold && tap) toast("اضغط مطولاً"); setHold(false); clearTimeout(t.current); };
+  const finish = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    clearTimeout(t.current);
+    setHold(false);
+    onExit();
+  };
+  const down = () => {
+    if (doneRef.current) return;
+    setHold(true);
+    t.current = setTimeout(finish, 1200);
+  };
+  const up = (tap) => {
+    clearTimeout(t.current);
+    if (instant && tap && hold) { finish(); return; }
+    if (hold && tap) toast("اضغط مطولاً");
+    setHold(false);
+  };
   return (
-    <button class={`btn hold ${big ? "g lg" : "sm"} ${hold ? "on" : ""}`} aria-label="المعلم (اضغط مطولاً)" title="اضغط مطولاً"
-      onPointerDown={down} onPointerUp={() => up(true)} onPointerLeave={() => up(false)}>
+    <button type="button" class={`btn hold ${big ? "g lg" : "sm"} ${hold ? "on" : ""}`}
+      aria-label={instant ? "المعلم" : "المعلم (اضغط مطولاً)"} title={instant ? "المعلم" : "اضغط مطولاً"}
+      onPointerDown={down} onPointerUp={() => up(true)} onPointerLeave={() => up(false)}
+      onKeyDown={(e) => { if (instant && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); finish(); } }}>
       <Icon n="lock" s={big ? 22 : 16} /> المعلم
     </button>
   );
 }
 
-// Unified recording control: one active button at a time (no disabled dimmed mic button while recording).
-function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/api/analyze-live" }) {
+// Unified recording control: one active button at a time (plus optional sample-audio shortcut in demo mode).
+function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", url = "/api/analyze-live" }) {
   const r = useRecorder(async (blob, ext) => {
     const form = new FormData();
     form.append("audio", blob, `rec.${ext}`);
@@ -105,11 +125,20 @@ function Recorder({ text, extra = {}, onDone, label = "انتهيت", url = "/ap
   return (
     <div class="rec-zone">
       <LevelMeter stream={r.stream} />
-      {rec ? (
-        <button class="btn lg rec-live" onClick={r.stop}><Icon n="chk" s={22} /> {label}</button>
-      ) : (
-        <button class="btn p lg" onClick={r.start} aria-label="سجّل"><Icon n="mic" s={26} /> سجّل</button>
-      )}
+      <div class="row" style="justify-content:center;gap:10px">
+        {rec ? (
+          <button class="btn lg rec-live" onClick={r.stop}><Icon n="chk" s={22} /> {label}</button>
+        ) : (
+          <>
+            <button class="btn p lg" onClick={r.start} aria-label="سجّل"><Icon n="mic" s={26} /> سجّل</button>
+            {onSample && (
+              <Btn class="lg" onClick={onSample} data-act="sample-audio">
+                <Icon n="spk" s={20} /> عينة صوتية
+              </Btn>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -389,7 +418,17 @@ export default function Child({ s, onExit }) {
     if (st && st.is_nonword) setDiacMode("full");
   }, [screen, st?.is_nonword]);
 
-  const lock = <LockButton onExit={() => onExit()} />;
+  const isDemo = s.ws === "demo";
+  const lock = <LockButton instant={isDemo} onExit={() => onExit()} />;
+
+  useEffect(() => {
+    if (!st || !s.direct || screen !== "welcome") return;
+    if (st.mode === "read" && !st.text) return;
+    if (st.mode === "letters" && st.retry) setTries(1);
+    if (st.mode === "letter_drill") { setIsLetterDrill(true); setScreen("drill"); return; }
+    setIsLetterDrill(false);
+    setScreen(st.mode === "read" ? "read" : st.mode === "practice" ? "drill" : st.mode === "letters" ? "letters" : "reread");
+  }, [st, s.direct]);
 
   if (stErr) {
     return (
@@ -436,7 +475,7 @@ export default function Child({ s, onExit }) {
     const lineCount = tokenLines ? tokenLines.length : plainLines.length;
     const togglePeek = (idx) => setPeeking((p) => ({ ...p, [idx]: !p[idx] }));
     return (
-      <ChildChrome name={st.name} lock={lock} steps={re ? "الخطوة الأخيرة" : ""}>
+      <ChildChrome name={st.name} lock={lock} steps={re ? "إعادة القراءة" : "قراءة النص"}>
         <div class="calm-board">
           <div class="row read-tools" style="width:100%">
             <button
@@ -503,9 +542,28 @@ export default function Child({ s, onExit }) {
               <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
             ))}
           </div>
-          <Recorder text={text} extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
+          <Recorder
+            text={text}
+            extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
+            onSample={isDemo && !re ? async () => {
+              const t = session.teacher();
+              const tok = t && t.token;
+              if (!tok) { onExit("review/c1_inbox"); return; }
+              const sid = `${s.student || "c1"}_sample_${Date.now()}`;
+              const res = await api("/api/cases/reading_01_errors/evaluate", {
+                method: "POST",
+                token: tok,
+                body: { student_id: s.student || "c1", session_id: sid },
+              });
+              setDemoFlow({ sid: res.session_id, student: s.student || "c1" });
+              playSfx("session_complete");
+              onExit(`review/${res.session_id}`);
+            } : null}
             onDone={(r) => {
-              if (!re) setBase(r.session_id);
+              if (!re) {
+                setBase(r.session_id);
+                if (isDemo && r.session_id) setDemoFlow({ sid: r.session_id, student: s.student });
+              }
               playSfx("session_complete");
               const hasComp = !re && Array.isArray(st.comprehension) && st.comprehension.length > 0;
               setScreen(re ? "done" : hasComp ? "comprehension" : "thanks");
@@ -575,7 +633,7 @@ export default function Child({ s, onExit }) {
           <img src={gameUrl("rewards/badge-stars.svg")} alt="" width="170" height="70" />
           <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="165" height="165" />
           <h2 style="font-size:2.2rem;color:#18202c">أحسنت</h2>
-          <LockButton big onExit={() => onExit(`letters/${st.session_id}`)} />
+          <LockButton big instant={isDemo} onExit={() => onExit(`letters/${st.session_id}`)} />
         </div>
       </ChildChrome>
     );
@@ -587,7 +645,7 @@ export default function Child({ s, onExit }) {
         <div class="nb-hero-board">
           <img src={gameUrl("mascot/bird-read-focus.svg")} alt="" width="168" height="168" />
           <h2 style="font-size:2rem;color:#18202c">شكراً</h2>
-          <LockButton big onExit={() => onExit(base ? `review/${base}` : null)} />
+          <LockButton big instant={isDemo} onExit={() => onExit(base ? `review/${base}` : null)} />
         </div>
       </ChildChrome>
     );
@@ -603,7 +661,7 @@ export default function Child({ s, onExit }) {
           <img src={gameUrl("rewards/reward-plant-5.svg")} alt="" width="142" height="142" />
         </div>
         <h2 style="font-size:2rem;color:#18202c">أحسنت</h2>
-        <LockButton big onExit={() => onExit(`report/${st.session_id}`)} />
+        <LockButton big instant={isDemo} onExit={() => onExit(`report/${st.session_id}`)} />
       </div>
     </ChildChrome>
   );

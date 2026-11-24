@@ -9,6 +9,7 @@ import { api, prefetchWorkspace, session, setUnauthorizedHandler } from "./lib/a
 import { Art, Icon, Toaster, go, num, toast } from "./components/ui.jsx";
 import { ReadingA11y, initReadingA11y } from "./components/a11y.jsx";
 import Login from "./pages/auth/login.jsx";
+import { DemoHub } from "./pages/teacher/demo.jsx";
 import { Home } from "./pages/teacher/home.jsx";
 import { Classrooms } from "./pages/teacher/classrooms.jsx";
 import { Students, NewStudent } from "./pages/teacher/students.jsx";
@@ -61,12 +62,23 @@ function TeacherShell({ s, here, rk, children }) {
   }, [rk]);
 
   const nav = [
+    ...(demo ? [["demo", "رحلة العرض", "play"]] : []),
     ["home", "الرئيسية", "home"],
-    ["classrooms", "الصفوف", "grid"],
     ["students", "الطلاب", "user"],
     ["texts", "النصوص", "book"],
   ];
-  const navKey = { classroom: "classrooms", student: "students", new: "students", assess: "students", report: "students", reports: "students", review: "home", letters: "home", assign: "home" }[here] || here;
+  const navKey = {
+    classrooms: "students",
+    classroom: "students",
+    student: "students",
+    new: "students",
+    assess: "students",
+    reports: "students",
+    report: demo ? "demo" : "students",
+    review: demo ? "demo" : "home",
+    letters: "home",
+    assign: demo ? "demo" : "home",
+  }[here] || here;
 
   return (
     <div class="app-shell">
@@ -170,10 +182,16 @@ function AdminShell({ s, sub, rk }) {
 function App() {
   const parts = useRoute();
   const [rev, force] = useState(0);
-  useEffect(() => { setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); }); }, []);
+  useEffect(() => {
+    setUnauthorizedHandler(() => { session.clear(); toast("انتهت الجلسة، سجّل الدخول", true); go("login"); force((x) => x + 1); });
+    const onSess = () => force((x) => x + 1);
+    window.addEventListener("nabrah:session", onSess);
+    return () => window.removeEventListener("nabrah:session", onSess);
+  }, []);
   const s = session.get();
-  const [page, a] = [parts[0] || "home", parts[1]];
-  const TITLES = { landing: "نبرة · منصة ذكاء اصطناعي لدعم القراءة العربية والدسلكسيا", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "التقنيات والنماذج", admin: "إدارة", child: "نبرة" };
+  const defaultPage = s && s.ws === "demo" ? "demo" : "home";
+  const [page, a] = [parts[0] || defaultPage, parts[1]];
+  const TITLES = { landing: "نبرة · منصة ذكاء اصطناعي لدعم القراءة العربية والدسلكسيا", demo: "رحلة العرض", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "التقنيات والنماذج", admin: "إدارة", child: "نبرة" };
   useEffect(() => {
     if (!s || page === "landing") document.title = TITLES.landing;
     else document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : TITLES.landing;
@@ -193,10 +211,14 @@ function App() {
         </div>
       );
     }
-    return <div class="shell land-shell"><Login onDone={() => { go("home"); force((x) => x + 1); }} /><Toaster /></div>;
+    return <div class="shell land-shell"><Login onDone={(r) => { go(r && r.ws === "demo" ? "demo" : "home"); force((x) => x + 1); }} /><Toaster /></div>;
   }
-  if (s.role === "child") return <div class="shell"><Child key={s.student} s={s} onExit={(to) => { session.exitChild(); go(to || "home"); force((x) => x + 1); }} /><Toaster /></div>;
-  if (page === "landing") return <div class="shell land-shell"><Login signedIn onDone={() => go("home")} /><Toaster /></div>;
+  if (s.role === "child") return <div class="shell"><Child key={`${s.student}:${s.direct ? 1 : 0}`} s={s} onExit={(to) => { const back = to || (s.direct ? "demo" : "home"); session.exitChild(); go(back); force((x) => x + 1); }} /><Toaster /></div>;
+  if (page === "landing") return <div class="shell land-shell"><Login signedIn onDone={() => go(s.ws === "demo" ? "demo" : "home")} /><Toaster /></div>;
+  if (page === "demo") {
+    if (s.ws !== "demo") { go("home"); return null; }
+    return <div class="shell demo-wrap"><DemoHub onSignOut={out} onReset={() => force((x) => x + 1)} /><Toaster /></div>;
+  }
   if (page === "login" || page === "decisions") { go("home"); return null; }
   if (page === "class") { go("classrooms"); return null; }
   if (page === "accuracy") { go(s.role === "admin" && s.ws !== "demo" ? "admin/accuracy" : "home"); return null; }

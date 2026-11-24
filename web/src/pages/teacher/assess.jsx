@@ -42,6 +42,10 @@ export function Assess({ code }) {
   };
   const deliver = async () => {
     try {
+      if (kind === "read" && (lettersWaiting || taskWaiting)) {
+        await api(`/api/students/${stu}/cancel-pending`, { method: "POST", body: {} });
+        refreshDecisions();
+      }
       if (kind === "letters") await api("/api/probes/letters/assign", { method: "POST", body: { student_id: stu } });
       const r = await api("/api/child-token", { method: "POST", body: { student_id: stu, text_id: kind === "read" ? +textId : null } });
       session.enterChild(r);
@@ -107,18 +111,14 @@ export function Assess({ code }) {
                   )}
                 </div>
                 <div class="kinds" role="group" aria-label="النوع">
-                  {cards.map(([k, t, ic]) => {
-                    const off = (k === "read" && (lettersWaiting || taskWaiting));
-                    return (
-                      <button class={`kind ${kind === k ? "sel" : ""}`} key={k} data-k={k} aria-pressed={kind === k} disabled={off}
-                        title={off ? "مهمة بانتظار الطفل" : ""} onClick={() => setKind(k)}>
-                        <Icon n={ic} s={32} />
-                        <b>{t}</b>
-                        {k === "letters" && lettersWaiting && <span class="tag m">مسندة</span>}
-                        {off && <span class="tag m">مهمة بانتظار الطفل</span>}
-                      </button>
-                    );
-                  })}
+                  {cards.map(([k, t, ic]) => (
+                    <button class={`kind ${kind === k ? "sel" : ""}`} key={k} data-k={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                      <Icon n={ic} s={32} />
+                      <b>{t}</b>
+                      {k === "letters" && lettersWaiting && <span class="tag m">مسندة</span>}
+                      {k === "task" && <span class="tag p">جاهز الآن</span>}
+                    </button>
+                  ))}
                 </div>
               </div>
 

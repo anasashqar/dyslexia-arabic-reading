@@ -99,13 +99,35 @@ try {
   await shotBoth("00_login");
   await page.getByRole("button", { name: /تجربة/ }).click();
 
-  // ---------------- «الرئيسية»: redesign/v2 MTSS/RTI landing page after demo login
+  // ---------------- «رحلة العرض التفاعلي» (#/demo): 4-step prototype hub, instant sample audio & 1-click reset
+  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
+  check(location_is(page.url(), "#/demo"), "demo login lands directly on prototype tour «رحلة العرض التفاعلي»");
+  check(await page.locator(".demo-card").count() === 4, "demo hub shows all 4 sequential stations");
+  await noOverflow("demo_hub");
+  await shotBoth("00b_demo_hub");
+  // Step 1 direct launch skips extra welcome screen and offers instant sample-audio button
+  await page.locator('[data-act="start-tour"]').click();
+  await page.locator('[data-act="sample-audio"]').waitFor();
+  check(await page.getByRole("button", { name: "سجّل" }).isVisible(), "demo step 1 opens reading board directly with live + sample buttons");
+  await shotBoth("00c_demo_step1_read");
+  await page.locator('[data-act="sample-audio"]').click();
+  await page.getByRole("heading", { name: "النتيجة" }).waitFor();
+  check(location_is(page.url(), "#/review/") && await page.locator(".demo-strip .demo-step-pill.on").innerText().then((t) => /تأكيد المعلم/.test(t)), "sample audio jumps straight to Step 2 «تأكيد المعلم» with active tour strip");
+  await nav("رحلة العرض").click();
+  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
+  // Reset demo workspace back to clean seed before testing school views
+  await page.getByRole("button", { name: "إعادة ضبط" }).click();
+  await page.getByRole("button", { name: "تأكيد الضبط؟" }).click();
+  await page.getByText("أُعيد ضبط العرض").waitFor();
+
+  // ---------------- «الرئيسية»: MTSS/RTI teacher classroom hub
+  await page.getByRole("link", { name: "لوحة المعلم" }).click();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
   await page.locator("a.dec").first().waitFor();
   await page.locator(".rti-tile").first().waitFor();
-  check(location_is(page.url(), "#/home"), "login lands on «الرئيسية»");
+  check(location_is(page.url(), "#/home"), "teacher hub opens at «الرئيسية»");
   const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
-  check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "الرئيسية|الصفوف|الطلاب|النصوص", "teacher nav: four calm items (الرئيسية، الصفوف، الطلاب، النصوص)");
+  check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "رحلة العرض|الرئيسية|الطلاب|النصوص", "demo teacher nav: رحلة العرض + 3 core items (الرئيسية، الطلاب، النصوص)");
   check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side-foot button[aria-label=خروج]").count() === 1, "demo sidebar hides admin link and exposes sign out");
   check(await page.locator(".amenu").count() === 0, "teacher side has no admin menu");
   check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«ينتظر قرارك»: demo inbox has review, letters, result");
@@ -129,8 +151,10 @@ try {
   }
   await shotBoth("02_texts_library");
 
-  // ---------------- «الصفوف»: multi-classroom hub
-  await nav("الصفوف").click();
+  // ---------------- «الصفوف»: tucked cleanly inside «الطلاب» header
+  await nav("الطلاب").click();
+  await page.getByRole("heading", { name: "الطلاب" }).waitFor();
+  await page.getByRole("link", { name: "الصفوف" }).click();
   await page.getByRole("heading", { name: "الصفوف" }).waitFor();
   await page.locator(".class-card").first().waitFor();
   check(await page.locator(".class-card").count() >= 1, "classrooms page lists the seeded classroom");
@@ -268,7 +292,7 @@ try {
   await page.getByRole("heading", { name: "بدء تقييم" }).waitFor();
   await page.locator(".kinds").waitFor();
   await page.locator('.kind[data-k="task"].sel').waitFor();
-  check(await page.locator('.kind[data-k="read"]').isDisabled(), "assess: student preselected, waiting practice chosen, new reading off");
+  check(!(await page.locator('.kind[data-k="read"]').isDisabled()), "assess: student preselected, waiting practice chosen by default, new reading stays unlocked");
   await shot("26_assess_task");
   await page.getByRole("button", { name: "سلّم للطفل" }).click();
   await page.getByRole("heading", { name: /مرحباً/ }).waitFor();
@@ -330,7 +354,7 @@ try {
   await page.goto(`${BASE}/`);
   await page.reload();
   await page.getByRole("button", { name: /تجربة/ }).click();
-  await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
+  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
   await hash("assess");
   await page.getByRole("heading", { name: "بدء تقييم" }).waitFor();
   check(await page.locator(".kinds").count() === 0, "assess: step 1 picks the student, types appear after");
@@ -537,7 +561,7 @@ try {
   await shotBoth("36_accuracy_new");
   await page.locator(".side-foot a[data-to=teacher]").click();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
-  check(await page.locator(".amenu").count() === 0 && await page.locator(".side nav a").count() === 4, "one click back to teacher side");
+  check(await page.locator(".amenu").count() === 0 && await page.locator(".side nav a").count() === 3, "one click back to teacher side (3 core nav items)");
 
   // Plain teacher account: no admin link, admin routes redirect home, server returns 403
   await fetch(`${BASE}/api/users`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${admin.token}` }, body: JSON.stringify({ email: "teacher@test.example" }) });
@@ -547,7 +571,7 @@ try {
   await page.goto(`${BASE}/#/home`);
   await page.reload();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
-  check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side nav a").count() === 4, "teacher account: four nav items, no «الإدارة» link");
+  check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side nav a").count() === 3, "teacher account: three calm nav items, no «الإدارة» link");
   for (const r of ["admin/eval", "admin/users", "admin/disclosure", "accuracy"]) {
     await hash(r);
     await page.getByRole("heading", { name: "الرئيسية" }).waitFor();

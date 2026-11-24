@@ -54,7 +54,10 @@ export function Students({ filter = "all", classroomId = null }) {
         {cid != null && <a class="btn sm" href="#/classrooms">الصفوف</a>}
         <h2>{room ? room.name : "الطلاب"}</h2>
         {room && <span class="tag m">{room.grade === "روضة" ? "روضة" : `الصف ${room.grade}`}</span>}
-        <a class="btn g sm sp" href={newHref}><Icon n="plus" s={16} /> إضافة طالب</a>
+        <div class="row sp" style="gap:8px">
+          {cid == null && <a class="btn sm" href="#/classrooms"><Icon n="grid" s={15} /> الصفوف</a>}
+          <a class="btn g sm" href={newHref}><Icon n="plus" s={16} /> إضافة طالب</a>
+        </div>
       </div>
       <ErrorBox msg={err} retry={reload} />
       {!rows && !err && <Skeleton rows={3} />}

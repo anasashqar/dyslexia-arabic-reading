@@ -239,7 +239,7 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
 @media (min-width: 900px) and (min-height: 600px) {
   html, body { height: 100%; overflow: hidden; }
   .shell, .app-shell { height: 100dvh; min-height: 0; overflow: hidden; }
-  .shell.land-shell { overflow-y: auto; overflow-x: clip; }
+  .shell.land-shell, .shell.demo-wrap { overflow-y: auto; overflow-x: clip; }
   .side { height: 100%; overflow-y: auto; }
   .main-col { height: 100%; overflow: hidden; }
   .view { overflow-y: auto; }
@@ -1732,6 +1732,247 @@ a.dec .who { font-size: 1.08rem; min-width: 108px; }
 .word-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .re-cards { display: flex; flex-direction: column; gap: 8px; }
 .re-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+
+/* ---------- Prototype Guided Demo Hub (#/demo) & Step Strip ---------- */
+.demo-shell {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+}
+.demo-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/static/art/pattern-doodle.svg) 0 0 / 240px 240px;
+  opacity: var(--pat-op);
+  z-index: -1;
+  pointer-events: none;
+}
+.demo-top {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 20px;
+  flex: none;
+}
+.demo-top-in {
+  max-width: 1180px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.demo-top-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.demo-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 20px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.demo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.demo-head h2 {
+  font-size: 1.5rem;
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+@media (max-width: 1059px) {
+  .demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .demo-top { padding: 10px 12px; }
+  .demo-main { padding: 14px 12px 20px; }
+  .demo-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.demo-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.demo-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--green);
+  box-shadow: 0 12px 26px rgba(24, 32, 44, 0.08);
+}
+.demo-card-shot {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  cursor: pointer;
+}
+.demo-card.tone-purple .demo-card-shot { background: var(--purple-soft); }
+.demo-card.tone-olive .demo-card-shot { background: var(--mint); }
+.demo-card.tone-plum .demo-card-shot { background: var(--purple-soft); }
+.demo-card.tone-forest .demo-card-shot { background: var(--mint); }
+.demo-card-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+.demo-card:hover .demo-card-shot img { transform: scale(1.03); }
+.demo-card-num {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  z-index: 2;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.86rem;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 999px;
+}
+.demo-card-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.demo-card-body h3 {
+  font-size: 1.12rem;
+  font-weight: 800;
+}
+.demo-card-tag {
+  font-size: 0.84rem;
+  margin-bottom: 6px;
+}
+.demo-card-btn {
+  width: 100%;
+  margin-top: auto;
+}
+.demo-scale-bar {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.demo-scale-lbl {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.demo-scale-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Inline 4-step tour strip inside review & report screens */
+.demo-strip {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.demo-strip-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--purple-ink);
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: var(--purple-soft);
+}
+.demo-strip-hub:hover { background: var(--purple); color: #fff; }
+.demo-strip-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.demo-step-pill {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 11px 4px 7px;
+  min-height: 30px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.demo-step-pill:hover:not([disabled]):not(.on) {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.demo-step-pill.on {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.demo-step-n {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--green-ink);
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.demo-step-pill.on .demo-step-n {
+  background: #fff;
+  color: var(--green-ink);
+}
+.demo-strip-link {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 4px 6px;
+}
+.demo-strip-link:hover { color: var(--ink); }
 
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
