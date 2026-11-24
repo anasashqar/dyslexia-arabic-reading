@@ -32,8 +32,10 @@ export const ACTIVITY_META = {
   syllable_count: { badge: "عدّ المقاطع", prompt: "كم مقطعاً؟", spoken: "كم مقطعاً في الكلمة؟" },
   rhyme_odd: { badge: "الكلمة المختلفة", prompt: "أيّها مختلفة؟", spoken: "اختر الكلمة المختلفة" },
   hamza_seat: { badge: "كرسي الهمزة", prompt: "كرسي الهمزة", spoken: "اختر شكل الهمزة" },
-  ta_ha_check: { badge: "ة أم ت أم ه؟", prompt: "ة أم ت أم ه؟", spoken: "اختر آخر الحرف" },
+  ta_ha_check: { badge: "ة أم ت أم ه؟", prompt: "ة أم ت أم ه؟", spoken: "اختر الحرف الأخير" },
 };
+
+const PRONOUN_HA_WORDS = new Set(["معه", "عنه", "فيه", "إليه", "عليه", "به", "منه", "أصدقائه", "كتابه", "صاحبه", "جده", "بيته", "قلمه", "عمله", "أخته", "والده", "فأبعده", "فأجابه", "وجعله", "رفاقه", "غلافه", "قصته", "كلماته", "خطه", "ورقته", "صديقه", "ابنه", "سفينته", "ملاحظاته", "زملائه"]);
 
 const HAMZA_CHARS = new Set(["أ", "إ", "آ", "ؤ", "ئ", "ء"]);
 const TA_HA_CHARS = new Set(["ة", "ت", "ه"]);
@@ -102,7 +104,7 @@ export function activityKindForItem(it) {
     if (it.hamza_info && HAMZA_CHARS.has(tgtCh)) {
       return "hamza_seat";
     }
-    if (it.ta_ha_info && TA_HA_CHARS.has(tgtCh) && bareTarget.length >= 3 && focusIdx === bareTarget.length - 1) {
+    if (it.ta_ha_info && TA_HA_CHARS.has(tgtCh) && bareTarget.length >= 3 && focusIdx === bareTarget.length - 1 && !PRONOUN_HA_WORDS.has(bareTarget)) {
       return "ta_ha_check";
     }
     const form = (it.dot_info && it.dot_info.form) || "isolated";
@@ -162,7 +164,7 @@ export function buildSpacedReviewRound(item, primaryActivity, reviewSeq = 1) {
 
   if (primaryActivity !== "hamza_seat" && item.hamza_info) {
     nextAct = "hamza_seat";
-  } else if (primaryActivity !== "ta_ha_check" && item.ta_ha_info) {
+  } else if (primaryActivity !== "ta_ha_check" && item.ta_ha_info && !PRONOUN_HA_WORDS.has(bare)) {
     nextAct = "ta_ha_check";
   } else if (primaryActivity !== "sun_moon" && item.sun_moon) {
     nextAct = "sun_moon";
@@ -174,8 +176,6 @@ export function buildSpacedReviewRound(item, primaryActivity, reviewSeq = 1) {
     nextAct = "sukun_coda";
   } else if (primaryActivity !== "allograph_match" && item.allograph_info) {
     nextAct = "allograph_match";
-  } else if (primaryActivity !== "syllable_delete" && item.syllable_delete) {
-    nextAct = "syllable_delete";
   } else if (primaryActivity !== "syllable_builder" && (item.syllable_chunks || []).length >= 2) {
     nextAct = "syllable_builder";
   } else if (primaryActivity !== "syllable_count" && phonoCount >= 2) {
@@ -233,7 +233,6 @@ export function buildDeepCycleRounds(items) {
 
   // Priority 2: Hierarchical Arabic Phonological Awareness (Saiegh-Haddad 2007; Tibi & Kirby 2018)
   for (const it of valid) {
-    if (it.syllable_delete) pushUnique(it, "syllable_delete");
     if ((it.phonological_syllables || it.syllable_chunks || []).length >= 2) pushUnique(it, "syllable_count");
     if (it.rhyme_info) pushUnique(it, "rhyme_odd");
     if (stripArabic(it.target).length >= 3 && it.target_letter) pushUnique(it, "phoneme_spotter");

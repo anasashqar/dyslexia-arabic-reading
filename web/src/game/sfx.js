@@ -62,10 +62,15 @@ export function playSfx(name) {
 }
 
 function cleanArabicKey(s) {
-  return String(s || "")
+  const cleaned = String(s || "")
     .replace(/[\u0640\u200c\u200d]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+  // Single unvocalized consonant (e.g. ل, م, ـمـ): vocalize with Fatha so TTS speaks its sound, not tatweel/symbol
+  if (cleaned.length === 1 && /[\u0621-\u064A]/.test(cleaned) && !["ا", "آ", "ى"].includes(cleaned)) {
+    return `${cleaned}\u064E`;
+  }
+  return cleaned;
 }
 
 function stripPunct(s) {

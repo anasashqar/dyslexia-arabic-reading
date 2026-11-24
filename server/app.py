@@ -1174,7 +1174,7 @@ def _ensure_demo_seed(st: Store) -> None:
             # so live demo judges experience every peer-reviewed Arabic board immediately!
             c3_sid = "c3_inbox"
             if st.get_session(c3_sid) is None and st.get_student("c3"):
-                c3_ref = "أشرقت الشمس في الصباح وحمل سالم قلما أزرق ثم سلم على أصدقائه وهم يعلمون الدرس من كتاب"
+                c3_ref = "أشرقت الشمس في الصباح وحمل سالم قلما أزرق ثم سلم على أصدقائه وهم يعلمون الخير ويقرؤون في كتاب"
                 c3_words = c3_ref.split()
                 c3_err_map = {
                     "الشمس": ("mismatch_or_disfluent", "a $ m s"),

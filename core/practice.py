@@ -528,11 +528,23 @@ def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
         return None
 
     # 1. Prefer consonant + bare long vowel (ا/و/ي) inside the word
+    #    Skip silent Hamza-Wasl 'ا' after proclitics (و/ف/ب/ك/ل) before a Sukun or definite ال!
+    pref_def, _ = _detect_definite_prefix(bare_word)
     for idx in range(n - 1):
         c_base, c_marks = pairs[idx]
         v_base, v_marks = pairs[idx + 1]
+        if pref_def and idx < len(pref_def):
+            continue
+        if (
+            idx == 0
+            and c_base in ("و", "ف", "ب", "ك", "ل")
+            and v_base == "ا"
+            and idx + 2 < n
+            and SUKUN in pairs[idx + 2][1]
+        ):
+            continue
         if not v_marks and v_base in ("ا", "و", "ي") and c_base not in ("ا", "و", "ي"):
-            long_form = f"{c_base}{c_marks}{v_base}"
+            long_form = "آ" if (c_base == "أ" and v_base == "ا") else f"{c_base}{c_marks}{v_base}"
             short_vowel = FATHA if v_base == "ا" else DAMMA if v_base == "و" else KASRA
             short_form = f"{c_base}{short_vowel}"
             pre_raw = "".join(b + m for b, m in pairs[:idx])
@@ -581,13 +593,14 @@ def build_vowel_contrast(target_display: str, bare_word: str) -> Optional[dict]:
     for idx, (c_base, c_marks) in enumerate(pairs):
         if c_base not in ("ا", "و", "ي") and any(v in c_marks for v in (FATHA, DAMMA, KASRA)):
             cur_v = FATHA if FATHA in c_marks else DAMMA if DAMMA in c_marks else KASRA
-            long_pair = f"{c_base}{cur_v}{'ا' if cur_v == FATHA else 'و' if cur_v == DAMMA else 'ي'}"
+            long_pair = "آ" if (c_base == "أ" and cur_v == FATHA) else f"{c_base}{cur_v}{'ا' if cur_v == FATHA else 'و' if cur_v == DAMMA else 'ي'}"
             alt_v = KASRA if cur_v == FATHA else FATHA
+            alt_base = "إ" if (c_base == "أ" and alt_v == KASRA) else ("أ" if (c_base == "إ" and alt_v == FATHA) else c_base)
             target_opt = f"{c_base}{cur_v}"
             pre, suf, _ = build_diacritized_cloze(target_display, bare_word, idx)
             return {
                 "target_option": target_opt,
-                "options": [target_opt, long_pair, f"{c_base}{alt_v}"],
+                "options": [target_opt, long_pair, f"{alt_base}{alt_v}"],
                 "prefix_display": pre,
                 "suffix_display": suf,
             }
@@ -676,7 +689,8 @@ def analyze_sukun(target_display: str, bare_word: str) -> Optional[dict]:
             long_letter = "و" if DAMMA in p_v else "ي" if KASRA in p_v else "ا"
             closed = f"{p_b}{p_v}{c_b}{SUKUN}"
             open_wrong = f"{p_b}{p_v} + {c_b}{FATHA}"
-            long_wrong = f"{p_b}{p_v}{long_letter} + {c_b}"
+            long_head = "آ" if (p_b == "أ" and long_letter == "ا") else f"{p_b}{p_v}{long_letter}"
+            long_wrong = f"{long_head} + {c_b}"
             return {
                 "index": idx,
                 "letter": c_b,
@@ -822,7 +836,7 @@ def analyze_allograph(bare_word: str, focus_idx: int = -1, preferred_letter: str
         "suffix": suf,
         "options": opts[:3],
         "cue_ar": (
-            f"الحرف «{ch}» من الحروف الرافسة: يتصل بما قبله فقط ولا يمسك الحرف الذي بعده"
+            f"الحرف «{ch}» يتصل بما قبله فقط ولا يتصل بالحرف الذي بعده"
             if is_non_conn
             else f"هذا هو شكل الحرف «{ch}» في {_FORM_LABELS_AR[form]}: {contextual}"
         ),
@@ -899,19 +913,35 @@ def build_syllable_delete(phono_syls: List[str], bare_word: str) -> Optional[dic
     remainder = "".join(phono_syls[1:])
 
     def _clean_join(parts: List[str]) -> str:
+        if not parts:
+            return ""
+        first_bare = _strip_tashkeel(parts[0])
+        if SUKUN in parts[0][:2] or (first_bare and first_bare[0] in ("ة", "ى", "ء")):
+            return ""
         joined = "".join(parts)
+        if joined.endswith("و") and not joined.endswith(("عو", "دو", "رجو", "سمو", "يدعو", "ينمو")):
+            # Never emit plural waw without its orthographic trailing Alif (e.g. يَعْلَمُو)
+            return ""
         for i in range(len(parts) - 1):
             a_bare = _strip_tashkeel(parts[i])
             b_bare = _strip_tashkeel(parts[i + 1])
             if a_bare and b_bare and a_bare[-1] == b_bare[0] and SUKUN in parts[i]:
                 return ""
+            if SUKUN in parts[i] and b_bare.startswith("ة"):
+                return ""
+            if len(a_bare) == 1 and b_bare == "ة":
+                return ""
         # Replace phonetic أَلْ with natural الْ when shown in word-like distractor chips
         if pref == "ال" and lam_type == "moon" and joined.startswith("أَلْ"):
             rest = joined[len("أَلْ"):]
-            if not rest or rest[0] in ("ة", "ت") and len(_strip_tashkeel(rest)) <= 1:
+            rest_bare = _strip_tashkeel(rest)
+            if len(rest_bare) < 2 or rest_bare[0] in ("ة", "ء", "ئ", "ؤ"):
                 return ""
             joined = "الْ" + rest
         return joined
+
+    if "ْيَ" in remainder or "ْوَ" in remainder:
+        return None
 
     d_candidates: List[str] = [
         _clean_join(phono_syls[:-1]),
@@ -1036,7 +1066,11 @@ def analyze_hamza_seat(target_display: str, bare_word: str, focus_idx: int = -1)
     elif ch == "ؤ":
         cue_ar = "الهمزة على كرسي الواو (ؤ) مع الضمة"
     elif ch == "ئ":
-        cue_ar = "الهمزة على كرسي الياء (ئ) مع الكسرة"
+        cue_ar = (
+            "الهمزة متطرفة على الياء (ئ) لأن ما قبلها مكسور"
+            if idx == n - 1
+            else "الهمزة متوسطة على نبرة (ئ) لمناسبة الكسرة"
+        )
     else:
         cue_ar = "الهمزة على السطر (ء) بعد مدّ أو سكون"
 

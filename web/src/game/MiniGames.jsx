@@ -1,6 +1,5 @@
-// Specialized dyslexia-friendly Arabic multisensory mini-game boards for Nabrah Bridge.
-// Includes: Tactile Dot-Constructor, Phonemic Awareness («أين الصوت؟»), Active RTL Syllable Assembly
-// («ركّب المقاطع»), Vowel Scale, No-Spoiler Morphology Train, and Anti-Guessing Phrase Fluency!
+// Calm BDA-compliant Arabic multisensory mini-game boards for Nabrah Bridge.
+// Preserves authentic Arabic cursive joining (no broken letter boxes on preview) and eliminates visual clutter.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   LETTER_DOT_SPEC,
@@ -10,6 +9,7 @@ import {
   lookupRasmGlyph,
   stripArabic,
 } from "./assets.js";
+import { joinPreviewWord } from "./arabic_guard.js";
 import { phonemePositionOf, scrambleSyllables } from "./planner.js";
 import { playSfx, speakWord } from "./sfx.js";
 
@@ -22,7 +22,7 @@ function matchOptionByDots(options, pos, dots) {
   }) || "";
 }
 
-// 1) Interactive Tactile Dot-Constructor Canvas on authentic IBM Plex Sans Arabic positional Rasm
+// 1) Interactive Tactile Dot-Constructor on authentic IBM Plex Sans Arabic positional Rasm
 export function RasmDotBuilder({ data, letter, form = "isolated", options = [], previewLetter = "", solved = false, onPickOption, onPreviewOpt }) {
   const glyph = lookupRasmGlyph(data, letter, form);
   const [placed, setPlaced] = useState({ pos: "none", dots: 0 });
@@ -72,7 +72,6 @@ export function RasmDotBuilder({ data, letter, form = "isolated", options = [], 
           onClick={() => cycleZone("above")}
           aria-label="ضع نقطة فوق الحرف"
         >
-          <img src={gameUrl("minigames/dot-gem.png")} alt="" width="16" height="16" />
           <span>فوق</span>
         </button>
       )}
@@ -84,13 +83,8 @@ export function RasmDotBuilder({ data, letter, form = "isolated", options = [], 
       >
         <svg viewBox="0 0 240 240" class="nb-rasm-svg">
           <image href={gameUrl(glyph.svg)} x="0" y="0" width="240" height="240" />
-          {!solved && anchors.length === 0 && (canTapAbove || canTapBelow || canTapMiddle) && (
-            <circle cx="120" cy={canTapMiddle ? 136 : canTapAbove ? 64 : 182} r="14" fill="none" stroke="#9A6CE0" stroke-width="3" stroke-dasharray="5 5" opacity=".55" />
-          )}
           {anchors.map(([cx, cy], idx) => (
-            <g key={idx} class="nb-dot-pearl">
-              <image href={gameUrl("minigames/dot-gem.png")} x={cx - 17} y={cy - 17} width="34" height="34" />
-            </g>
+            <circle key={idx} cx={cx} cy={cy} r="13" fill="#4c2389" />
           ))}
         </svg>
       </div>
@@ -102,29 +96,27 @@ export function RasmDotBuilder({ data, letter, form = "isolated", options = [], 
           onClick={() => cycleZone("below")}
           aria-label="ضع نقطة تحت الحرف"
         >
-          <img src={gameUrl("minigames/dot-gem.png")} alt="" width="16" height="16" />
           <span>تحت</span>
         </button>
       )}
 
       {builtMatch && onPickOption && (
         <button type="button" class="nb-dot-confirm" onClick={() => onPickOption(builtMatch)}>
-          جرّب «{builtMatch}»
+          اعتمد «{builtMatch}»
         </button>
       )}
     </div>
   );
 }
 
-// 2) Phonemic Awareness Mini-Game («أين الصوت؟» — Strongest evidence-based predictor of Arabic reading growth!)
-// Child listens to the focus phoneme + whole word, then chooses Beginning / Middle / End on an RTL 3-slot bar.
+// 2) Phonemic Awareness («أين الصوت؟»)
 const PHONEME_ZONES = [
   { key: "start", label: "أول الكلمة", dots: [true, false, false] },
   { key: "middle", label: "وسط الكلمة", dots: [false, true, false] },
   { key: "end", label: "آخر الكلمة", dots: [false, false, true] },
 ];
 
-export function PhonemeSpotterBoard({ item, vocabEntry, okAns, wrong, onPick }) {
+export function PhonemeSpotterBoard({ item, okAns, wrong, onPick }) {
   const expectedPos = phonemePositionOf(item.target, item.focus_index);
   const focusCh = item.target_letter || stripArabic(item.target)[0] || "";
 
@@ -140,22 +132,10 @@ export function PhonemeSpotterBoard({ item, vocabEntry, okAns, wrong, onPick }) 
           <span class="nb-sound-letter">{focusCh}</span>
           <span class="nb-sound-sub">أين تسمع هذا الصوت؟</span>
         </button>
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
-      {/* Before solving: calm auditory 3-part bar (no written spoiler!). After solving: full vocalized word! */}
-      {okAns ? (
+      {okAns && (
         <div class="drill-word nb-card-word solved">{item.target_display || item.target}</div>
-      ) : (
-        <div class="nb-audio-word-bar" aria-hidden="true" dir="rtl">
-          <span class="nb-seg-pill">1</span>
-          <span class="nb-seg-pill">2</span>
-          <span class="nb-seg-pill">3</span>
-        </div>
       )}
 
       <div class="nb-opt-row" dir="rtl" role="group" aria-label="موضع الصوت">
@@ -182,9 +162,8 @@ export function PhonemeSpotterBoard({ item, vocabEntry, okAns, wrong, onPick }) 
   );
 }
 
-// 3) Active RTL Syllable Synthesis («ركّب المقاطع» — real constructive word blending, NOT 3-button recognition!)
-// Child taps scrambled connected Arabic syllable stepping stones in exact right-to-left order to construct the word.
-export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss }) {
+// 3) Active RTL Syllable Synthesis («ركّب المقاطع»)
+export function SyllableBuilderBoard({ item, okAns, onSolve, onMiss }) {
   const chunks = item.syllable_chunks || [];
   const scrambled = useMemo(() => scrambleSyllables(chunks, `${item.item_id}:${item.target}`), [item]);
   const [built, setBuilt] = useState([]);
@@ -205,7 +184,7 @@ export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss 
     if (okAns || built.some((b) => b.id === tile.id) || wrongIds.includes(tile.id)) return;
     if (tile.order === nextOrder) {
       playSfx("syllable_beat");
-      speakWord(tile.text.replace(/\u0640/g, ""), { rate: 0.78 });
+      speakWord(tile.text, { rate: 0.78 });
       const nextBuilt = [...built, tile];
       setBuilt(nextBuilt);
       setShakeId("");
@@ -226,9 +205,7 @@ export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss 
 
   return (
     <div class="nb-special-board" data-activity="syllable_builder">
-      {/* Assembly Tray: shows glowing RTL slots filling up as the child builds the word! */}
       <div class="nb-build-header">
-        <img src={gameUrl("minigames/sound-drum.svg")} alt="" class="nb-prop-ico" />
         {okAns ? (
           <div class="drill-word nb-card-word solved">{item.target_display || item.target}</div>
         ) : (
@@ -244,15 +221,8 @@ export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss 
             })}
           </div>
         )}
-        {/* Anti-guessing: picture pops in AFTER the child synthesizes the word! */}
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
-      {/* Scrambled syllable stepping stones (each carries `.opt` for seamless touch, keyboard & E2E parity) */}
       <div class="nb-opt-row nb-syl-deck" dir="rtl" role="group" aria-label="مقاطع للتركيب">
         {scrambled.map((tile) => {
           const used = okAns || built.some((b) => b.id === tile.id);
@@ -267,12 +237,6 @@ export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss 
               disabled={used || isWrongForSlot}
               onClick={() => tapTile(tile)}
             >
-              <img
-                src={gameUrl(used ? "bridge/step-stone-lit.svg" : "bridge/step-stone.png")}
-                alt=""
-                class="nb-opt-stone-ico"
-                aria-hidden="true"
-              />
               <span class="nb-opt-label">{tile.text}</span>
             </button>
           );
@@ -282,21 +246,7 @@ export function SyllableBuilderBoard({ item, vocabEntry, okAns, onSolve, onMiss 
   );
 }
 
-// Visual short vs long vowel wave indicator inside vowel contrast buttons
-function VowelWaveBadge({ text }) {
-  const bare = stripArabic(text);
-  const isLong = bare.length >= 2 || String(text || "").includes("ّ");
-  return (
-    <img
-      src={gameUrl(isLong ? "minigames/vowel-wave-long.svg" : "minigames/vowel-wave-short.svg")}
-      alt=""
-      class="nb-wave-ico"
-      aria-hidden="true"
-    />
-  );
-}
-
-// On-demand Syllable Breakdown Scaffolding Ribbon (opened via «المقاطع» button)
+// On-demand Syllable Breakdown Scaffolding Ribbon (clean text pills, no background rocks)
 export function SyllableScaffoldRibbon({ chunks }) {
   const [lit, setLit] = useState({});
   useEffect(() => { setLit({}); }, [chunks]);
@@ -309,20 +259,14 @@ export function SyllableScaffoldRibbon({ chunks }) {
           <button
             type="button"
             key={`${ch}-${idx}`}
-            class={`nb-syl-stone ${lit[idx] ? "lit" : ""}`}
+            class={`btn sm ${lit[idx] ? "sel" : ""}`}
             onClick={() => {
               playSfx("syllable_beat");
               setLit((prev) => ({ ...prev, [idx]: true }));
-              speakWord(ch.replace(/\u0640/g, ""), { rate: 0.78 });
+              speakWord(ch, { rate: 0.78 });
             }}
           >
-            <img
-              src={gameUrl(lit[idx] ? "bridge/step-stone-lit.svg" : "bridge/step-stone.png")}
-              alt=""
-              class="nb-stone-bg"
-              aria-hidden="true"
-            />
-            <span class="nb-syl-txt">{ch}</span>
+            <span style="font-size:1.15rem;font-weight:700">{ch}</span>
           </button>
         ))}
       </div>
@@ -330,28 +274,26 @@ export function SyllableScaffoldRibbon({ chunks }) {
   );
 }
 
-// No-Spoiler Word Train for morphological_structure (morph_train)
 export function MorphTrainRibbon({ segments, solved }) {
-  if (!segments || segments.length < 2) return null;
-  const hasAffix = segments.some((s) => s.role === "prefix" || s.role === "suffix");
+  const hasAffix = Array.isArray(segments) && segments.some((s) => s.role === "prefix" || s.role === "suffix");
+  if (!hasAffix || segments.length < 2) return null;
 
   return (
-    <div class={`nb-train-row ${solved ? "coupled" : ""}`} dir="rtl" aria-label="قطار المقاطع">
-      <img src={gameUrl("minigames/word-train-engine.svg")} alt="" class="nb-train-eng" />
+    <div class={`nb-train-row ${solved ? "coupled" : ""}`} dir="rtl" aria-label="أجزاء الكلمة">
       {segments.map((seg, idx) => {
         const isAffix = seg.role === "prefix" || seg.role === "suffix";
-        const masked = !solved && (hasAffix ? !isAffix : idx > 0);
+        const masked = !solved && !isAffix;
         return (
           <button
             type="button"
             key={idx}
             class={`nb-train-car ${solved ? "lit" : ""} ${masked ? "mystery" : ""} role-${seg.role || "syllable"}`}
             onClick={() => {
-              playSfx("rtl_swipe");
+              playSfx("ui_tap");
               if (!masked) speakWord(seg.text || seg.bare, { rate: 0.78 });
             }}
           >
-            <span class="nb-car-txt">{masked ? "؟" : (seg.display_chip || seg.text)}</span>
+            <span class="nb-car-txt">{masked ? "…" : (seg.display_chip || seg.text)}</span>
           </button>
         );
       })}
@@ -359,8 +301,6 @@ export function MorphTrainRibbon({ segments, solved }) {
   );
 }
 
-// Render either the connected 2-3 word Begeny Phrase (`phrase_context`) or full sentence with exact gap matching
-// (handles Arabic tanween-fath trailing Alif e.g. مصباحا vs مصباح, definite Al-, and attached waw/ba prefixes).
 function matchesArabicTarget(word, bareTarget) {
   const b = stripArabic(word);
   if (!b || !bareTarget) return false;
@@ -384,47 +324,26 @@ function PhraseGapDisplay({ item, okAns }) {
     <div class={`drill-word sent nb-card-word ${okAns ? "solved" : ""}`}>
       {words.map((w, k) => (
         k === gapIdx
-          ? (okAns ? <b key={k} class="nb-solved-hi">{item.target_display || w} </b> : <span key={k} class="gap-pill">؟</span>)
+          ? (okAns ? <b key={k} class="nb-solved-hi">{w} </b> : <span key={k} class="gap-pill">؟</span>)
           : <span key={k}>{w} </span>
       ))}
     </div>
   );
 }
 
-// Main Word / Prompt Stage for choice-based activities (dot_builder, letter_cloze, vowel_balance, morph_train, phrase_bridge, letter_contrast/vowel)
-export function WordStageCard({ item, activity, cfg, data, vocabEntry, okAns, previewOpt, showSyllables, onPickOption, onPreviewOpt, onSpeak }) {
+// Main Word Stage: preserves unbroken cursive Arabic when previewing a candidate letter
+export function WordStageCard({ item, activity, cfg, data, okAns, previewOpt, showSyllables, onPickOption, onPreviewOpt, onSpeak }) {
   const rasmForm = (item.dot_info && item.dot_info.form) || "isolated";
   const rasmLetter = item.target_letter || item.target;
   const hasRasm = (activity === "dot_builder" || activity === "letter_contrast")
     && allOptionsShareRasm(rasmLetter, cfg.opts, rasmForm);
 
-  // Science-of-Reading Anti-Guessing Rule:
-  // On whole-word selection (`phrase_bridge`, `morph_train`), HIDE the vocab picture until solved
-  // so the child decodes Arabic letters first, then enjoys the semantic confirmation picture!
-  // On single-letter / vowel cloze, showing the picture clarifies the spoken word without revealing spelling.
-  const isWholeWordChoice = activity === "phrase_bridge" || activity === "morph_train";
-  const showVocabPic = !!(vocabEntry && vocabEntry.svg && (!isWholeWordChoice || okAns));
+  const joinedPreview = (!okAns && previewOpt && cfg.kind === "letter")
+    ? joinPreviewWord(item.target_display || item.target, item.target, item.focus_index, previewOpt)
+    : null;
 
   return (
     <div class={`nb-word-stage ${okAns ? "solved" : ""}`}>
-      {showVocabPic && (
-        <div class={`nb-vocab-pic ${isWholeWordChoice && okAns ? "nb-semantic-pop" : ""}`} title={vocabEntry.vocalized}>
-          <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-        </div>
-      )}
-
-      {activity === "vowel_balance" && (
-        <img src={gameUrl("minigames/vowel-scale-beam.svg")} alt="" class="nb-corner-prop" aria-hidden="true" />
-      )}
-
-      {item.left_end_focus && !okAns && activity === "phrase_bridge" && (
-        <img src={gameUrl("minigames/magnifier-focus.svg")} alt="" class="nb-corner-prop" aria-hidden="true" />
-      )}
-
-      {activity === "position_match" && !okAns && (
-        <img src={gameUrl("minigames/swap-arrows.svg")} alt="" class="nb-corner-prop" aria-hidden="true" />
-      )}
-
       <div class="nb-word-core">
         {cfg.kind === "letter_probe" ? (
           <div class="nb-probe-wrap">
@@ -466,6 +385,12 @@ export function WordStageCard({ item, activity, cfg, data, vocabEntry, okAns, pr
             >
               {okAns ? (
                 item.target_display || item.target
+              ) : joinedPreview ? (
+                <>
+                  {joinedPreview.pre}
+                  <span class="nb-inline-ch">{joinedPreview.mid}</span>
+                  {joinedPreview.suf}
+                </>
               ) : (
                 <>
                   {cfg.stem[0]}
@@ -487,9 +412,7 @@ export function WordStageCard({ item, activity, cfg, data, vocabEntry, okAns, pr
   );
 }
 
-// Choice buttons row with multisensory visual indicators while preserving `.opt` contract
-export function OptionDeck({ cfg, activity, okAns, wrong, onPick, onHoverOpt }) {
-  const isVowel = cfg.kind === "vowel" || activity === "vowel_balance" || activity === "letter_vowel";
+export function OptionDeck({ cfg, okAns, wrong, onPick, onHoverOpt }) {
   const isWord = cfg.kind === "word";
 
   return (
@@ -507,7 +430,6 @@ export function OptionDeck({ cfg, activity, okAns, wrong, onPick, onHoverOpt }) 
             onPointerLeave={() => onHoverOpt && onHoverOpt("")}
             onClick={() => onPick(o)}
           >
-            {isVowel && <VowelWaveBadge text={o} />}
             <span class="nb-opt-label">{o}</span>
           </button>
         );

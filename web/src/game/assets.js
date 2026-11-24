@@ -214,7 +214,7 @@ export function hintTextForItem(data, item, activity = "") {
   if (activity === "rhyme_odd" && item.rhyme_info) return item.rhyme_info.cue_ar;
   if (activity === "hamza_seat" && item.hamza_info) return item.hamza_info.cue_ar;
   if (activity === "ta_ha_check" && item.ta_ha_info) return item.ta_ha_info.cue_ar;
-  if (activity === "syllable_count") return "انقر على الطبلة مع كل مقطع تسمعه من اليمين إلى اليسار";
+  if (activity === "syllable_count") return "عدّ المقاطع الصوتية من اليمين إلى اليسار";
 
   const cues = (data && data.cues) || {};
   const dotCues = cues.dot_family_cues || DEFAULT_DOT_CUES;

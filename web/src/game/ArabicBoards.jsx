@@ -1,16 +1,11 @@
-// Evidence-grounded Arabic dyslexia specialized mini-game boards for Nabrah Bridge («جسر نبرة»).
-// UX Principles (NN/g Children 6-8, W3C COGA, BDA Dyslexia):
-// - Zero reading burden: iconic visual cards, no academic jargon, no math `+` signs, tap word to replay audio.
-// - Authentic Arabic typography: NEVER break cursive joining with padded inner spans (e.g. ال + شمس stays unbroken!).
-// - Positive orthographic mapping: never display misspelled non-words; generous >=72px touch targets.
+// Evidence-grounded Arabic dyslexia specialized boards for Nabrah Bridge («جسر نبرة»).
+// Strictly follows BDA Dyslexia & Cognitive Load principles:
+// - Calm solid paper surface, zero decorative clutter, single focal word.
+// - 100% authentic Arabic orthography & grammar (never displays broken cursive, non-words, or false hamzat-qat').
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { gameUrl, stripArabic } from "./assets.js";
+import { stripArabic } from "./assets.js";
 import { playSfx, speakWord } from "./sfx.js";
 
-const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦"];
-const arNum = (n) => ARABIC_DIGITS[n] || String(n);
-
-// Visual chip renderer for phonological splits (replaces math `+` with fused vs split stepping-stone tiles!)
 function ChunkOptionVisual({ text }) {
   const parts = String(text || "").split(/\s*\+\s*/).filter(Boolean);
   if (parts.length <= 1) {
@@ -25,15 +20,14 @@ function ChunkOptionVisual({ text }) {
   );
 }
 
-// 1) Sun vs Moon Lam («الشمس والقمر» — Tibi & Kirby 2018; Saiegh-Haddad 2018)
-// Preserves 100% unbroken Arabic cursive script (no inner padded span breaking الـ + ش)!
-export function SunMoonBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
+// 1) Sun vs Moon Lam («اللام الشمسية والقمرية»)
+export function SunMoonBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const sm = item.sun_moon;
   if (!sm) return null;
 
   const choices = [
-    { key: "sun", title: "شمسية", icon: "sun" },
-    { key: "moon", title: "قمرية", icon: "moon" },
+    { key: "sun", title: "لام شمسية" },
+    { key: "moon", title: "لام قمرية" },
   ];
 
   return (
@@ -47,16 +41,11 @@ export function SunMoonBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
         >
           {okAns ? (item.target_display || item.target) : (sm.masked_display || item.target)}
         </button>
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
       {okAns && (
         <div class="nb-rule-chip">
-          <b>{sm.phono_preview}</b>
+          <b>{sm.rule_ar || sm.lam_label_ar}</b>
         </div>
       )}
 
@@ -68,38 +57,10 @@ export function SunMoonBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
             <button
               key={c.key}
               type="button"
-              class={`opt nb-opt nb-theme-opt ${c.key} ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
+              class={`opt nb-opt nb-theme-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
               disabled={okAns || isWrong}
               onClick={() => onPick(c.key)}
             >
-              <span class="nb-theme-ico" aria-hidden="true">
-                {c.icon === "sun" ? (
-                  <svg viewBox="0 0 44 44" width="44" height="44">
-                    <circle cx="22" cy="22" r="10" fill="#f2b449" stroke="#c98014" stroke-width="2.2" />
-                    <g stroke="#e89a25" stroke-width="2.8" stroke-linecap="round">
-                      <line x1="22" y1="3" x2="22" y2="8.5" />
-                      <line x1="22" y1="35.5" x2="22" y2="41" />
-                      <line x1="3" y1="22" x2="8.5" y2="22" />
-                      <line x1="35.5" y1="22" x2="41" y2="22" />
-                      <line x1="8.5" y1="8.5" x2="12.5" y2="12.5" />
-                      <line x1="31.5" y1="31.5" x2="35.5" y2="35.5" />
-                      <line x1="35.5" y1="8.5" x2="31.5" y2="12.5" />
-                      <line x1="12.5" y1="31.5" x2="8.5" y2="35.5" />
-                    </g>
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 44 44" width="44" height="44">
-                    <path
-                      d="M28 8A14.5 14.5 0 1 0 36 30.5 11.5 11.5 0 0 1 28 8Z"
-                      fill="#9a6ce0"
-                      stroke="#5b2d9d"
-                      stroke-width="2.2"
-                      stroke-linejoin="round"
-                    />
-                    <circle cx="32" cy="14" r="2.4" fill="#f2b449" />
-                  </svg>
-                )}
-              </span>
               <span class="nb-theme-title">{c.title}</span>
             </button>
           );
@@ -109,17 +70,18 @@ export function SunMoonBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
   );
 }
 
-// 2) Tanween vs Real Noon («تنوين أم نون؟» — Abu-Rabia & Taha 2004; Tibi & Kirby 2018)
-export function TanweenBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
+// 2) Tanween vs Real Noon («تنوين أم نون أصلية؟» — unbroken pause stem, exact tanween mark)
+export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const tw = item.tanween_info;
   if (!tw) return null;
 
+  const badge = tw.badge_ar || (tw.kind === "damm" ? "ـٌ" : tw.kind === "kasr" ? "ـٍ" : "ـً");
   const choices = [
-    { key: "tanween", badge: "ـًا", title: "تنوين", cls: "sun" },
-    { key: "noon", badge: "ن", title: "نون", cls: "moon" },
+    { key: "tanween", badge, title: "تنوين" },
+    { key: "noon", badge: "ن", title: "نون أصلية" },
   ];
 
-  const parts = String(tw.masked_display || item.target).split("[؟]");
+  const pauseStem = tw.pause_word || tw.stem_plain || item.target;
 
   return (
     <div class="nb-special-board" data-activity="tanween_check">
@@ -130,21 +92,8 @@ export function TanweenBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
           onClick={onSpeak}
           title="انقر للسماع"
         >
-          {okAns ? (
-            item.target_display || item.target
-          ) : (
-            <>
-              {parts[0]}
-              <span class="gap-pill">؟</span>
-              {parts[1] || ""}
-            </>
-          )}
+          {okAns ? (item.target_display || item.target) : pauseStem}
         </button>
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
       {okAns && (
@@ -161,7 +110,7 @@ export function TanweenBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
             <button
               key={c.key}
               type="button"
-              class={`opt nb-opt nb-theme-opt ${c.cls} ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
+              class={`opt nb-opt nb-theme-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
               disabled={okAns || isWrong}
               onClick={() => onPick(c.key)}
             >
@@ -175,8 +124,7 @@ export function TanweenBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }
   );
 }
 
-// 3) Shadda Gemination Split & Closed CVC Sukun Board (Saiegh-Haddad 2007; Tibi & Kirby 2018)
-// Visual stepping-stone chips instead of math `+` formulas!
+// 3) Shadda Gemination Split & Closed CVC Sukun Board (authentic Arabic orthography, zero false hamzat-qat')
 export function ShaddaSukunBoard({ item, mode, okAns, wrong, onPick, onSpeak }) {
   const isShadda = mode === "shadda_split";
   const info = isShadda ? item.shadda_info : item.sukun_info;
@@ -193,14 +141,11 @@ export function ShaddaSukunBoard({ item, mode, okAns, wrong, onPick, onSpeak }) 
         >
           {item.target_display || item.target}
         </button>
-        <span class="nb-focus-badge" aria-hidden="true">
-          {isShadda ? info.geminated : info.coda}
-        </span>
       </div>
 
-      {okAns && isShadda && info.word_split_display && (
+      {okAns && isShadda && (info.rule_ar || info.cue_ar) && (
         <div class="nb-rule-chip">
-          <b>{info.word_split_display}</b>
+          <b>{info.rule_ar || info.cue_ar}</b>
         </div>
       )}
 
@@ -225,7 +170,7 @@ export function ShaddaSukunBoard({ item, mode, okAns, wrong, onPick, onSpeak }) 
   );
 }
 
-// 4) Positional Allography & Non-Connectors Board (Taha, Ibrahim & Khateb 2013; Saiegh-Haddad 2018)
+// 4) Positional Allography & Non-Connectors Board
 export function AllographBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const ag = item.allograph_info;
   if (!ag) return null;
@@ -243,7 +188,7 @@ export function AllographBoard({ item, okAns, wrong, onPick, onSpeak }) {
         <div class="nb-allo-chip">
           <span class="nb-allo-iso">{ag.isolated}</span>
           <span class="nb-allo-pos">{ag.form_label_ar}</span>
-          {ag.is_non_connector && <span class="nb-nonconn-tag">حرف رافس</span>}
+          {ag.is_non_connector && <span class="nb-nonconn-tag">لا يتصل بما بعده</span>}
         </div>
 
         <button
@@ -296,7 +241,7 @@ export function AllographBoard({ item, okAns, wrong, onPick, onSpeak }) {
   );
 }
 
-// 5) Real 2-Slot Medial Letter Ordering for Arabic LPD (Friedmann & Haddad-Hanna 2012, 2014)
+// 5) Real 2-Slot Medial Letter Ordering for Arabic LPD
 export function TranspositionSwapBoard({ item, okAns, onSolve, onMiss, onSpeak }) {
   const tr = item.transposition_info;
   const seq = (tr && tr.correct_seq) || [];
@@ -349,7 +294,6 @@ export function TranspositionSwapBoard({ item, okAns, onSolve, onMiss, onSpeak }
   return (
     <div class="nb-special-board" data-activity="transposition_swap">
       <div class="nb-word-stage">
-        <img src={gameUrl("minigames/swap-arrows.svg")} alt="" class="nb-corner-prop" aria-hidden="true" />
         <button
           type="button"
           class={`drill-word nb-card-word nb-word-tap ${okAns ? "solved" : ""}`}
@@ -361,8 +305,8 @@ export function TranspositionSwapBoard({ item, okAns, onSolve, onMiss, onSpeak }
           ) : (
             <>
               {tr.prefix_display}
-              <span class={`gap-pill ${picked[0] ? "preview" : ""}`}>{picked[0] ? picked[0].ch : "١"}</span>
-              <span class={`gap-pill ${picked[1] ? "preview" : ""}`}>{picked[1] ? picked[1].ch : "٢"}</span>
+              <span class={`gap-pill ${picked[0] ? "preview" : ""}`}>{picked[0] ? picked[0].ch : "1"}</span>
+              <span class={`gap-pill ${picked[1] ? "preview" : ""}`}>{picked[1] ? picked[1].ch : "2"}</span>
               {tr.suffix_display}
             </>
           )}
@@ -392,60 +336,11 @@ export function TranspositionSwapBoard({ item, okAns, onSolve, onMiss, onSpeak }
   );
 }
 
-// 6) Arabic Syllable Deletion («احذف المقطع» — Tibi & Kirby 2018; Saiegh-Haddad 2007)
-export function SyllableDeleteBoard({ item, okAns, wrong, onPick, onSpeak }) {
-  const sd = item.syllable_delete;
-  if (!sd) return null;
-
-  return (
-    <div class="nb-special-board" data-activity="syllable_delete">
-      <div class="nb-del-ribbon" dir="rtl" aria-label="حذف المقطع الأول">
-        <button type="button" class="nb-del-word-btn" onClick={onSpeak} title="اسمع الكلمة">
-          {item.target_display || item.target}
-        </button>
-        <span class="nb-del-minus" aria-hidden="true">−</span>
-        <button
-          type="button"
-          class="nb-del-chip removed"
-          onClick={() => { playSfx("ui_tap"); speakWord(sd.remove_chunk, { rate: 0.72 }); }}
-          title="اسمع المقطع المحذوف"
-        >
-          <span>{sd.remove_chunk}</span>
-        </button>
-        <span class="nb-del-arrow" aria-hidden="true">=</span>
-        <div class={`nb-del-rest ${okAns ? "solved" : ""}`}>
-          {okAns ? sd.remainder : "؟"}
-        </div>
-      </div>
-
-      <div class="nb-opt-row" dir="rtl" role="group" aria-label="الباقي بعد حذف المقطع">
-        {(sd.options || []).map((opt) => {
-          const isRight = okAns && opt === sd.remainder;
-          const isWrong = wrong.includes(opt);
-          return (
-            <button
-              key={opt}
-              type="button"
-              class={`opt nb-opt word-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
-              disabled={okAns || isWrong}
-              onClick={() => onPick(opt)}
-            >
-              <span class="nb-opt-label">{opt}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// 7) Arabic Syllable Counting («عدّ المقاطع» — Saiegh-Haddad 2007; Tibi & Kirby 2018)
+// 6) Arabic Syllable Counting (displays authentic orthographic syllable chunks on reveal, never false hamzat-qat')
 export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
-  const syls = item.phonological_syllables || item.syllable_chunks || [];
-  const count = syls.length;
-  const [taps, setTaps] = useState(0);
-
-  useEffect(() => { setTaps(0); }, [item]);
+  const phono = item.phonological_syllables || item.syllable_chunks || [];
+  const orthoChunks = (item.syllable_chunks && item.syllable_chunks.length >= 2) ? item.syllable_chunks : phono;
+  const count = phono.length;
   if (count < 2) return null;
 
   const opts = useMemo(() => {
@@ -467,26 +362,11 @@ export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
         >
           {item.target_display || item.target}
         </button>
-        {!okAns && (
-          <button
-            type="button"
-            class="nb-drum-tap"
-            onClick={() => {
-              playSfx("syllable_beat");
-              setTaps((t) => (t >= 6 ? 1 : t + 1));
-            }}
-            aria-label="انقر مع الإيقاع"
-            title="انقر مع الإيقاع"
-          >
-            <img src={gameUrl("minigames/sound-drum.svg")} alt="" width="34" height="34" />
-            {taps > 0 && <b>{arNum(taps)}</b>}
-          </button>
-        )}
       </div>
 
       {okAns && (
         <div class="nb-syl-reveal" dir="rtl">
-          {syls.map((s, idx) => (
+          {orthoChunks.map((s, idx) => (
             <span key={idx} class="nb-syl-pill">{s}</span>
           ))}
         </div>
@@ -505,10 +385,7 @@ export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
               disabled={okAns || isWrong}
               onClick={() => onPick(val)}
             >
-              <span class="nb-cnt-dots" aria-hidden="true">
-                {Array.from({ length: n }).map((_, k) => <i key={k} />)}
-              </span>
-              <span class="nb-opt-label">{arNum(n)}</span>
+              <span class="nb-opt-label">{val}</span>
             </button>
           );
         })}
@@ -517,7 +394,7 @@ export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
   );
 }
 
-// 8) Arabic Rhyme Odd-One-Out («الكلمة المختلفة» — Phonological Awareness)
+// 7) Arabic Rhyme Odd-One-Out
 export function RhymeOddBoard({ item, okAns, wrong, onPick }) {
   const rh = item.rhyme_info;
   if (!rh || !(rh.options || []).length) return null;
@@ -530,15 +407,6 @@ export function RhymeOddBoard({ item, okAns, wrong, onPick }) {
           const isWrong = wrong.includes(word);
           return (
             <div key={word} class="nb-rhyme-card-wrap">
-              <button
-                type="button"
-                class="nb-mini-spk"
-                onClick={() => { playSfx("ui_tap"); speakWord(word, { rate: 0.8 }); }}
-                aria-label={`اسمع ${stripArabic(word)}`}
-                title="اسمع"
-              >
-                <img src={gameUrl("ui/icon-speaker.svg")} alt="" width="18" height="18" />
-              </button>
               <button
                 type="button"
                 class={`opt nb-opt word-opt ${isRight ? "right" : ""} ${isWrong ? "soft" : ""}`}
@@ -555,9 +423,8 @@ export function RhymeOddBoard({ item, okAns, wrong, onPick }) {
   );
 }
 
-// 9) Dedicated Arabic Hamza Seat Board («كرسي الهمزة» — Abu-Rabia & Taha 2004; Saiegh-Haddad 2018)
-// Masks only the Hamza slot while preserving exact Arabic cursive joining before/after the gap.
-export function HamzaSeatBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
+// 8) Dedicated Arabic Hamza Seat Board
+export function HamzaSeatBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const hz = item.hamza_info;
   if (!hz || !(hz.options || []).length) return null;
 
@@ -580,16 +447,11 @@ export function HamzaSeatBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak
             </>
           )}
         </button>
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
       {okAns && (
         <div class="nb-rule-chip">
-          <b>{hz.target_hamza} · {hz.seat_label_ar}</b>
+          <b>{hz.cue_ar || `${hz.target_hamza} · ${hz.seat_label_ar}`}</b>
         </div>
       )}
 
@@ -614,9 +476,8 @@ export function HamzaSeatBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak
   );
 }
 
-// 10) Dedicated Taa Marbuta / Taa Maftuha / Haa Board («ة أم ت أم ه؟» — Abu-Rabia & Taha 2004)
-// Masks ONLY the final ending letter (e.g. مَدْرَسَـ[؟]) with the 3 iconic Arabic ending choices.
-export function TaHaBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
+// 9) Dedicated Taa Marbuta / Taa Maftuha / Haa Board
+export function TaHaBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const th = item.ta_ha_info;
   if (!th) return null;
   const opts = (th.options && th.options.length) ? th.options : ["ة", "ت", "ه"];
@@ -639,19 +500,11 @@ export function TaHaBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
             </>
           )}
         </button>
-        {okAns && vocabEntry && vocabEntry.svg && (
-          <div class="nb-vocab-pic nb-semantic-pop">
-            <img src={gameUrl(vocabEntry.svg)} alt="" class="nb-vocab-img" />
-          </div>
-        )}
       </div>
 
       {okAns && (
         <div class="nb-rule-chip">
           <b>{th.ending_label_ar} ({th.target_ending})</b>
-          {th.pause_sound && th.move_sound && (
-            <span>عند الوقف: {th.pause_sound} · مع الحركة: {th.move_sound}</span>
-          )}
         </div>
       )}
 
@@ -674,4 +527,8 @@ export function TaHaBoard({ item, vocabEntry, okAns, wrong, onPick, onSpeak }) {
       </div>
     </div>
   );
+}
+
+export function SyllableDeleteBoard() {
+  return null;
 }

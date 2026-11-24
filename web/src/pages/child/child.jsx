@@ -4,7 +4,7 @@ import { setDemoFlow } from "../../lib/demo_flow.jsx";
 import { Btn, Icon, num, toast } from "../../components/ui.jsx";
 import { Analysing, LevelMeter, useRecorder } from "../../components/rec.jsx";
 import { NabrahBridgeGame } from "../../game/NabrahBridgeGame.jsx";
-import { gameUrl, loadGameData, lookupVocabWord } from "../../game/assets.js";
+import { gameUrl } from "../../game/assets.js";
 import { playSfx, speakSequence, speakWord, stopVoice } from "../../game/sfx.js";
 
 // Child mode: purple doodle header + calm solid paper board inside. No timer, no red errors, no teacher nav.
@@ -148,10 +148,9 @@ function ChildChrome({ name, lock, steps, children }) {
     <div class="child-shell">
       <header class="child-bar">
         {lock}
-        {name && <b style="font-family:var(--display);font-size:1.15rem">{name}</b>}
+        {name && <b style="font-family:var(--display);font-size:1.12rem">{name}</b>}
         {steps && <span class="child-steps sp">{steps}</span>}
       </header>
-      <div class="child-curve" />
       <main class="child-main">{children}</main>
     </div>
   );
@@ -269,7 +268,6 @@ function ComprehensionCheck({ name, questions, lock, onDone }) {
         </div>
 
         <div class="nb-comp-q-row">
-          <img src={gameUrl(solved ? "mascot/bird-cheer.svg" : "mascot/bird-listen.svg")} alt="" width="86" height="86" />
           <h2 class="nb-comp-q">{q.q}</h2>
           <button
             type="button"
@@ -277,7 +275,7 @@ function ComprehensionCheck({ name, questions, lock, onDone }) {
             onClick={readAll}
             aria-label="اسمع السؤال والخيارات"
           >
-            <img src={gameUrl("ui/icon-speaker.svg")} alt="" width="22" height="22" />
+            <img src={gameUrl("ui/icon-speaker.svg")} alt="" width="20" height="20" />
             <span>اسمع السؤال والخيارات</span>
           </button>
         </div>
@@ -326,8 +324,6 @@ function ComprehensionCheck({ name, questions, lock, onDone }) {
 
 function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   const [marks, setMarks] = useState({});
-  const [gData, setGData] = useState(null);
-  useEffect(() => { loadGameData().then(setGData); }, []);
   const allMarked = words.length > 0 && words.every((w) => marks[w.word_id] !== undefined);
   const submit = async () => {
     try {
@@ -353,17 +349,12 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   return (
     <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← إعادة القراءة"}>
       <div class="calm-board" data-sec="transfer-check">
-        <div class="nb-transfer-head">
-          <img src={gameUrl("rewards/transfer-scroll.svg")} alt="" width="44" height="44" />
-          <h2 class="center">كلمات جديدة</h2>
-        </div>
+        <h2 class="center">كلمات جديدة</h2>
         <div class="transfer-grid">
           {words.map((w) => {
             const v = marks[w.word_id];
-            const pic = lookupVocabWord(gData, w.target || w.display);
             return (
               <div class={`transfer-card ${v === true ? "ok" : v === false ? "err" : ""}`} key={w.word_id} data-word={w.target}>
-                {pic && pic.svg && <img src={gameUrl(pic.svg)} alt="" class="nb-transfer-pic" />}
                 <div class="row" style="justify-content:center;gap:8px">
                   <b class="transfer-word">{w.display}</b>
                   <button type="button" class="btn sm ico" onClick={() => { playSfx("ui_tap"); speakWord(w.display, { rate: 0.85 }); }} aria-label={`اسمع ${w.display}`} title="اسمع">
@@ -459,9 +450,8 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={lock} steps={stepsText}>
         <div class="nb-hero-board">
-          <img src={gameUrl("mascot/bird-wave.svg")} alt="" width="168" height="168" />
-          <h2 style="font-size:2.3rem;color:#18202c">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
-          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn p lg" onClick={() => { playSfx("bird_hop"); start(); }}>ابدأ</button>}
+          <h2 style="font-size:2.1rem;color:var(--ink)">{st.name ? `مرحباً ${st.name}` : "مرحباً"}</h2>
+          {empty ? <div class="muted">سلّم الجهاز للمعلم</div> : <button class="btn g lg" onClick={() => { playSfx("ui_tap"); start(); }}>ابدأ</button>}
         </div>
       </ChildChrome>
     );
@@ -523,10 +513,7 @@ export default function Child({ s, onExit }) {
             </div>
           )}
           {re && (
-            <div class="nb-transfer-head">
-              <img src={gameUrl("rewards/reread-mic-badge.svg")} alt="" width="48" height="48" />
-              <h2 class="center">اقرأ الجملة مرة ثانية</h2>
-            </div>
+            <h2 class="center">اقرأ الجملة مرة ثانية</h2>
           )}
           <div class={`read-box ${lf ? "lf" : ""}`}>
             {tokenLines ? tokenLines.map((ln, idx) => (
@@ -630,9 +617,7 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={null}>
         <div class="nb-hero-board celebrate">
-          <img src={gameUrl("rewards/badge-stars.svg")} alt="" width="170" height="70" />
-          <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="165" height="165" />
-          <h2 style="font-size:2.2rem;color:#18202c">أحسنت</h2>
+          <h2 style="font-size:2rem;color:var(--ink)">أحسنت</h2>
           <LockButton big instant={isDemo} onExit={() => onExit(`letters/${st.session_id}`)} />
         </div>
       </ChildChrome>
@@ -643,8 +628,7 @@ export default function Child({ s, onExit }) {
     return (
       <ChildChrome name={st.name} lock={null}>
         <div class="nb-hero-board">
-          <img src={gameUrl("mascot/bird-read-focus.svg")} alt="" width="168" height="168" />
-          <h2 style="font-size:2rem;color:#18202c">شكراً</h2>
+          <h2 style="font-size:2rem;color:var(--ink)">شكراً</h2>
           <LockButton big instant={isDemo} onExit={() => onExit(base ? `review/${base}` : null)} />
         </div>
       </ChildChrome>
@@ -654,13 +638,7 @@ export default function Child({ s, onExit }) {
   return (
     <ChildChrome name={st.name} lock={null}>
       <div class="nb-hero-board celebrate">
-        <img src={gameUrl("rewards/badge-stars.svg")} alt="" width="180" height="74" />
-        <div class="nb-reward-trio">
-          <img src={gameUrl("mascot/bird-cheer.svg")} alt="" width="145" height="145" />
-          <img src={gameUrl("rewards/treasure-chest-open.svg")} alt="" width="136" height="126" />
-          <img src={gameUrl("rewards/reward-plant-5.svg")} alt="" width="142" height="142" />
-        </div>
-        <h2 style="font-size:2rem;color:#18202c">أحسنت</h2>
+        <h2 style="font-size:2rem;color:var(--ink)">أحسنت</h2>
         <LockButton big instant={isDemo} onExit={() => onExit(`report/${st.session_id}`)} />
       </div>
     </ChildChrome>

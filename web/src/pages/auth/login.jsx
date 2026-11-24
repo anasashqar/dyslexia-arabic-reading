@@ -3,88 +3,51 @@ import { api, session } from "../../lib/api.js";
 import { Art, Btn, Icon, toast } from "../../components/ui.jsx";
 import { ReadingA11y } from "../../components/a11y.jsx";
 
-const NAV_SECTIONS = [
-  ["ch-read", "القراءة"],
-  ["ch-confirm", "التأكيد"],
-  ["ch-bridge", "جسر نبرة"],
-  ["ch-impact", "الأثر"],
-];
-
 const CHAPTERS = [
   {
     id: "ch-read",
     num: "01",
     title: "قراءة هادئة",
-    sub: "تركيز سطر وتشكيل تكيّفي بلا مؤقت",
+    sub: "لوح ورقي مريح مع تركيز السطر وتشكيل تكيّفي بلا مؤقت",
     img: "/static/art/landing/stage-read.webp",
     alt: "شاشة قراءة الطالب",
-    tone: "purple",
-    fx: "grow-l",
   },
   {
     id: "ch-confirm",
     num: "02",
-    title: "تأكيد بنقرة",
-    sub: "استماع فوري للمقطع المشتبه به",
+    title: "تأكيد المعلم بنقرة",
+    sub: "سماع فوري للمقطع المشتبه به وتصنيف نمط الصعوبة المرجّح",
     img: "/static/art/landing/stage-confirm.webp",
     alt: "شاشة مراجعة المعلم",
-    tone: "olive",
-    fx: "grow-r",
   },
   {
     id: "ch-bridge",
     num: "03",
-    title: "جسر نبرة",
-    sub: "تدريب مولَّد من كلمات الطالب نفسه",
+    title: "تدريب من كلمات الطفل",
+    sub: "تمارين موجّهة تُبنى تلقائياً من الكلمات التي تعثّر فيها الطالب نفسه",
     img: "/static/art/landing/stage-bridge.webp",
-    alt: "لعبة جسر نبرة العربية",
-    tone: "plum",
-    fx: "zoom",
+    alt: "تدريب الكلمات الموجّه",
   },
   {
     id: "ch-impact",
     num: "04",
-    title: "قياس الأثر",
-    sub: "إعادة القراءة وكلمات جديدة",
+    title: "قياس انتقال الأثر",
+    sub: "إعادة قراءة الجملة الأصلية واختبار انتقال المهارة لمفردات جديدة",
     img: "/static/art/landing/stage-impact.webp",
     alt: "تقرير قياس انتقال الأثر",
-    tone: "forest",
-    fx: "grow-r",
   },
 ];
 
-const SCIENCE_ITEMS = [
-  ["MTSS / RTI", "مجموعات الدعم"],
-  ["BDA", "عرض هادئ"],
-  ["BKT", "تتبع الإتقان"],
-  ["EGRA", "قراءة وفهم"],
+const PRINCIPLES = [
+  ["لوح هادئ", "تباين مريح بلا مؤقت ولا تسطير أحمر"],
+  ["قرار المعلم أولاً", "لا يُحدَّث تتبع الإتقان إلا بتأكيد المعلم"],
+  ["كلمات الطفل نفسه", "تدريب مخصّص بدل محتوى عام منفصل"],
+  ["إعادة القراءة", "التحقق من انتقال الأثر إلى النص المتصل"],
 ];
-
-function SplitWords({ text, offset = 0, accent = false }) {
-  const words = text.split(" ");
-  return words.map((w, i) => (
-    <span key={`${offset}-${i}`}>
-      <span class={`nb-w ${accent ? "ac" : ""}`} style={`--i:${offset + i};--s:${(offset + i) % 2 ? -1 : 1}`}>
-        {w}
-      </span>
-      {i < words.length - 1 ? " " : ""}
-    </span>
-  ));
-}
 
 export default function Login({ onDone, signedIn = false }) {
   const slot = useRef(null);
-  const rootRef = useRef(null);
-  const navRef = useRef(null);
-  const indRef = useRef(null);
-  const heroRef = useRef(null);
-  const endRef = useRef(null);
-
   const [cfg, setCfg] = useState(null);
-  const [scrolled, setScrolled] = useState(false);
-  const [navHide, setNavHide] = useState(false);
-  const [scrollPct, setScrollPct] = useState(0);
-  const [activeSec, setActiveSec] = useState(null);
 
   const finish = (r) => { session.set(r); onDone(r); };
   const google = async (credential) => {
@@ -109,155 +72,6 @@ export default function Login({ onDone, signedIn = false }) {
     document.head.appendChild(sc);
   }, [cfg]);
 
-  // Scroll-driven choreography: progress bar, morphing/auto-hide header, parallax, panel motion & reveal observer
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return undefined;
-    const scroller = root.closest(".land-shell") || window;
-    const panels = [...root.querySelectorAll(".nb-ch-stage")];
-
-    let lastY = 0;
-    let rafId = 0;
-
-    const getScroll = () => {
-      if (scroller === window) {
-        const vh = window.innerHeight;
-        const max = Math.max(1, document.documentElement.scrollHeight - vh);
-        return { y: window.scrollY, vh, pct: Math.min(1, Math.max(0, window.scrollY / max)) };
-      }
-      const vh = scroller.clientHeight;
-      const max = Math.max(1, scroller.scrollHeight - vh);
-      return { y: scroller.scrollTop, vh, pct: Math.min(1, Math.max(0, scroller.scrollTop / max)) };
-    };
-
-    const frame = () => {
-      rafId = 0;
-      const { y, vh, pct } = getScroll();
-      const still = document.documentElement.dataset.a11yMotion === "1" || window.innerWidth <= 900;
-
-      setScrolled(y > 12);
-      setScrollPct(pct);
-      if (y > 380 && y > lastY + 5) setNavHide(true);
-      else if (y < lastY - 5 || y <= 380) setNavHide(false);
-      lastY = y;
-
-      // Active section tracking
-      let cur = null;
-      for (const [id] of NAV_SECTIONS) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top < vh * 0.45) cur = id;
-      }
-      const endEl = endRef.current;
-      if (endEl && endEl.getBoundingClientRect().top < vh * 0.52) cur = null;
-      setActiveSec(cur);
-
-      // Subtle GPU parallax on hero, feature frames, and closing CTA
-      const heroEl = heroRef.current;
-      if (heroEl) {
-        if (still) {
-          heroEl.style.setProperty("--par", "0");
-          heroEl.style.setProperty("--hs", "1");
-        } else {
-          const par = Math.min(1, Math.max(0, y / Math.max(1, heroEl.offsetHeight)));
-          heroEl.style.setProperty("--par", par.toFixed(3));
-          heroEl.style.setProperty("--hs", (1 - par * 0.045).toFixed(4));
-        }
-      }
-
-      if (!still) {
-        for (const p of panels) {
-          const r = p.getBoundingClientRect();
-          if (r.bottom < -120 || r.top > vh + 120) continue;
-          const pp = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
-          p.style.setProperty("--pp", pp.toFixed(3));
-        }
-      }
-
-      if (endEl) {
-        if (still) {
-          endEl.style.setProperty("--es", "1");
-        } else {
-          const er = endEl.getBoundingClientRect();
-          const es = 0.94 + Math.min(1, Math.max(0, (vh - er.top) / (vh * 0.6))) * 0.06;
-          endEl.style.setProperty("--es", es.toFixed(4));
-        }
-      }
-    };
-
-    const onScroll = () => { if (!rafId) rafId = requestAnimationFrame(frame); };
-    frame();
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-
-    // IntersectionObserver for scroll-reveal (observed via stable parent so offset children always trigger)
-    const fxEls = [...root.querySelectorAll("[data-rv], [data-fx]")];
-    const groups = new Map();
-    fxEls.forEach((el) => {
-      const box = el.hasAttribute("data-fx") ? el.parentElement : el;
-      if (!groups.has(box)) groups.set(box, []);
-      groups.get(box).push(el);
-    });
-
-    let io;
-    if ("IntersectionObserver" in window) {
-      io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            const list = groups.get(entry.target) || [];
-            if (entry.isIntersecting) list.forEach((el) => el.classList.add("in"));
-            else if (entry.boundingClientRect.top > window.innerHeight * 0.55) list.forEach((el) => el.classList.remove("in"));
-          });
-        },
-        { root: scroller === window ? null : scroller, rootMargin: "0px 0px -12% 0px" }
-      );
-      groups.forEach((_, box) => io.observe(box));
-    } else {
-      fxEls.forEach((el) => el.classList.add("in"));
-    }
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      scroller.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (io) io.disconnect();
-    };
-  }, []);
-
-  // Pixel-exact RTL sliding indicator with font-ready + ResizeObserver
-  useEffect(() => {
-    const nav = navRef.current;
-    const ind = indRef.current;
-    if (!nav || !ind) return undefined;
-
-    const place = () => {
-      const activeBtn = activeSec ? nav.querySelector(`[data-sec-btn="${activeSec}"]`) : null;
-      if (!activeBtn) { ind.style.opacity = "0"; return; }
-      const nr = nav.getBoundingClientRect();
-      const br = activeBtn.getBoundingClientRect();
-      if (!br.width) return;
-      ind.style.opacity = "1";
-      ind.style.width = `${br.width}px`;
-      ind.style.transform = `translateX(${br.left - nr.left}px)`;
-    };
-
-    place();
-    const raf = requestAnimationFrame(place);
-    let alive = true;
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => { if (alive) place(); });
-    }
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
-    if (ro) ro.observe(nav);
-    window.addEventListener("resize", place);
-
-    return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-      if (ro) ro.disconnect();
-      window.removeEventListener("resize", place);
-    };
-  }, [activeSec, scrolled]);
-
   const scrollToId = (id) => {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -269,32 +83,20 @@ export default function Login({ onDone, signedIn = false }) {
   const appLabel = curSess && curSess.ws === "demo" ? "رحلة العرض" : "لوحة المعلم";
 
   return (
-    <div class="land" ref={rootRef}>
-      <div class="nb-scroll-prog" style={`transform:scaleX(${scrollPct.toFixed(3)})`} aria-hidden="true" />
-
-      <header class={`land-top ${scrolled ? "scrolled" : ""} ${navHide ? "hide" : ""}`}>
+    <div class="land">
+      <header class="land-top">
         <div class="land-top-in">
           <a class="land-brand" href="#/landing" aria-label="نبرة">
-            <Art n="logo-mark" w={36} cls="land-logo-img" />
+            <Art n="logo-mark" w={34} cls="land-logo-img" />
             <span class="land-brand-txt">
               <b>نبرة</b>
               <small>القراءة العربية</small>
             </span>
           </a>
 
-          <nav class="land-nav" ref={navRef} aria-label="أقسام البوابة">
-            <span class="land-nav-ind" ref={indRef} aria-hidden="true" />
-            {NAV_SECTIONS.map(([id, lbl]) => (
-              <button
-                key={id}
-                type="button"
-                data-sec-btn={id}
-                class={`land-nav-link ${activeSec === id ? "on" : ""}`}
-                onClick={() => scrollToId(id)}
-              >
-                {lbl}
-              </button>
-            ))}
+          <nav class="land-nav" aria-label="أقسام البوابة">
+            <button type="button" class="land-nav-link" onClick={() => scrollToId("ch-read")}>الخطوات الأربع</button>
+            <button type="button" class="land-nav-link" onClick={() => scrollToId("sci-principles")}>المنهجية</button>
             <a class="land-nav-link" href="#/disclosure">التقنيات والنماذج</a>
           </nav>
 
@@ -303,84 +105,62 @@ export default function Login({ onDone, signedIn = false }) {
             {signedIn ? (
               <a class="btn g sm" href={appHref}><Icon n="home" s={16} /> {appLabel}</a>
             ) : (
-              <Btn class="g sm" onClick={demo}>دخول</Btn>
+              <Btn class="g sm" onClick={demo}>دخول العرض</Btn>
             )}
           </div>
         </div>
       </header>
 
       <main class="nb-main">
-        {/* Cinematic Full-Width Forest-Olive Hero with Floating Real App Composition */}
-        <section class="nb-hero-band" ref={heroRef} aria-label="نبرة">
-          <div class="nb-hero-in">
-            <div class="nb-hero-copy">
-              <div class="nb-hero-kicker nb-in d1">
-                مسابقة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026
-              </div>
-
-              <h1 class="nb-hero-h1">
-                <SplitWords text="من صوت الطالب إلى" offset={0} />{" "}
-                <SplitWords text="تدريب مخصّص" offset={4} accent />
-              </h1>
-
-              <div class="nb-hero-btns nb-in d3">
+        <section class="nb-hero-calm" aria-label="نبرة">
+          <div class="nb-hero-calm-in">
+            <div class="nb-hero-calm-copy">
+              <span class="nb-kicker-calm">جائزة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026</span>
+              <h1>من قراءة الطفل إلى تدريب مخصّص وقياس الأثر</h1>
+              <p class="nb-lead-calm">
+                أداة مساندة للمعلم ترصد مواضع التعثّر في القراءة الجهرية العربية، وتبني تدريباً موجّهاً من كلمات الطالب نفسه، ثم تقيس التحسّن بإعادة القراءة — دون ادعاء تشخيصي أو علاجي.
+              </p>
+              <div class="nb-hero-btns">
                 {signedIn ? (
-                  <a class="btn lg nb-btn-bright" href={appHref}>
-                    <Icon n="home" s={20} /> {appLabel}
+                  <a class="btn g lg" href={appHref}>
+                    <Icon n="home" s={19} /> {appLabel}
                   </a>
                 ) : (
                   <>
-                    <Btn class="lg nb-btn-bright" onClick={demo}>
-                      <Icon n="play" s={20} /> ابدأ التجربة
+                    <Btn class="g lg" onClick={demo}>
+                      <Icon n="play" s={19} /> ابدأ التجربة الحية
                     </Btn>
                     {hasGoogle && <div class="land-google-slot" ref={slot} />}
                   </>
                 )}
-                <a class="btn lg nb-btn-outline" href="#/disclosure">التقنيات والنماذج</a>
-              </div>
-
-              <div class="nb-hero-meta nb-in d4">
-                <span>18 نصاً</span>
-                <i aria-hidden="true" />
-                <span>10 ألواح عربية</span>
-                <i aria-hidden="true" />
-                <span>201 مفردة ناطقة</span>
+                <a class="btn lg" href="#/disclosure">التقنيات والنماذج</a>
               </div>
             </div>
 
-            {/* Layered Real Product Composition (Zero Fake CSS Widgets) */}
-            <div class="nb-scene" aria-hidden="true">
-              <figure class="nb-shot-main">
-                <img
-                  src="/static/art/landing/stage-confirm.webp"
-                  alt=""
-                  width="1200"
-                  height="675"
-                  loading="eager"
-                  decoding="async"
-                />
-              </figure>
-              <figure class="nb-shot-front">
-                <img
-                  src="/static/art/landing/stage-bridge.webp"
-                  alt=""
-                  width="1200"
-                  height="675"
-                  loading="eager"
-                  decoding="async"
-                />
-              </figure>
-            </div>
+            <figure class="nb-hero-calm-shot">
+              <img
+                src="/static/art/landing/stage-confirm.webp"
+                alt="مراجعة القراءة وتأكيد المعلم في منصة نبرة"
+                width="1200"
+                height="675"
+                loading="eager"
+                decoding="async"
+              />
+            </figure>
           </div>
-          <button
-            type="button"
-            class="nb-cue"
-            aria-label="التمرير للأسفل"
-            onClick={() => scrollToId("ch-read")}
-          />
         </section>
 
-        {/* 4 Alternating Real-Product Storytelling Chapters (Zero Generic Card Grids) */}
+        <section class="nb-sci-wrap" id="sci-principles" aria-label="المرتكزات العلمية">
+          <div class="nb-sci-band">
+            {PRINCIPLES.map(([title, desc]) => (
+              <div class="nb-sci-col" key={title}>
+                <b>{title}</b>
+                <span>{desc}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <div class="nb-chapters">
           {CHAPTERS.map((ch, idx) => (
             <section
@@ -390,13 +170,13 @@ export default function Login({ onDone, signedIn = false }) {
               aria-labelledby={`${ch.id}-h`}
             >
               <div class="nb-ch-in">
-                <div class="nb-ch-copy" data-fx={idx % 2 === 0 ? "right" : "left"}>
+                <div class="nb-ch-copy">
                   <span class="nb-ch-num" dir="ltr">{ch.num}</span>
                   <h2 id={`${ch.id}-h`}>{ch.title}</h2>
                   <span class="nb-ch-sub">{ch.sub}</span>
                 </div>
 
-                <div class={`nb-ch-stage tone-${ch.tone}`} data-fx={ch.fx}>
+                <div class="nb-ch-frame">
                   <img
                     src={ch.img}
                     alt={ch.alt}
@@ -411,47 +191,22 @@ export default function Login({ onDone, signedIn = false }) {
           ))}
         </div>
 
-        {/* Clean Hairline Scientific Ledger (Zero Cards) */}
-        <section class="nb-sci-wrap" aria-label="الأساس العلمي">
-          <div class="nb-sci-band" data-rv>
-            <span class="nb-sci-label">الأساس العلمي</span>
-            <div class="nb-sci-row">
-              {SCIENCE_ITEMS.map(([code, lbl]) => (
-                <div class="nb-sci-col" key={code}>
-                  <b dir="ltr">{code}</b>
-                  <span>{lbl}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Bold Forest-Olive Closing Band + Official ADC 2026 Footer */}
-        <footer class="nb-end" ref={endRef}>
-          <div class="nb-end-cta" data-rv>
-            <h2>جرّب المنصة مباشرة</h2>
-            <div class="nb-hero-btns">
-              {signedIn ? (
-                <a class="btn lg nb-btn-bright" href={appHref}>
-                  <Icon n="home" s={20} /> {appLabel}
-                </a>
-              ) : (
-                <Btn class="lg nb-btn-bright" onClick={demo}>
-                  <Icon n="play" s={20} /> دخول المنصة
-                </Btn>
-              )}
-              <a class="btn lg nb-btn-outline" href="#/disclosure">التقنيات والنماذج</a>
-            </div>
-          </div>
-
-          <div class="nb-end-bar">
+        <footer class="nb-end-calm">
+          <div class="nb-end-calm-in">
             <div class="nb-end-id">
-              <Art n="logo-mark" w={30} />
+              <Art n="logo-mark" w={28} />
               <b>نبرة</b>
               <span aria-hidden="true">·</span>
               <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
             </div>
-            <a class="nb-end-link" href="#/disclosure">التقنيات والنماذج</a>
+            <div class="row" style="gap:10px">
+              {signedIn ? (
+                <a class="btn g sm" href={appHref}>{appLabel}</a>
+              ) : (
+                <Btn class="g sm" onClick={demo}>رحلة العرض</Btn>
+              )}
+              <a class="btn sm" href="#/disclosure">التقنيات والنماذج</a>
+            </div>
           </div>
         </footer>
       </main>

@@ -26,8 +26,8 @@ const STATIONS = [
   {
     step: 3,
     num: "03",
-    title: "جسر نبرة",
-    tag: "تدريب من كلمات الطفل",
+    title: "التدريب الموجّه",
+    tag: "من كلمات الطفل نفسه",
     cta: "ابدأ التدريب",
     img: "/static/art/landing/stage-bridge.webp",
     tone: "plum",
@@ -116,7 +116,7 @@ export function DemoHub({ onSignOut, onReset }) {
                 <span class="muted demo-card-tag">{st.tag}</span>
                 <button
                   type="button"
-                  class={`btn ${st.step === 1 ? "g" : "p"} demo-card-btn`}
+                  class={`btn ${st.step === 1 ? "g" : ""} demo-card-btn`}
                   disabled={busy > 0}
                   onClick={() => run(st.step)}
                 >

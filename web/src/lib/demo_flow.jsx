@@ -21,7 +21,7 @@ export function clearDemoFlow() {
 export const DEMO_STEPS = [
   [1, "القراءة"],
   [2, "تأكيد المعلم"],
-  [3, "جسر نبرة"],
+  [3, "التدريب الموجّه"],
   [4, "قياس الأثر"],
 ];
 
