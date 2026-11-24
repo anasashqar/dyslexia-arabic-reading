@@ -11,7 +11,7 @@ const STATIONS = [
     title: "قراءة الطفل",
     tag: "لوح هادئ · تشكيل تكيّفي",
     cta: "اقرأ النص",
-    img: "/static/art/landing/stage-read.webp",
+    img: "/static/art/landing/stage-read.webp?v=2",
     tone: "purple",
   },
   {
@@ -20,7 +20,7 @@ const STATIONS = [
     title: "تأكيد المعلم",
     tag: "سماع المقطع · نمط الصعوبة",
     cta: "راجِع القراءة",
-    img: "/static/art/landing/stage-confirm.webp",
+    img: "/static/art/landing/stage-confirm.webp?v=2",
     tone: "olive",
   },
   {
@@ -29,7 +29,7 @@ const STATIONS = [
     title: "التدريب الموجّه",
     tag: "من كلمات الطفل نفسه",
     cta: "ابدأ التدريب",
-    img: "/static/art/landing/stage-bridge.webp",
+    img: "/static/art/landing/stage-bridge.webp?v=2",
     tone: "plum",
   },
   {
@@ -38,7 +38,7 @@ const STATIONS = [
     title: "قياس الأثر",
     tag: "قبل وبعد · كلمات جديدة",
     cta: "اعرض التقرير",
-    img: "/static/art/landing/stage-impact.webp",
+    img: "/static/art/landing/stage-impact.webp?v=2",
     tone: "forest",
   },
 ];

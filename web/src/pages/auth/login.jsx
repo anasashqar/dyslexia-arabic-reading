@@ -9,7 +9,7 @@ const CHAPTERS = [
     num: "01",
     title: "قراءة هادئة",
     sub: "لوح ورقي مريح مع تركيز السطر وتشكيل تكيّفي بلا مؤقت",
-    img: "/static/art/landing/stage-read.webp",
+    img: "/static/art/landing/stage-read.webp?v=2",
     alt: "شاشة قراءة الطالب",
   },
   {
@@ -17,7 +17,7 @@ const CHAPTERS = [
     num: "02",
     title: "تأكيد المعلم بنقرة",
     sub: "سماع فوري للمقطع المشتبه به وتصنيف نمط الصعوبة المرجّح",
-    img: "/static/art/landing/stage-confirm.webp",
+    img: "/static/art/landing/stage-confirm.webp?v=2",
     alt: "شاشة مراجعة المعلم",
   },
   {
@@ -25,7 +25,7 @@ const CHAPTERS = [
     num: "03",
     title: "تدريب من كلمات الطفل",
     sub: "تمارين موجّهة تُبنى تلقائياً من الكلمات التي تعثّر فيها الطالب نفسه",
-    img: "/static/art/landing/stage-bridge.webp",
+    img: "/static/art/landing/stage-bridge.webp?v=2",
     alt: "تدريب الكلمات الموجّه",
   },
   {
@@ -33,7 +33,7 @@ const CHAPTERS = [
     num: "04",
     title: "قياس انتقال الأثر",
     sub: "إعادة قراءة الجملة الأصلية واختبار انتقال المهارة لمفردات جديدة",
-    img: "/static/art/landing/stage-impact.webp",
+    img: "/static/art/landing/stage-impact.webp?v=2",
     alt: "تقرير قياس انتقال الأثر",
   },
 ];
@@ -139,7 +139,7 @@ export default function Login({ onDone, signedIn = false }) {
 
             <figure class="nb-hero-calm-shot">
               <img
-                src="/static/art/landing/stage-confirm.webp"
+                src="/static/art/landing/stage-confirm.webp?v=2"
                 alt="مراجعة القراءة وتأكيد المعلم في منصة نبرة"
                 width="1200"
                 height="675"

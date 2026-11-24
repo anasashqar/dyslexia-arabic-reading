@@ -111,7 +111,7 @@ export function loadGameData() {
       fetchJson("data/vocabulary_bank.json"),
       fetchJson("data/rasm_atlas.json"),
       fetchJson("data/phonetic_cues.json"),
-      fetchJson("data/micro_feedback_ar.json"),
+      fetchJson("data/micro_feedback_ar.json?v=2"),
     ]).then(([vocab, rasm, cues, fb]) => {
       const vocabMap = new Map();
       if (vocab && Array.isArray(vocab.words)) {
@@ -256,11 +256,11 @@ export function pickFeedback(data, bucket, idx = 0) {
   const list = fb[bucket];
   if (Array.isArray(list) && list.length) return list[idx % list.length];
   const fallback = {
-    success_first_try: "رائع! عبرت الجسر بنجاح",
-    success_after_try: "أحسنت! نجحت بالمحاولة",
-    gentle_retry_1: "محاولة قريبة! اسمعها مرة أخرى",
-    gentle_retry_2: "لا بأس، إليك تلميحاً يساعدك",
-    gentle_reveal: "انظر إلى الكلمة الصحيحة واسمعها معي",
+    success_first_try: "أحسنت، إجابة صحيحة",
+    success_after_try: "أحسنت المحاولة",
+    gentle_retry_1: "جرّب مرة ثانية بهدوء",
+    gentle_retry_2: "لا بأس، اقرأ التلميح المساعد",
+    gentle_reveal: "هذه هي الكلمة الصحيحة، اسمعها بهدوء",
   };
   return fallback[bucket] || "";
 }

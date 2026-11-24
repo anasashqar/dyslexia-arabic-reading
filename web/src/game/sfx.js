@@ -84,7 +84,7 @@ function stripArabicMarks(s) {
 function loadVoiceMap() {
   if (voiceMapCache) return Promise.resolve(voiceMapCache);
   if (!voiceMapPromise) {
-    voiceMapPromise = fetch(`${SFX_BASE}data/voice_map.json`)
+    voiceMapPromise = fetch(`${SFX_BASE}data/voice_map.json?v=2`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         voiceMapCache = d || { exact: {}, bare: {}, base: "voice/" };
