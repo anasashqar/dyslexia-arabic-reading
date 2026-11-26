@@ -1486,14 +1486,19 @@ a.dec .who { font-size: 1.08rem; min-width: 108px; }
 .btn.hold.on::after { transform: scaleX(1); transition: transform 1.2s linear; }
 .child-bar .btn.hold { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.32); color: #fff; }
 
-/* Dyslexia-friendly reading lines & real line-focus ruler */
+/* Dyslexia-friendly reading lines & real line-focus ruler (never clipped on long passages) */
 .read-box {
   width: 100%;
+  max-height: clamp(210px, 44dvh, 410px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
   background: var(--surface);
   border: 1.5px solid var(--line);
   border-radius: 18px;
-  padding: 16px 20px;
+  padding: 14px 18px;
   text-align: right;
+  position: relative;
 }
 .big { font-size: 2rem; line-height: 2.3; text-align: right; font-weight: 500; letter-spacing: 0; word-spacing: 0.24em; }
 .rline {

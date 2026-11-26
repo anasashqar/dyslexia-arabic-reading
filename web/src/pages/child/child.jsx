@@ -110,8 +110,113 @@ function LockButton({ onExit, big = false, instant = false }) {
   );
 }
 
+// Normalize Arabic text for gentle live line-following (display scroll only, never used for scoring).
+function normArTrack(s) {
+  return String(s || "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^\u0621-\u064A\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function arWordClose(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b.slice(0, 3)) || b.startsWith(a.slice(0, 3)))) return true;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b.slice(1, 4)) || b.includes(a.slice(1, 4)))) return true;
+  return false;
+}
+
+// Free built-in browser live speech tracking (Chrome/Edge desktop) to auto-advance the calm focus line.
+// Strictly read-only display sync; never interferes with MediaRecorder or error scoring.
+function useLineVoiceTracker({ active, lineTexts, curLine, onAdvance }) {
+  const curRef = useRef(curLine);
+  const lastAdvRef = useRef(0);
+  const lastLenRef = useRef(0);
+  curRef.current = curLine;
+
+  useEffect(() => {
+    if (!active || !lineTexts || lineTexts.length < 2) return undefined;
+    if (typeof window === "undefined") return undefined;
+    if (/Android/i.test(navigator.userAgent || "")) return undefined; // keep mobile mic exclusively for MediaRecorder
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return undefined;
+
+    const lineWords = lineTexts.map((t) => normArTrack(t).split(" ").filter(Boolean));
+    let stopped = false;
+    let errCount = 0;
+    let restartTimer = null;
+    let sr = null;
+    lastLenRef.current = 0;
+
+    const startRec = () => {
+      if (stopped || errCount >= 3) return;
+      try {
+        sr = new SR();
+        sr.lang = "ar-SA";
+        sr.continuous = true;
+        sr.interimResults = true;
+        sr.maxAlternatives = 1;
+        sr.onresult = (ev) => {
+          errCount = 0;
+          let full = "";
+          for (let k = 0; k < ev.results.length; k++) {
+            full += " " + (ev.results[k][0]?.transcript || "");
+          }
+          const spoken = normArTrack(full).split(" ").filter(Boolean);
+          if (!spoken.length || spoken.length < lastLenRef.current) return;
+          const idx = curRef.current;
+          if (idx >= lineWords.length - 1) return;
+          if (Date.now() - lastAdvRef.current < 850) return;
+
+          const tail = spoken.slice(-5);
+          const curW = lineWords[idx];
+          const nxtW = lineWords[idx + 1];
+          const endAnchor = curW.length >= 2 && curW[curW.length - 1].length <= 2
+            ? curW[curW.length - 2]
+            : curW[curW.length - 1];
+          const hitEnd = !!endAnchor && tail.slice(-3).some((w) => arWordClose(w, endAnchor));
+          const hitNext = nxtW.slice(0, 3).some((nw) => nw.length >= 3 && tail.some((w) => arWordClose(w, nw)));
+
+          if (hitEnd || hitNext) {
+            lastAdvRef.current = Date.now();
+            lastLenRef.current = spoken.length;
+            curRef.current = idx + 1;
+            onAdvance(idx + 1);
+          }
+        };
+        sr.onerror = (e) => {
+          if (e && ["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) {
+            stopped = true;
+          } else {
+            errCount += 1;
+          }
+        };
+        sr.onend = () => {
+          if (!stopped && errCount < 3) {
+            restartTimer = setTimeout(startRec, 250);
+          }
+        };
+        sr.start();
+      } catch {
+        stopped = true;
+      }
+    };
+
+    startRec();
+    return () => {
+      stopped = true;
+      clearTimeout(restartTimer);
+      try { if (sr) { sr.onend = null; sr.onerror = null; sr.onresult = null; sr.stop(); } } catch { /* ignore */ }
+    };
+  }, [active, lineTexts.join("|")]);
+}
+
 // Unified recording control: one active button at a time (plus optional sample-audio shortcut in demo mode).
-function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", url = "/api/analyze-live" }) {
+function Recorder({ text, extra = {}, onDone, onSample, onPhaseChange, label = "انتهيت", url = "/api/analyze-live" }) {
   const [sampleBusy, setSampleBusy] = useState(false);
   const r = useRecorder(async (blob, ext) => {
     const form = new FormData();
@@ -121,6 +226,10 @@ function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", 
     onDone(await api(url, { method: "POST", form }));
   }, { keepBusy: true });
   const rec = r.phase === "rec";
+
+  useEffect(() => {
+    if (onPhaseChange) onPhaseChange(r.phase);
+  }, [r.phase]);
 
   const runSample = async () => {
     if (!onSample || sampleBusy) return;
@@ -400,6 +509,9 @@ export default function Child({ s, onExit }) {
   const [screen, setScreen] = useState("welcome");
   const [lf, setLf] = useState(true);
   const [curLine, setCurLine] = useState(0);
+  const [recPhase, setRecPhase] = useState("idle");
+  const readBoxRef = useRef(null);
+  const lineRefs = useRef([]);
   const [colorMarks, setColorMarks] = useState(false);
   const [diacMode, setDiacMode] = useState("adaptive");
   const [showReadOpts, setShowReadOpts] = useState(false);
@@ -419,9 +531,34 @@ export default function Child({ s, onExit }) {
   }, [retryN]);
   useEffect(() => {
     setCurLine(0);
+    setRecPhase("idle");
     setPeeking({});
     if (st && st.is_nonword) setDiacMode("full");
   }, [screen, st?.is_nonword]);
+
+  // Keep active reading line centered smoothly inside .read-box (never clips long passages)
+  useEffect(() => {
+    if (screen !== "read" && screen !== "reread") return;
+    const box = readBoxRef.current;
+    const el = lineRefs.current[curLine];
+    if (!box || !el) return;
+    const top = Math.max(0, el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2);
+    if (typeof box.scrollTo === "function") box.scrollTo({ top, behavior: "smooth" });
+    else box.scrollTop = top;
+  }, [curLine, screen]);
+
+  const activeText = st ? (st.mode === "read" ? (st.text ? st.text.body : "") : st.reference_text) : "";
+  const activeTokens = (st && st.reading_tokens) || [];
+  const activeLineTexts = activeTokens.length
+    ? splitTokenLines(activeTokens).map((ln) => ln.map(({ tok }) => tok.raw || tok.adapted || "").join(" "))
+    : splitLines(activeText);
+
+  useLineVoiceTracker({
+    active: (screen === "read" || screen === "reread") && recPhase === "rec" && lf && activeLineTexts.length > 1,
+    lineTexts: activeLineTexts,
+    curLine,
+    onAdvance: setCurLine,
+  });
 
   const isDemo = s.ws === "demo";
   const lock = <LockButton instant={isDemo} onExit={() => onExit()} />;
@@ -530,9 +667,9 @@ export default function Child({ s, onExit }) {
           {re && (
             <h2 class="center">اقرأ الجملة مرة ثانية</h2>
           )}
-          <div class={`read-box ${lf ? "lf" : ""}`}>
+          <div class={`read-box ${lf ? "lf" : ""}`} ref={readBoxRef}>
             {tokenLines ? tokenLines.map((ln, idx) => (
-              <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>
+              <div key={idx} ref={(el) => { lineRefs.current[idx] = el; }} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>
                 {ln.map(({ tok, idx: gIdx }, wIdx) => (
                   <>
                     {wIdx > 0 && " "}
@@ -541,12 +678,13 @@ export default function Child({ s, onExit }) {
                 ))}
               </div>
             )) : plainLines.map((ln, idx) => (
-              <div key={idx} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
+              <div key={idx} ref={(el) => { lineRefs.current[idx] = el; }} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
             ))}
           </div>
           <Recorder
             text={text}
             extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
+            onPhaseChange={setRecPhase}
             onSample={isDemo && !re ? async () => {
               const t = session.teacher();
               const tok = t && t.token;
