@@ -112,6 +112,7 @@ function LockButton({ onExit, big = false, instant = false }) {
 
 // Unified recording control: one active button at a time (plus optional sample-audio shortcut in demo mode).
 function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", url = "/api/analyze-live" }) {
+  const [sampleBusy, setSampleBusy] = useState(false);
   const r = useRecorder(async (blob, ext) => {
     const form = new FormData();
     form.append("audio", blob, `rec.${ext}`);
@@ -121,7 +122,14 @@ function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", 
   }, { keepBusy: true });
   const rec = r.phase === "rec";
 
-  if (r.phase === "busy") return <div class="rec-zone"><Analysing /></div>;
+  const runSample = async () => {
+    if (!onSample || sampleBusy) return;
+    setSampleBusy(true);
+    try { await onSample(); }
+    catch (e) { toast(e.message || "تعذّر تحليل العينة", true); setSampleBusy(false); }
+  };
+
+  if (r.phase === "busy" || sampleBusy) return <div class="rec-zone"><Analysing /></div>;
   return (
     <div class="rec-zone">
       <LevelMeter stream={r.stream} />
@@ -132,9 +140,9 @@ function Recorder({ text, extra = {}, onDone, onSample, label = "انتهيت", 
           <>
             <button class="btn p lg" onClick={r.start} aria-label="سجّل"><Icon n="mic" s={26} /> سجّل</button>
             {onSample && (
-              <Btn class="lg" onClick={onSample} data-act="sample-audio">
+              <button type="button" class="btn lg" onClick={runSample} data-act="sample-audio">
                 <Icon n="spk" s={20} /> عينة صوتية
-              </Btn>
+              </button>
             )}
           </>
         )}
@@ -350,7 +358,10 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
   return (
     <ChildChrome name={name} lock={lock} steps={isLetterDrill ? "كلمات جديدة" : "التدريب ← إعادة القراءة"}>
       <div class="calm-board" data-sec="transfer-check">
-        <h2 class="center">كلمات جديدة</h2>
+        <div class="row" style="justify-content:center;gap:10px">
+          <h2 class="center" style="margin:0">كلمات جديدة</h2>
+          <span class="tag p">تقييم المعلم</span>
+        </div>
         <div class="transfer-grid">
           {words.map((w) => {
             const v = marks[w.word_id];
@@ -358,9 +369,11 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
               <div class={`transfer-card ${v === true ? "ok" : v === false ? "err" : ""}`} key={w.word_id} data-word={w.target}>
                 <div class="row" style="justify-content:center;gap:8px">
                   <b class="transfer-word">{w.display}</b>
-                  <button type="button" class="btn sm ico" onClick={() => { playSfx("ui_tap"); speakWord(w.display, { rate: 0.85 }); }} aria-label={`اسمع ${w.display}`} title="اسمع">
-                    <Icon n="spk" s={16} />
-                  </button>
+                  {v !== undefined && (
+                    <button type="button" class="btn sm ico" onClick={() => { playSfx("ui_tap"); speakWord(w.display, { rate: 0.85 }); }} aria-label={`اسمع ${w.display}`} title="اسمع النطق بعد المحاولة">
+                      <Icon n="spk" s={16} />
+                    </button>
+                  )}
                 </div>
                 <div class="row" style="justify-content:center;gap:8px">
                   <button type="button" class={`btn sm ${v === true ? "g sel" : ""}`} aria-pressed={v === true} onClick={() => { playSfx("star_earned"); setMarks({ ...marks, [w.word_id]: true }); }}>

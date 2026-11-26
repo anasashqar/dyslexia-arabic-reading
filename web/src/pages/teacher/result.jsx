@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session as authSession } from "../../lib/api.js";
 import { DemoStepsBar, setDemoFlow } from "../../lib/demo_flow.jsx";
 import { playClip, preloadClip, stopClip } from "../../lib/player.js";
+import { ACTIVITY_META, activityKindForItem } from "../../game/planner.js";
 import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
 
@@ -316,13 +317,17 @@ export function Review({ sid }) {
             : null}>
           {confirmed.length > 0 && pItems.length > 0 && (
             <div class="row" style="gap:12px" data-sec="practice-pick" role="group" aria-label="كلمات التدريب">
-              {pItems.map((it) => (
-                <label class="chk" key={it.item_id}>
-                  <input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => togglePick(it.item_id)} />
-                  <b style="font-size:1.08rem">{it.target_display || it.target}</b>
-                  <span class="tag m">{CODE[codeOf(it)]}</span>
-                </label>
-              ))}
+              {pItems.map((it) => {
+                const badge = (ACTIVITY_META[activityKindForItem(it)] || {}).badge || "";
+                return (
+                  <label class="chk" key={it.item_id}>
+                    <input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => togglePick(it.item_id)} />
+                    <b style="font-size:1.08rem">{it.target_display || it.target}</b>
+                    <span class="tag m">{CODE[codeOf(it)]}</span>
+                    {badge && <span class="tag p">{badge}</span>}
+                  </label>
+                );
+              })}
             </div>
           )}
         </Khulasa>

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, session } from "../../lib/api.js";
+import { ACTIVITY_META, activityKindForItem } from "../../game/planner.js";
 import { goNext } from "../../components/decisions.jsx";
 import { Btn, CODE, ErrorBox, Icon, Skeleton, codeOf, go, ok, toast, useLoad } from "../../components/ui.jsx";
 
@@ -32,9 +33,17 @@ export function Assign({ sid }) {
       <h2>التدريب</h2>
       {items.length === 0 && <div class="card muted">لا كلمات للتدريب</div>}
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        {items.map((it) => (
-          <label class="chk" key={it.item_id}><input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => toggle(it.item_id)} /><b style="font-size:1.2rem">{it.target_display || it.target}</b><span class="tag m">{CODE[codeOf(it)]}</span></label>
-        ))}
+        {items.map((it) => {
+          const badge = (ACTIVITY_META[activityKindForItem(it)] || {}).badge || "";
+          return (
+            <label class="chk" key={it.item_id}>
+              <input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => toggle(it.item_id)} />
+              <b style="font-size:1.2rem">{it.target_display || it.target}</b>
+              <span class="tag m">{CODE[codeOf(it)]}</span>
+              {badge && <span class="tag p">{badge}</span>}
+            </label>
+          );
+        })}
       </div>
       <div class="row"><a class="btn" href={`#/review/${sid}`}>رجوع</a><Btn class="sp" disabled={chosen.length === 0} title={chosen.length ? "إسناد للتسليم لاحقاً" : "اختر كلمة واحدة على الأقل"} onClick={send}>حفظ لوقت لاحق</Btn><Btn class="g" disabled={chosen.length === 0} title={chosen.length ? "" : "اختر كلمة واحدة على الأقل"} onClick={deliver}><Icon n="lock" s={20} /> سلّم للطفل</Btn></div>
     </div>

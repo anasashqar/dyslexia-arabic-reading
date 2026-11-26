@@ -8,6 +8,7 @@ export function TraceCanvas({ letter, label = "", onComplete, onClose }) {
   const drawingRef = useRef(false);
   const lastPtRef = useRef(null);
   const distRef = useRef(0);
+  const boundsRef = useRef({ minX: 220, maxX: 0, minY: 220, maxY: 0 });
   const doneRef = useRef(false);
 
   const [traced, setTraced] = useState(false);
@@ -22,6 +23,7 @@ export function TraceCanvas({ letter, label = "", onComplete, onClose }) {
     drawingRef.current = false;
     lastPtRef.current = null;
     distRef.current = 0;
+    boundsRef.current = { minX: 220, maxX: 0, minY: 220, maxY: 0 };
     doneRef.current = false;
     setTraced(false);
     setProgress(0);
@@ -76,11 +78,21 @@ export function TraceCanvas({ letter, label = "", onComplete, onClose }) {
     ctx.stroke();
 
     lastPtRef.current = pt;
-    distRef.current += seg;
-    const pct = Math.min(100, Math.round((distRef.current / 145) * 100));
+    const inLetterZone = pt.x >= 32 && pt.x <= 188 && pt.y >= 36 && pt.y <= 182;
+    if (inLetterZone) {
+      distRef.current += seg;
+      const b = boundsRef.current;
+      b.minX = Math.min(b.minX, pt.x);
+      b.maxX = Math.max(b.maxX, pt.x);
+      b.minY = Math.min(b.minY, pt.y);
+      b.maxY = Math.max(b.maxY, pt.y);
+    }
+    const b = boundsRef.current;
+    const span = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const pct = Math.min(100, Math.round((distRef.current / 140) * 100));
     setProgress(pct);
 
-    if (!doneRef.current && distRef.current >= 145) {
+    if (!doneRef.current && distRef.current >= 140 && span >= 36) {
       doneRef.current = true;
       setTraced(true);
       playSfx("star_earned");
@@ -162,7 +174,7 @@ export function TraceCanvas({ letter, label = "", onComplete, onClose }) {
           <i style={`width:${progress}%`} />
         </div>
         <span class={`nb-trace-status ${traced ? "ok" : ""}`}>
-          {traced ? "أحسنت! تتبّعت رسم الحرف بدقة" : "مرّر إصبعك على الخط المتقطع من اليمين إلى اليسار"}
+          {traced ? "أحسنت! اكتمل التتبّع" : "مرّر إصبعك على الخط المتقطع من اليمين إلى اليسار"}
         </span>
       </div>
     </div>

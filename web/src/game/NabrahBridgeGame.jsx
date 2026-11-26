@@ -250,7 +250,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   };
 
   const queueSpacedRetrievalIfNeeded = () => {
-    if (round.isReview || reviewAdded.current.size >= 1 || rounds.length >= 2) return;
+    if (round.isReview || reviewAdded.current.size >= 1 || rounds.length >= 7) return;
     if (reviewAdded.current.has(it.item_id)) return;
     reviewAdded.current.add(it.item_id);
     const rev = buildSpacedReviewRound(it, activity, reviewAdded.current.size);
@@ -288,6 +288,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
         setPreviewOpt(expected);
         setSolvedMap((m) => ({ ...m, [i]: true }));
         playSfx("word_complete");
+        if (activity !== "rhyme_odd") sayTarget(0.80);
         setFeedback(pickFeedback(gData, "gentle_reveal", i));
       } else if (w.length === 2) {
         setShowHelp(true);
@@ -340,7 +341,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
     "transposition_swap", "hamza_seat", "ta_ha_check",
   ].includes(activity);
   const canHint = !okAns && !!hintMsg && activity !== "phoneme_spotter" && activity !== "syllable_builder";
-  const hasHelpTools = canSyllables || canTrace || canHint;
+  const hasHelpTools = canSyllables || canHint;
   const nextStepHint = (pr.transfer_words || []).length > 0
     ? "الخطوة القادمة: كلمات جديدة"
     : pr.kind === "letter_drill" ? "اكتمل تدريب الحروف" : "الخطوة القادمة: إعادة قراءة الجملة";
@@ -417,6 +418,19 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
                   <span>بطيء</span>
                 </button>
 
+                {canTrace && (
+                  <button
+                    type="button"
+                    class={`btn sm nb-pill-btn ${showTrace ? "sel" : ""}`}
+                    onClick={() => { playSfx("ui_tap"); setShowTrace((v) => !v); }}
+                    aria-pressed={showTrace}
+                    data-act="toggle-trace"
+                  >
+                    <Icon n="pencil" s={15} />
+                    <span>تتبّع الحرف</span>
+                  </button>
+                )}
+
                 {hasHelpTools && (
                   <button
                     type="button"
@@ -441,17 +455,6 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
                     aria-pressed={showSyl}
                   >
                     <span>المقاطع</span>
-                  </button>
-                )}
-                {canTrace && (
-                  <button
-                    type="button"
-                    class={`btn sm ${showTrace ? "sel" : ""}`}
-                    onClick={() => { playSfx("ui_tap"); setShowTrace((v) => !v); }}
-                    aria-pressed={showTrace}
-                    data-act="toggle-trace"
-                  >
-                    <span>تتبّع الحرف</span>
                   </button>
                 )}
                 {canHint && (
