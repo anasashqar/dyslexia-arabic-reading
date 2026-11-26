@@ -145,6 +145,7 @@ const VERIFIED_STACK = [
   { category: "runtime", role: "الاستضافة", name: "Cloudflare Pages · Hugging Face Spaces" },
   { category: "inhouse", role: "تتبع الإتقان", name: "BKT (core/tracker.py)" },
   { category: "eval", role: "بيانات التدريب", name: "ASMDD (CC0) · Abjad-Kids (MIT)" },
+  { category: "eval", role: "معايرة مقروئية النصوص", name: "CAMeL-Lab/BAREC (ACL 2025)" },
   { category: "eval", role: "مقارنة مرجعية", name: "Whisper · wav2vec2 الحر" },
 ];
 
@@ -288,7 +289,10 @@ export function Library() {
           return (
             <tr key={t.id}>
               <td><b>{t.title}</b></td>
-              <td><span class="tag m">{LEVEL_TAG[t.level] || t.level || "نص"}</span></td>
+              <td>
+                <span class="tag m">{LEVEL_TAG[t.level] || t.level || "نص"}</span>
+                {t.barec_level && t.level !== "مخترعة" && <span class="tag" dir="ltr" style="margin-inline-start:4px">BAREC {Math.round(t.barec_level)}</span>}
+              </td>
               <td>{num(wc)}</td>
               <td><span class="tag">{t.tashkeel ? "مشكول" : "نص"}</span></td>
               <td class="muted" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>

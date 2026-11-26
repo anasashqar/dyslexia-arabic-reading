@@ -331,7 +331,8 @@ def g2p_variants(word: str) -> List[Tuple[str, List[str]]]:
 # ---------------------------------------------------------------- posterior classes
 MODEL_TOKEN_TO_CLASS = {
     "A": "a", "AH": "a", "AA": "aa", "I": "i", "II": "ii", "U": "u", "UU": "uu",
-    "sh": "$", "th": "^", "sil": None, "|": None, "[PAD]": None, "[UNK]": None, "<s>": None, "</s>": None,
+    "sh": "$", "th": "^", "sil": None, "|": None,
+    "[PAD]": None, "[UNK]": None, "<pad>": None, "<unk>": None, "<ctc>": None, "<s>": None, "</s>": None,
 }
 
 

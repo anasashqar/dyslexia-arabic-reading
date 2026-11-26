@@ -47,6 +47,7 @@ def _entry(
     tashkeel: str,
     body_override: str | None = None,
     comprehension: Tuple[dict, ...] = (),
+    barec_level: float | None = None,
 ) -> dict:
     body = body_override if body_override is not None else _bare(tashkeel)
     return {
@@ -56,6 +57,7 @@ def _entry(
         "focus_ar": focus_ar,
         "body": body,
         "tashkeel": tashkeel,
+        "barec_level": barec_level,
         "comprehension": [
             {"q": q["q"], "options": list(q["options"]), "answer": int(q["answer"])}
             for q in comprehension
@@ -287,8 +289,32 @@ LEVELED_TEXTS: Tuple[dict, ...] = (
 )
 
 
+# Verified sentence-level BAREC readability averages (1-19 scale; CAMeL-Lab/readability-camelbert-word-CE, ACL 2025):
+#   Grade 1 avg 6.91 (6.77-7.02) < Grade 2 avg 9.25 (8.85-9.67) < Grade 3 avg 9.91 (8.88-10.76) < Grade 4 avg 11.55.
+#   Confirmed monotonically by independent AraBERTv02 BAREC model (6.85 < 8.97 < 9.80 < 11.35).
+BAREC_SCORES: Dict[str, float] = {
+    "p1": 7.72, "p2": 10.15, "p3": 10.14,
+    "g1_01": 6.98, "g1_02": 6.87, "g1_03": 6.77, "g1_04": 7.02,
+    "g2_01": 8.85, "g2_02": 9.67, "g2_03": 9.43, "g2_04": 9.05,
+    "g3_01": 8.88, "g3_02": 10.08, "g3_03": 10.76,
+    "g4_01": 11.54, "g4_02": 11.55,
+    "nw_01": 16.50, "nw_02": 16.23,
+}
+
+
 def _norm_body(text: str) -> str:
     return " ".join(_bare(text or "").split())
+
+
+def barec_for_body(body: str) -> float | None:
+    """Return verified BAREC (1-19) sentence-level readability score for *body*, or None if custom."""
+    key = _norm_body(body)
+    if not key:
+        return None
+    for item in LEVELED_TEXTS:
+        if _norm_body(item["body"]) == key:
+            return item.get("barec_level") or BAREC_SCORES.get(item["code"])
+    return None
 
 
 def comprehension_for_body(body: str) -> List[dict]:

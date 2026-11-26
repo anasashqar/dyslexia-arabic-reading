@@ -149,6 +149,7 @@ export function Assess({ code }) {
                           <div class="row">
                             <b>{t.title}</b>
                             {t.level && t.level !== "sample" && <span class="tag">{t.level}</span>}
+                            {t.barec_level && t.level !== "مخترعة" && <span class="tag m" dir="ltr">BAREC {Math.round(t.barec_level)}</span>}
                             <span class="tag m sp">{num(wc)} كلمة</span>
                           </div>
                           <span class="muted" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%">{preview}</span>

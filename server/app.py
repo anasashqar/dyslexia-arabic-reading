@@ -38,7 +38,7 @@ if str(ROOT) not in sys.path:
 from core import auth
 from core import letters
 from core.adapter import TextAdapter, compute_adaptive_tokens, strip_diacritics
-from core.curriculum import comprehension_for_body
+from core.curriculum import barec_for_body, comprehension_for_body
 from core.practice import build_practice_items, clean_target_word, generate_letter_drills, select_transfer_words
 from core import evaluation
 from core import summary as summary_mod
@@ -1716,7 +1716,11 @@ class TashkeelRequest(BaseModel):
 def list_texts(claims: dict = Depends(need("teacher"))) -> dict:
     return {
         "texts": [
-            {**t, "comprehension": comprehension_for_body(t.get("body", ""))}
+            {
+                **t,
+                "comprehension": comprehension_for_body(t.get("body", "")),
+                "barec_level": barec_for_body(t.get("body", "")),
+            }
             for t in _store(claims).texts()
         ]
     }
@@ -2347,6 +2351,7 @@ def get_disclosure() -> dict:
             {"category": "runtime", "name": "Cloudflare Pages · Hugging Face Spaces", "role": "الاستضافة"},
             {"category": "inhouse", "name": "BKT (core/tracker.py)", "role": "تتبع الإتقان"},
             {"category": "eval", "name": "ASMDD (CC0) · Abjad-Kids (MIT)", "role": "بيانات التدريب"},
+            {"category": "eval", "name": "CAMeL-Lab/BAREC (ACL 2025)", "role": "معايرة مقروئية النصوص"},
             {"category": "eval", "name": "Whisper · wav2vec2 الحر", "role": "مقارنة مرجعية"},
         ],
     }

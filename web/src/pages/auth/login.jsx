@@ -57,7 +57,7 @@ const SCIENCE_ITEMS = [
   ["MTSS / RTI", "مجموعات الدعم"],
   ["BDA", "عرض هادئ"],
   ["BKT", "تتبع الإتقان"],
-  ["EGRA", "قراءة وفهم"],
+  ["BAREC · EGRA", "مقروئية وفهم"],
 ];
 
 function SplitWords({ text, offset = 0, accent = false }) {
