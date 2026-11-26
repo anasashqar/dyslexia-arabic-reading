@@ -2341,7 +2341,7 @@ def get_disclosure() -> dict:
         "models_and_libraries": [
             {"category": "runtime", "name": "ctc-forced-aligner (MMS-300M)", "role": "محاذاة الكلمات"},
             {"category": "runtime", "name": "Silero VAD", "role": "عزل التردد"},
-            {"category": "runtime", "name": "nabrah-ph-kids (MostafaMaroof/wav2vec2-arabic-phoneme-asr)", "role": "أصوات الأطفال"},
+            {"category": "runtime", "name": "nabrah-ph-kids-v2-xlsr (FatimahEmadEldin/wav2vec2-xls-r-300m-iqraeval)", "role": "أصوات الأطفال (النسخة 2)"},
             {"category": "runtime", "name": "arabic-diacritizer", "role": "التشكيل الآلي"},
             {"category": "runtime", "name": "ffmpeg", "role": "تجهيز الصوت"},
             {"category": "runtime", "name": "PyTorch / Transformers", "role": "تشغيل النماذج"},
@@ -2350,7 +2350,7 @@ def get_disclosure() -> dict:
             {"category": "runtime", "name": "IBM Plex Sans Arabic · Baloo Bhaijaan 2 · Noto Sans Arabic", "role": "الخطوط العربية"},
             {"category": "runtime", "name": "Cloudflare Pages · Hugging Face Spaces", "role": "الاستضافة"},
             {"category": "inhouse", "name": "BKT (core/tracker.py)", "role": "تتبع الإتقان"},
-            {"category": "eval", "name": "ASMDD (CC0) · Abjad-Kids (MIT)", "role": "بيانات التدريب"},
+            {"category": "eval", "name": "ASMDD (CC0) · Abjad-Kids (MIT) · abdelmonemhatem · IqraEval · L2-KSU", "role": "بيانات التدريب والتقييم"},
             {"category": "eval", "name": "CAMeL-Lab/BAREC (ACL 2025)", "role": "معايرة مقروئية النصوص"},
             {"category": "eval", "name": "Whisper · wav2vec2 الحر", "role": "مقارنة مرجعية"},
         ],

@@ -53,8 +53,17 @@
 - **التشغيل:** `NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids`، والعتبات تتبدل تلقائياً في `core/refine.py`. والـ Dockerfile يخبز النموذج بسر البناء `HF_TOKEN`.
 - **التحفظ:** معايرة العتبة واختبارها تمّا على نفس الأطفال المحجوزين، فلا يوجد اختبار مستقل للعتبة بعد. والعيّنة صغيرة (17 طفلاً).
 
-## الخطوات التالية
-1. قراءة `best_summary.json`: الفائز حسب متوسط AUC على الأطفال الجدد والكلمات الجديدة.
-2. رفع النموذج الفائز إلى HF خاص (`nabrah-ph-kids`).
-3. في `core/aligner.py`: استبدال `ph_id` بالنموذج الفائز، وحكم الكلمة بدمج العلامات السبع وعتبة `threshold_fpr20` بدل `score_threshold=-0.45`.
-4. الاختبارات، ثم النشر على HF Space، وتحديث الإفصاح.
+## 7. النسخة 2 متعددة البيانات ثنائية المراحل (`nabrah-v2-xlsr` مقابل `nabrah-v2-mostafa`، 26 نوفمبر 2026)
+- **التدريب على Kaggle (GPU T4 متوازي):**
+  - المرحلة 1 (2 حقبة، `lr=3e-5`): `IqraEval/Iqra_Extra_IS26` + `IWAN/L2-KSU-Dataset` + شرائح `Iqra_TTS`/`Iqra_train` مع تحوير نبرة أطفال (`VTLP`).
+  - المرحلة 2 (3 حقب، `lr=1.5e-5`): نفس 80% من أطفال `ASMDD` ×2 (حجز نفس الـ 17 طفلاً بلا تسرّب) + `abdelmonemhatem` (تقسيم التدريب 1,375 مقطعاً لأطفال حقيقيين ×4 بأخطائها الموسومة) + `Abjad-Kids` (160/فئة) + 25% إعادة عرض أخطاء نطق.
+- **النتائج المقارنة على 3 معايير مستقلة (متحدثون غير مرئيين):**
+  - **`anasashqar/nabrah-ph-kids-v2-xlsr` (الفائز والمنشور — `FatimahEmadEldin/wav2vec2-xls-r-300m-iqraeval`، `stage2_ep3`):**
+    - `ASMDD_hold` (`17` طفلاً): `gop_mean 0.698 (48.3%)` | `gop_min 0.722 (50.0%)` | `ctc_gap 0.726 (51.7%)` | `zcombo 0.723 (50.8%)`.
+    - `ab_val` (`247` تسجيلاً): `words_gop_mean 0.832` | `words_gop_min 0.845 (72.9%)` | `words_zcombo 0.839`.
+    - `ab_test` (`378` تسجيلاً): `all_gop_mean 0.797 (69.2%)` | `words_gop_mean 0.810 (71.7%)` | `words_gop_min 0.813 (74.8%)` | `words_zcombo 0.818`.
+    - البالغ: رصد «المدرصة» (`s→S`) و«كباب» (`t→b`) في `reading_01` و`reading_02` (سريع ومزعج)، و«أزرك» في `reading_03` (`gmin=-6.60`)، مع 0 إنذار كاذب على الكلمات السليمة في `reading_03`.
+  - **`anasashqar/nabrah-ph-kids-v2-mostafa` (`MostafaMaroof`، `stage2_ep1`):**
+    - `ASMDD_hold`: `gop_mean 0.689 (43.2%)` | `gop_min 0.711 (42.4%)` | `ctc_gap 0.708 (44.9%)`.
+    - `ab_test`: `words_gop_mean 0.784 (64.8%)` | `words_gop_min 0.789 (62.3%)`. فوّت «المدرصة» في `reading_01` و`reading_02`.
+- **الدمج والإطلاق:** `NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids-v2-xlsr` في `scripts/space_template/Dockerfile`، وعتبات `core/refine.py` (`GOP_MEAN_BAD = -0.85`، `GOP_MIN_STRONG = -5.5`).

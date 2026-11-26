@@ -135,7 +135,7 @@ const STACK_GROUPS = [
 const VERIFIED_STACK = [
   { category: "runtime", role: "محاذاة الكلمات", name: "ctc-forced-aligner (MMS-300M)" },
   { category: "runtime", role: "عزل التردد", name: "Silero VAD" },
-  { category: "runtime", role: "أصوات الأطفال", name: "nabrah-ph-kids (MostafaMaroof/wav2vec2-arabic-phoneme-asr)" },
+  { category: "runtime", role: "أصوات الأطفال (النسخة 2)", name: "nabrah-ph-kids-v2-xlsr (FatimahEmadEldin/wav2vec2-xls-r-300m-iqraeval)" },
   { category: "runtime", role: "التشكيل الآلي", name: "arabic-diacritizer" },
   { category: "runtime", role: "تجهيز الصوت", name: "ffmpeg" },
   { category: "runtime", role: "تشغيل النماذج", name: "PyTorch / Transformers" },
@@ -144,7 +144,7 @@ const VERIFIED_STACK = [
   { category: "runtime", role: "الخطوط العربية", name: "IBM Plex Sans Arabic · Baloo Bhaijaan 2 · Noto Sans Arabic" },
   { category: "runtime", role: "الاستضافة", name: "Cloudflare Pages · Hugging Face Spaces" },
   { category: "inhouse", role: "تتبع الإتقان", name: "BKT (core/tracker.py)" },
-  { category: "eval", role: "بيانات التدريب", name: "ASMDD (CC0) · Abjad-Kids (MIT)" },
+  { category: "eval", role: "بيانات التدريب والتقييم", name: "ASMDD (CC0) · Abjad-Kids (MIT) · abdelmonemhatem · IqraEval · L2-KSU" },
   { category: "eval", role: "معايرة مقروئية النصوص", name: "CAMeL-Lab/BAREC (ACL 2025)" },
   { category: "eval", role: "مقارنة مرجعية", name: "Whisper · wav2vec2 الحر" },
 ];

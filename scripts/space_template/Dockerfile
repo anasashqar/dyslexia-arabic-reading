@@ -25,7 +25,7 @@ ENV HOME=/home/user \
     DYSLEXIA_DATA_DIR=/home/user/data \
     ENABLE_LOCAL_ALIGNER=1 \
     MODAL_ANALYZE_URL= \
-    NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids
+    NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids-v2-xlsr
 WORKDIR /home/user/app
 
 # Models are baked at build time into the user's caches (alignment, VAD, phoneme ASR); the diacritizer ships in its package.

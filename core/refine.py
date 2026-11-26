@@ -25,17 +25,17 @@ PATTERN_MIN_SHARE = 0.8
 MIN_PAUSE_THRESHOLD = 0.85
 PAUSE_MEDIAN_MULT = 2.2
 OMIT_SCORE_FLOOR = -1.50
-# Accuracy thresholds, calibrated on the full pipeline over ASMDD children (notebooks/RESULTS.md):
-#  - base phoneme model: recall 45%, false alarms 24% on all 84 children (old MMS-score rule: 99% / 93%).
-#  - child-adapted model (NABRAH_PH_MODEL, e.g. anasashqar/nabrah-ph-kids): it scores children more
-#    confidently, so its cut-off sits higher. On 17 held-out children never seen in fine-tuning:
-#    recall 47% / false alarms 23% (base model on the same children: 32% / 27%).
-# GOP_MIN_STRONG keeps confident single-consonant substitutions (adult "كتاب"->"كباب", gop_min -9..-11).
+# Accuracy thresholds, calibrated on held-out Arabic child speech (notebooks/RESULTS.md & docs/evaluation_speech.md):
+#  - base phoneme model: recall 45%, false alarms 24% on all 84 ASMDD children (old MMS-score rule: 99% / 93%).
+#  - v2 child-adapted model (NABRAH_PH_MODEL=anasashqar/nabrah-ph-kids-v2-xlsr, 2-stage XLS-R IqraEval):
+#    * 17 held-out ASMDD children: gop_mean AUC 0.698 (thr@fa20=-0.826), gop_min AUC 0.722 (thr@fa20=-5.564), ctc_gap AUC 0.726 (51.7% rec@fa20).
+#    * 378 unseen Arabic child clips (abdelmonemhatem test): words gop_mean AUC 0.810 (71.7%), gop_min AUC 0.813 (74.8%), zcombo AUC 0.818.
+#    * Adult deliberate errors: catches s->S ("المدرصة") and t->b ("كباب") even in noisy fast speech, 0 FA on clean reading_03.
 import os as _os
 
 KIDS_MODEL = bool(_os.environ.get("NABRAH_PH_MODEL"))
-GOP_MEAN_BAD = -1.0 if KIDS_MODEL else -3.2
-GOP_MIN_STRONG = -8.0
+GOP_MEAN_BAD = -0.85 if KIDS_MODEL else -3.2
+GOP_MIN_STRONG = -5.5 if KIDS_MODEL else -8.0
 PUNCT = "،,.؟?!؛;:"
 
 
