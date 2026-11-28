@@ -17,6 +17,7 @@ import {
   buildInitialRounds,
   buildSpacedReviewRound,
   expectedAnswerFor,
+  phonemePositionsOf,
 } from "./planner.js";
 import { isMuted, playSfx, preloadCoreSfx, setMuted, speakSequence, speakWord, stopVoice } from "./sfx.js";
 import { BridgeStage } from "./BridgeStage.jsx";
@@ -274,8 +275,11 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
     if (okAns || wrong.includes(o)) return;
     const first = wrong.length === 0;
     const expected = expectedAnswerFor(it, activity, cfg);
+    const isMatch = activity === "phoneme_spotter"
+      ? phonemePositionsOf(it.target, it.focus_index, it.target_letter).includes(o)
+      : o === expected;
 
-    if (o === expected) {
+    if (isMatch) {
       markSolved(o, first, activity === "dot_builder" || activity === "letter_contrast");
     } else {
       const w = [...wrong, o];

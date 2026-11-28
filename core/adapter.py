@@ -279,15 +279,22 @@ def _selective_word(
     focus_letters: Set[str],
     enable_morph_split: bool,
 ) -> tuple[str, bool]:
-    """Keep only helpful internal marks (removing final case-ending clutter)."""
+    """Evidence-aligned Arabic diacritic scaffolding (never breaks cursive orthography).
+
+    Grounded in Schiff & Saiegh-Haddad (2017) and Maroun et al. (2020):
+    - `high`: full verified diacritics (mandatory scaffolding for emerging/struggling readers).
+    - `medium`: internal vowel & shadda cues retained (final case inflection omitted cleanly).
+    - `low`: clean unvoweled orthography keeping only internal shadda to prevent homographs.
+    Never injects non-orthographic prefix separators (e.g. `·`) that break cursive Arabic letters.
+    """
     diac_word = _apply_word_override(diac_word)
     pairs = _split_base_and_marks(diac_word)
     if not pairs:
         return diac_word, False
 
-    raw = "".join(b for b, _ in pairs)
     n = len(pairs)
-    has_focus = any(b in focus_letters for b, _ in pairs)
+    if level == "high":
+        return "".join(b + m for b, m in pairs), False
 
     if level == "low":
         out = []
@@ -296,51 +303,16 @@ def _selective_word(
             out.append(base + keep)
         return "".join(out), False
 
+    # Medium (transitional Grades 3-4): keep internal lexical vowels & shadda, drop final case mark
     out = []
     for idx, (base, marks) in enumerate(pairs):
         is_last = idx == n - 1
-        next_base = pairs[idx + 1][0] if idx + 1 < n else ""
         if is_last:
             keep = TANWEEN_FATH if (TANWEEN_FATH in marks and base != "ة") else ""
         else:
-            redundant_short = (
-                (FATHA in marks and next_base in ("ا", "ى"))
-                or (KASRA in marks and next_base == "ي")
-                or (DAMMA in marks and next_base == "و")
-            )
-            if level == "high":
-                if SHADDA in marks:
-                    v = KASRA if (KASRA in marks and next_base != "ي") else DAMMA if (DAMMA in marks and next_base != "و") else ""
-                    keep = SHADDA + v
-                elif not redundant_short and (KASRA in marks or DAMMA in marks or SUKUN in marks):
-                    keep = KASRA if KASRA in marks else DAMMA if DAMMA in marks else SUKUN
-                elif not redundant_short and FATHA in marks and base in focus_letters:
-                    keep = FATHA
-                else:
-                    keep = ""
-            else:
-                if SHADDA in marks:
-                    keep = SHADDA
-                elif not redundant_short and (n >= 5 or has_focus) and (KASRA in marks or DAMMA in marks):
-                    keep = KASRA if KASRA in marks else DAMMA
-                else:
-                    keep = ""
+            keep = marks
         out.append(base + keep)
-
-    rendered = "".join(out)
-
-    morph_split = False
-    if enable_morph_split and level == "high" and len(raw) >= 6:
-        for pref in ("فال", "بال", "كال", "لل"):
-            if raw.startswith(pref) and len(raw) - len(pref) >= 3:
-                split_pairs = _split_base_and_marks(rendered)
-                head = "".join(b + m for b, m in split_pairs[:1])
-                tail = "".join(b + m for b, m in split_pairs[1:])
-                rendered = f"{head}\u0640\u200a·\u200a{tail}"
-                morph_split = True
-                break
-
-    return rendered, morph_split
+    return "".join(out), False
 
 
 class TextAdapter:

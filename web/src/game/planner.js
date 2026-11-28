@@ -41,14 +41,33 @@ const PRONOUN_HA_WORDS = new Set(["معه", "عنه", "فيه", "إليه", "ع�
 const HAMZA_CHARS = new Set(["أ", "إ", "آ", "ؤ", "ئ", "ء"]);
 const TA_HA_CHARS = new Set(["ة", "ت", "ه"]);
 
-// Determine exact RTL phoneme position bucket (start / middle / end) for phonemic awareness
-export function phonemePositionOf(bareWord, focusIdx) {
-  const bare = stripArabic(bareWord);
-  if (!bare || bare.length < 2) return "start";
-  const idx = Math.max(0, Math.min(bare.length - 1, Number(focusIdx) || 0));
-  if (idx === 0) return "start";
-  if (idx === bare.length - 1) return "end";
-  return "middle";
+// Determine exact RTL phoneme position bucket(s) (start / middle / end), ignoring definite الـ and accepting repeated occurrences
+export function phonemePositionsOf(bareWord, focusIdx, focusLetter = "") {
+  let bare = stripArabic(bareWord);
+  if (!bare || bare.length < 2) return ["start"];
+  let offset = 0;
+  if (bare.startsWith("ال") && bare.length >= 4) {
+    bare = bare.slice(2);
+    offset = 2;
+  }
+  const ch = stripArabic(focusLetter)[0] || "";
+  const buckets = new Set();
+  if (ch) {
+    for (let k = 0; k < bare.length; k += 1) {
+      if (bare[k] === ch) {
+        buckets.add(k === 0 ? "start" : k === bare.length - 1 ? "end" : "middle");
+      }
+    }
+  }
+  if (!buckets.size) {
+    const idx = Math.max(0, Math.min(bare.length - 1, (Number(focusIdx) || 0) - offset));
+    buckets.add(idx === 0 ? "start" : idx === bare.length - 1 ? "end" : "middle");
+  }
+  return [...buckets];
+}
+
+export function phonemePositionOf(bareWord, focusIdx, focusLetter = "") {
+  return phonemePositionsOf(bareWord, focusIdx, focusLetter)[0] || "start";
 }
 
 // Shuffle syllables deterministically so the child MUST actively sequence them RTL (never already in order!)

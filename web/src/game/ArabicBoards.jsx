@@ -95,7 +95,7 @@ export function SunMoonBoard({ item, okAns, wrong, onPick, onSpeak }) {
   );
 }
 
-// 2) Tanween vs Real Noon («تنوين أم نون أصلية؟» — unbroken pause stem, exact tanween mark)
+// 2) Tanween vs Real Noon («تنوين أم نون أصلية؟» — auditory check without mutilated non-word stems)
 export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const tw = item.tanween_info;
   if (!tw) return null;
@@ -106,8 +106,6 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
     { key: "noon", tone: "moon", badge: "ن", title: "نون أصلية" },
   ];
 
-  const pauseStem = tw.pause_word || tw.stem_plain || item.target;
-
   return (
     <div class="nb-special-board" data-activity="tanween_check">
       <div class="nb-word-stage">
@@ -117,7 +115,7 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
           onClick={onSpeak}
           title="انقر للسماع"
         >
-          {okAns ? (item.target_display || item.target) : pauseStem}
+          {okAns ? (item.target_display || item.target) : "اسمع نهاية الكلمة"}
         </button>
       </div>
 
@@ -361,12 +359,12 @@ export function TranspositionSwapBoard({ item, okAns, onSolve, onMiss, onSpeak }
   );
 }
 
-// 6) Arabic Syllable Counting (displays authentic orthographic syllable chunks on reveal, never false hamzat-qat')
+// 6) Arabic Syllable Counting (revealed pills match exact counted phonological syllables 1-to-1)
 export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const phono = item.phonological_syllables || item.syllable_chunks || [];
-  const orthoChunks = (item.syllable_chunks && item.syllable_chunks.length >= 2) ? item.syllable_chunks : phono;
   const count = phono.length;
   if (count < 2) return null;
+  const displayPills = phono.map((s, idx) => (idx === 0 && s === "أَلْ" ? "الْـ" : s));
 
   const opts = useMemo(() => {
     const base = new Set([count]);
@@ -391,7 +389,7 @@ export function SyllableCountBoard({ item, okAns, wrong, onPick, onSpeak }) {
 
       {okAns && (
         <div class="nb-syl-reveal" dir="rtl">
-          {orthoChunks.map((s, idx) => (
+          {displayPills.map((s, idx) => (
             <span key={idx} class="nb-syl-pill">{s}</span>
           ))}
         </div>

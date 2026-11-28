@@ -110,149 +110,35 @@ function LockButton({ onExit, big = false, instant = false }) {
   );
 }
 
-// Band-limited (300–3400Hz) human voice energy helper on an existing Web Audio AnalyserNode.
-// Ignores 50/60Hz electrical hum, laptop fan rumble (<250Hz) and high-frequency hiss (>3.5kHz).
-function speechBandEnergy(an, freqBuf, sampleRate) {
-  an.getByteFrequencyData(freqBuf);
-  const binHz = (sampleRate || 48000) / an.fftSize;
-  const i0 = Math.max(1, Math.floor(280 / binHz));
-  const i1 = Math.min(freqBuf.length - 1, Math.ceil(3400 / binHz));
-  let sum = 0;
-  for (let i = i0; i <= i1; i++) sum += freqBuf[i];
-  return (sum / Math.max(1, i1 - i0 + 1)) / 255;
-}
-
-// Zero-download live Web Audio voice-activity + adaptive-pace + word-burst line synchronizer.
-// Calibrates ambient noise floor automatically, tracks vocal peaks and reader's live speaking rate,
-// advances on natural clause pauses (~260ms) or continuous spillover, and supports Space/ArrowDown.
-function useLineVoiceTracker({ active, stream, lineTexts, curLine, onAdvance }) {
+// BDA-standard manual line-focus ruler navigation (Space / ArrowDown / ArrowUp / tap line).
+// Deliberately avoids unverified energy-pulse auto-jumping that misfires on background noise or hesitations.
+function useLineRulerKeys({ active, lineCount, curLine, onChange }) {
   const curRef = useRef(curLine);
   curRef.current = curLine;
 
   useEffect(() => {
-    if (!active || !lineTexts || lineTexts.length < 2) return undefined;
+    if (!active || lineCount < 2) return undefined;
     const onKey = (e) => {
+      if (e.target && ["BUTTON", "INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
       if (e.code === "Space" || e.key === "ArrowDown") {
         const idx = curRef.current;
-        if (idx < lineTexts.length - 1) {
+        if (idx < lineCount - 1) {
           e.preventDefault();
-          const next = idx + 1;
-          curRef.current = next;
-          onAdvance(next);
+          curRef.current = idx + 1;
+          onChange(idx + 1);
+        }
+      } else if (e.key === "ArrowUp") {
+        const idx = curRef.current;
+        if (idx > 0) {
+          e.preventDefault();
+          curRef.current = idx - 1;
+          onChange(idx - 1);
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, lineTexts.length]);
-
-  useEffect(() => {
-    if (!active || !stream || !lineTexts || lineTexts.length < 2) return undefined;
-    if (typeof window === "undefined") return undefined;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return undefined;
-
-    const lineCounts = lineTexts.map((t) => Math.max(2, String(t || "").trim().split(/\s+/).filter(Boolean).length));
-    let ctx = null;
-    let src = null;
-    let timer = null;
-    let voicedMs = 0;
-    let silenceMs = 0;
-    let dipMs = 0;
-    let bursts = 0;
-    let inBurst = false;
-    let heardVoice = false;
-    let noiseFloor = 0.015;
-    let frames = 0;
-    let msPerWord = 280; // adapts live to adult or child reading speed
-    let lastLine = curRef.current;
-
-    const resetLine = (idx) => {
-      lastLine = idx;
-      voicedMs = 0;
-      silenceMs = 0;
-      dipMs = 0;
-      bursts = 0;
-      inBurst = false;
-      heardVoice = false;
-    };
-
-    try {
-      ctx = new AC();
-      if (ctx.resume) ctx.resume().catch(() => {});
-      src = ctx.createMediaStreamSource(stream);
-      const an = ctx.createAnalyser();
-      an.fftSize = 1024;
-      an.smoothingTimeConstant = 0.35;
-      src.connect(an);
-      const freqBuf = new Uint8Array(an.frequencyBinCount);
-      const STEP_MS = 50;
-
-      timer = setInterval(() => {
-        const idx = curRef.current;
-        if (idx !== lastLine) resetLine(idx);
-        if (idx >= lineCounts.length - 1) return;
-
-        frames += 1;
-        const energy = speechBandEnergy(an, freqBuf, ctx.sampleRate);
-        if (frames <= 4) {
-          noiseFloor = frames === 1 ? energy : noiseFloor * 0.6 + energy * 0.4;
-        } else if (energy < noiseFloor * 1.6 + 0.01) {
-          noiseFloor = noiseFloor * 0.92 + energy * 0.08;
-        }
-
-        const speechThr = Math.max(0.025, noiseFloor * 2.1 + 0.018);
-        const isVoiced = energy > speechThr;
-
-        if (isVoiced) {
-          heardVoice = true;
-          voicedMs += STEP_MS;
-          silenceMs = 0;
-          if (!inBurst && dipMs >= 100) {
-            bursts += 1;
-            inBurst = true;
-          } else if (!inBurst && bursts === 0) {
-            bursts = 1;
-            inBurst = true;
-          }
-          dipMs = 0;
-        } else {
-          dipMs += STEP_MS;
-          if (dipMs >= 100) inBurst = false;
-          if (heardVoice) silenceMs += STEP_MS;
-        }
-
-        const words = lineCounts[idx];
-        const expectedMs = Math.max(650, Math.min(3400, words * msPerWord));
-        const minBursts = Math.max(2, Math.floor(words * 0.6));
-        const enoughSpeech = voicedMs >= expectedMs * 0.58 || (bursts >= minBursts && voicedMs >= 550);
-        const pauseAdvance = heardVoice && enoughSpeech && silenceMs >= 260;
-        const spilloverAdvance = heardVoice && (
-          (voicedMs >= expectedMs * 1.25 && silenceMs >= 110)
-          || voicedMs >= expectedMs * 1.6
-        );
-
-        if (pauseAdvance || spilloverAdvance) {
-          if (voicedMs >= 500) {
-            const observed = Math.max(190, Math.min(600, voicedMs / words));
-            msPerWord = msPerWord * 0.65 + observed * 0.35;
-          }
-          const next = idx + 1;
-          curRef.current = next;
-          resetLine(next);
-          onAdvance(next);
-        }
-      }, STEP_MS);
-    } catch {
-      /* graceful fallback: manual tap / Space / next-line button always works */
-    }
-
-    return () => {
-      if (timer) clearInterval(timer);
-      try { if (src) src.disconnect(); } catch { /* ignore */ }
-      try { if (ctx && ctx.state !== "closed") ctx.close(); } catch { /* ignore */ }
-    };
-  }, [active, stream, lineTexts.join("|")]);
+  }, [active, lineCount]);
 }
 
 // Unified recording control: one active button at a time (plus optional sample-audio shortcut in demo mode).
@@ -318,58 +204,9 @@ function ChildChrome({ name, lock, steps, children }) {
 
 function LetterGrid({ st, onDone, onFinishNow, lock, again }) {
   const [phase, setPhase] = useState("idle");
-  const [stream, setStream] = useState(null);
   const [curIdx, setCurIdx] = useState(0);
-  const total = (st.items || []).length;
 
   useEffect(() => { setCurIdx(0); }, [st.session_id, again]);
-
-  // Zero-download band-limited adaptive voice cursor: advances after each spoken letter pause
-  useEffect(() => {
-    if (phase !== "rec" || !stream || total < 2) return undefined;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return undefined;
-    let ctx = null;
-    let src = null;
-    let timer = null;
-    let voiced = false;
-    let quietMs = 0;
-    let noiseFloor = 0.015;
-    let frames = 0;
-    try {
-      ctx = new AC();
-      if (ctx.resume) ctx.resume().catch(() => {});
-      src = ctx.createMediaStreamSource(stream);
-      const an = ctx.createAnalyser();
-      an.fftSize = 1024;
-      an.smoothingTimeConstant = 0.35;
-      src.connect(an);
-      const freqBuf = new Uint8Array(an.frequencyBinCount);
-      timer = setInterval(() => {
-        frames += 1;
-        const energy = speechBandEnergy(an, freqBuf, ctx.sampleRate);
-        if (frames <= 4) noiseFloor = frames === 1 ? energy : noiseFloor * 0.6 + energy * 0.4;
-        else if (energy < noiseFloor * 1.6 + 0.01) noiseFloor = noiseFloor * 0.92 + energy * 0.08;
-        const thr = Math.max(0.025, noiseFloor * 2.1 + 0.018);
-        if (energy > thr) {
-          voiced = true;
-          quietMs = 0;
-        } else if (voiced) {
-          quietMs += 60;
-          if (quietMs >= 240) {
-            voiced = false;
-            quietMs = 0;
-            setCurIdx((idx) => (idx < total - 1 ? idx + 1 : idx));
-          }
-        }
-      }, 60);
-    } catch { /* manual tap always works */ }
-    return () => {
-      if (timer) clearInterval(timer);
-      try { if (src) src.disconnect(); } catch { /* ignore */ }
-      try { if (ctx && ctx.state !== "closed") ctx.close(); } catch { /* ignore */ }
-    };
-  }, [phase, stream, total]);
 
   return (
     <ChildChrome name={st.name} lock={lock}>
@@ -394,7 +231,6 @@ function LetterGrid({ st, onDone, onFinishNow, lock, again }) {
         <Recorder
           url={`/api/probes/letters/${st.session_id}/audio`}
           onPhaseChange={setPhase}
-          onStream={setStream}
           onDone={onDone}
         />
         {again && phase === "idle" && onFinishNow && (
@@ -674,12 +510,11 @@ export default function Child({ s, onExit }) {
     ? splitTokenLines(activeTokens).map((ln) => ln.map(({ tok }) => tok.raw || tok.adapted || "").join(" "))
     : splitLines(activeText);
 
-  useLineVoiceTracker({
-    active: (screen === "read" || screen === "reread") && recPhase === "rec" && lf && activeLineTexts.length > 1,
-    stream: recStream,
-    lineTexts: activeLineTexts,
+  useLineRulerKeys({
+    active: (screen === "read" || screen === "reread") && lf && activeLineTexts.length > 1,
+    lineCount: activeLineTexts.length,
     curLine,
-    onAdvance: setCurLine,
+    onChange: setCurLine,
   });
 
   const isDemo = s.ws === "demo";
@@ -803,6 +638,13 @@ export default function Child({ s, onExit }) {
               <div key={idx} ref={(el) => { lineRefs.current[idx] = el; }} class={`rline ${curLine === idx ? "cur" : ""}`} onClick={() => setCurLine(idx)}>{ln}</div>
             ))}
           </div>
+          {lf && activeLineTexts.length > 1 && (
+            <div class="row" style="justify-content:center;gap:8px" aria-label="التنقل بين السطور">
+              <button type="button" class="btn sm" disabled={curLine <= 0} onClick={() => setCurLine((i) => Math.max(0, i - 1))}>السطر السابق</button>
+              <span class="muted" style="font-size:0.84rem">{num(curLine + 1)} / {num(activeLineTexts.length)}</span>
+              <button type="button" class="btn sm" disabled={curLine >= activeLineTexts.length - 1} onClick={() => setCurLine((i) => Math.min(activeLineTexts.length - 1, i + 1))}>السطر التالي</button>
+            </div>
+          )}
           <Recorder
             text={text}
             extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
