@@ -141,7 +141,7 @@ try {
   await page.getByRole("heading", { name: "النصوص" }).waitFor();
   await page.locator("table tbody tr").first().waitFor();
   check(await page.locator("table tbody tr").count() === 18, "library loads all 18 leveled passages");
-  for (const [lv, exp] of [["الأول", 4], ["الثاني", 6], ["الثالث", 4], ["الرابع", 2], ["مخترعة", 2], ["الكل", 18]]) {
+  for (const [lv, exp] of [["الأول", 4], ["الثاني", 6], ["الثالث", 4], ["الرابع", 2], ["كلمات غير حقيقية", 2], ["الكل", 18]]) {
     const btn = page.locator('[role=group][aria-label="تصفية حسب الصف"]').getByRole("button", { name: new RegExp(`^${lv}\\s*\\(`) });
     await btn.click();
     await page.waitForTimeout(100);
@@ -174,11 +174,11 @@ try {
   await page.getByRole("button", { name: "اعتماد البقية" }).click();
   await page.locator("[data-sec=khulasa]").waitFor();
   check(await page.locator("[data-status=done]").innerText() === "تمّت المراجعة" && /أخطاء/.test(await page.locator(".k-line").innerText()), "everything reviewed: tag «تمّت المراجعة» and «الخلاصة» line: " + await page.locator(".k-line").innerText());
-  check(await page.locator("[data-sec=khulasa]").getByRole("button", { name: /ابدأ التدريب/ }).isVisible(), "«الخلاصة» offers direct «ابدأ التدريب» button");
+  check(await page.locator("[data-sec=khulasa]").getByRole("button", { name: /إسناد التدريب/ }).isVisible(), "review completion opens «إسناد التدريب» cleanly without duplicate checkboxes");
   await shotBoth("20_result_khulasa");
-  // Also verify standalone #/assign/c1_inbox page («حفظ لوقت لاحق» and «سلّم للطفل»)
-  await hash("assign/c1_inbox");
-  await page.getByRole("heading", { name: "التدريب" }).waitFor();
+  // Click «إسناد التدريب» directly to verify the single training-assignment screen («حفظ لوقت لاحق» and «سلّم للطفل»)
+  await page.locator("[data-sec=khulasa]").getByRole("button", { name: /إسناد التدريب/ }).click();
+  await page.getByRole("heading", { name: "إسناد التدريب" }).waitFor();
   await page.locator("input[type=checkbox]").first().waitFor();
   check(await page.getByRole("button", { name: "سلّم للطفل" }).isEnabled() && await page.getByRole("button", { name: "حفظ لوقت لاحق" }).isEnabled(), "assign page: «سلّم للطفل» next to «حفظ لوقت لاحق»");
   await page.getByRole("button", { name: "حفظ لوقت لاحق" }).click();
@@ -244,7 +244,7 @@ try {
   await page.getByRole("heading", { name: "ليان" }).waitFor();
   await page.locator("[data-sec=measures]").waitFor();
   check(await page.locator(".tabs .tab").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الملخص|الجلسات|الأخطاء|التقدم" && await page.locator("[role=tabpanel]").count() === 1, "profile: four tabs, one panel visible at a time");
-  check(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "المقياس|آخر قياس|التغيّر", "«الملخص»: table المقياس|آخر قياس|التغيّر");
+  check(/^المقياس\|آخر قياس(\|التغيّر)?$/.test(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|"))), "«الملخص»: clean measures table (hides empty التغيّر column)");
   check(await page.locator("[data-sec=measures] tbody td:first-child").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الحروف|دقة القراءة|السرعة", "«الملخص»: rows الحروف، دقة القراءة، السرعة");
   check(/المهارة/.test(await page.locator("[data-sec=plan]").innerText()) && /مسند/.test(await page.locator("[data-sec=plan]").innerText()), "«الملخص»: target skill line and current assigned training tag");
   await page.locator('button[aria-label="تعديل الاسم"]').click();
@@ -488,8 +488,8 @@ try {
   await page.getByRole("button", { name: "خليجية", exact: true }).click();
   await page.getByRole("button", { name: "حفظ" }).click();
   await page.getByRole("heading", { name: "نور الهدى" }).waitFor();
-  await page.locator("[data-sec=screening]").waitFor();
-  check(true, "new student: name + intake saved, empty profile opens with screening tag");
+  await page.locator("[data-sec=empty-profile]").waitFor();
+  check(true, "new student: name + intake saved, empty profile opens cleanly");
   await go_to(page, `${BASE}/#/new`);
   await page.locator("label.chk", { hasText: "موافقة ولي الأمر" }).locator("input").check();
   await page.getByRole("button", { name: "حفظ" }).click();

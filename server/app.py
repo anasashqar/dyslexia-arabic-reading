@@ -1269,8 +1269,8 @@ def _seed_demo_history(st: Store) -> None:
         if st.get_meta("history_seed"):
             return
         try:
-            for code, grade in (("c1", "الثالث"), ("c2", "الثالث"), ("c3", "الرابع"), ("c4", "الثاني")):  # demo grade labels only
-                st.db.execute("UPDATE students SET grade=? WHERE code=? AND (grade IS NULL OR grade='')", (grade, code))
+            for code, grade in (("c1", "الثاني"), ("c2", "الثاني"), ("c3", "الثاني"), ("c4", "الثاني")):  # matches demo classroom «الثاني أ»
+                st.db.execute("UPDATE students SET grade=? WHERE code=?", (grade, code))
             st._commit()
         except Exception as exc:  # the demo still works without grade defaults
             print(f"[demo history] {exc}")

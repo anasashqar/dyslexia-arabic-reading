@@ -40,12 +40,6 @@ export const EMPTY_INTAKE = () => ({
 
 export const dialectLabel = (k) => (DIALECTS.find(([id]) => id === k) || ["", "غير محدد"])[1];
 
-export function PriorityTag({ screening }) {
-  if (!screening) return null;
-  const cls = screening.tier === "priority" ? "p" : screening.tier === "watch" ? "a" : screening.tier === "unmeasured" ? "m" : "";
-  return <span class={`tag ${cls}`} title={screening.disclaimer || "مؤشر أولوية للمتابعة الصفّية وليس تشخيصاً"}>{screening.label}</span>;
-}
-
 function ChoiceRow({ label, value, options, onChange }) {
   return (
     <div class="intake-row">

@@ -38,11 +38,7 @@ export function Classrooms() {
     } catch (e) { toast(e.message, true); }
   };
 
-  const statsOf = (cid) => {
-    const mine = students.filter((s) => Number(s.classroom_id) === Number(cid));
-    const need = mine.filter((s) => ["priority", "watch"].includes((s.screening || {}).tier)).length;
-    return { total: mine.length, need };
-  };
+  const countOf = (cid) => students.filter((s) => Number(s.classroom_id) === Number(cid)).length;
 
   const unassigned = students.filter((s) => s.classroom_id == null).length;
 
@@ -86,7 +82,7 @@ export function Classrooms() {
       {rooms.length > 0 && (
         <div class="class-grid">
           {rooms.map((c) => {
-            const st = statsOf(c.id);
+            const total = countOf(c.id);
             return (
               <div class="card class-card" key={c.id} role="button" tabIndex={0}
                 onClick={(e) => { if (!e.target.closest("button,a")) go(`classroom/${c.id}`); }}
@@ -98,8 +94,7 @@ export function Classrooms() {
                   </span>
                 </div>
                 <div class="row" style="gap:10px;margin-top:4px">
-                  <span class="class-count"><b>{num(st.total)}</b> <span class="muted">{st.total === 1 ? "طالب" : "طلاب"}</span></span>
-                  {st.need > 0 && <span class="tag a sp">{num(st.need)} للمتابعة</span>}
+                  <span class="class-count"><b>{num(total)}</b> <span class="muted">{total === 1 ? "طالب" : "طلاب"}</span></span>
                 </div>
               </div>
             );

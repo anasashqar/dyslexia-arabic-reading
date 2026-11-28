@@ -6,6 +6,7 @@ import { ConfirmBtn, ErrorBox, Icon, Skeleton, Btn, Who, go, nameOf, num, ok, re
 // «تقييم»: launched from a student's profile or table row; scales cleanly to 30+ students via instant search.
 const CARDS = [["read", "قراءة نص", "lines"], ["letters", "الحروف", "grid"]];
 const LEVEL_CHIPS = ["الكل", "الأول", "الثاني", "الثالث", "الرابع", "مخترعة"];
+const LEVEL_NAME = { "الكل": "الكل", "الأول": "الأول", "الثاني": "الثاني", "الثالث": "الثالث", "الرابع": "الرابع", "مخترعة": "كلمات غير حقيقية" };
 
 export function Assess({ code }) {
   const [data, err, reload] = useLoad("/api/students");
@@ -134,7 +135,7 @@ export function Assess({ code }) {
                       if (lv !== "الكل" && cnt === 0) return null;
                       return (
                         <button key={lv} type="button" class={`btn sm ${levelFilter === lv ? "p sel" : ""}`} aria-pressed={levelFilter === lv} onClick={() => setLevelFilter(lv)}>
-                          {lv} ({num(cnt)})
+                          {LEVEL_NAME[lv] || lv} ({num(cnt)})
                         </button>
                       );
                     })}
@@ -148,7 +149,7 @@ export function Assess({ code }) {
                         <button class={`text-card ${picked ? "sel" : ""}`} key={t.id} aria-pressed={picked} onClick={() => setTextId(String(t.id))}>
                           <div class="row">
                             <b>{t.title}</b>
-                            {t.level && t.level !== "sample" && <span class="tag">{t.level}</span>}
+                            {t.level && t.level !== "sample" && <span class="tag">{LEVEL_NAME[t.level] || t.level}</span>}
                             <span class="tag m sp">{num(wc)} كلمة</span>
                           </div>
                           <span class="muted" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%">{preview}</span>

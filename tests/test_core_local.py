@@ -420,7 +420,7 @@ def test_curriculum_library_and_banks() -> None:
     # Expanded banks check
     unique_transfer = {w for v in TRANSFER_BANK_BY_SKILL.values() for w, _ in v}
     assert len(unique_transfer) >= 140 and all(len(v) == 24 for v in TRANSFER_BANK_BY_SKILL.values()), len(unique_transfer)
-    assert len(TRANSFER_BANK_BY_LETTER) == 30 and sum(len(v) for v in TRANSFER_BANK_BY_LETTER.values()) == 180
+    assert len(TRANSFER_BANK_BY_LETTER) == 30 and sum(len(v) for v in TRANSFER_BANK_BY_LETTER.values()) >= 240
     assert len(RHYME_FAMILIES) == 42
     assert len(extract_curriculum_diacritic_map()) >= 250
 

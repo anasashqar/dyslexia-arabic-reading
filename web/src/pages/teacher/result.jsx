@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session as authSession } from "../../lib/api.js";
-import { DemoStepsBar, setDemoFlow } from "../../lib/demo_flow.jsx";
+import { DemoStepsBar } from "../../lib/demo_flow.jsx";
 import { playClip, preloadClip, stopClip } from "../../lib/player.js";
 import { speakWord } from "../../game/sfx.js";
-import { ACTIVITY_META, activityKindForItem } from "../../game/planner.js";
 import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
-import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
+import { Art, BAND, Btn, CODE, CODES, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
 
-// «النتيجة»: summary line -> word chips / letter grid -> selected item (auto-saved) -> «الخلاصة» with inline practice checklist & direct hand-off.
+// «النتيجة»: summary line -> word chips / letter grid -> selected item (auto-saved) -> clean hand-off to «إسناد التدريب».
 
 function usePlayer() {
   const [playing, setPlaying] = useState(false);
@@ -82,31 +81,11 @@ const CodePicker = ({ value, onPick }) => (
   </div>
 );
 
-function Khulasa({ line, children, primary, secondary }) {
+function Khulasa({ line, primary, secondary }) {
   return (
     <div class="card khulasa" data-sec="khulasa">
-      <h3 class="sec">الخلاصة</h3>
       <div class="k-line">{line}</div>
-      {children}
       <div class="row">{primary}{secondary}</div>
-    </div>
-  );
-}
-
-export function DecisionBar({ sid, session, rereads }) {
-  const savedDec = session.reread_decision ? session.reread_decision.decision : "";
-  const [dec, setDec] = useState(savedDec);
-  useEffect(() => { setDec(savedDec); }, [sid, savedDec]);
-  useEffect(() => {
-    if (rereads.some((r) => !r.seen)) api(`/api/sessions/${sid}/seen`, { method: "POST", body: {} }).then(refreshDecisions).catch(() => {});
-  }, [sid]);
-  const choose = async (v) => {
-    try { await api(`/api/sessions/${sid}/reread-decision`, { method: "POST", body: { decision: v } }); setDec(v); ok("حُفظ القرار"); }
-    catch (e) { toast(e.message, true); }
-  };
-  return (
-    <div class="row" role="group" aria-label="القرار">
-      {Object.entries(DECISION).map(([k, t]) => <button class={`btn ${dec === k ? "sel" : ""}`} key={k} data-d={k} aria-pressed={dec === k} onClick={() => choose(k)}>{t}</button>)}
     </div>
   );
 }
@@ -129,8 +108,6 @@ export function Review({ sid }) {
   const [complete, setComplete] = useState(false);
   const [codes, setCodes] = useState({});
   const [savedAt, setSavedAt] = useState(0);
-  const [practiceItems, setPracticeItems] = useState(null);
-  const [pick, setPick] = useState(null);
   const [playing, play] = usePlayer();
   const isDemo = (authSession.get() || {}).ws === "demo";
 
@@ -141,9 +118,6 @@ export function Review({ sid }) {
     setDec(d);
     setMissed([]);
     setComplete(!!data.session.review_complete);
-    const drillItems = (data.session.drill && data.session.drill.items) || null;
-    setPracticeItems(drillItems && drillItems.length ? drillItems : null);
-    setPick(null);
   }, [data]);
 
   const res = data ? data.session : null;
@@ -167,10 +141,6 @@ export function Review({ sid }) {
         review_complete: nextComplete,
       },
     });
-    if (r && r.practice && Array.isArray(r.practice.items)) {
-      setPracticeItems(r.practice.items);
-      setPick(null);
-    }
     setSavedAt(Date.now());
     refreshDecisions();
     return r;
@@ -201,9 +171,6 @@ export function Review({ sid }) {
   const wrong = diags.filter((d) => dec[d.diag_index] !== false).length + missed.filter((i) => !byEvent[i]).length;
   const confirmed = diags.filter((d) => dec[d.diag_index] === true);
   const rereads = data.rereads || [];
-  const pItems = practiceItems || [];
-  const chosen = pick || pItems.map((i) => i.item_id);
-  const togglePick = (id) => setPick(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   const decide = (v) => {
     const nd = { ...dec, [cur.diag_index]: v };
@@ -226,25 +193,6 @@ export function Review({ sid }) {
   };
   const finish = (to) => async () => {
     try { await persist(); go(to); } catch (e) { toast(e.message, true); }
-  };
-  const resolveChosenIds = async () => {
-    if (pItems.length > 0) return chosen;
-    const pr = await api(`/api/practice/${sid}`);
-    const items = pr.items || [];
-    setPracticeItems(items);
-    return items.map((i) => i.item_id);
-  };
-  const deliverNow = async () => {
-    try {
-      await persist();
-      const ids = await resolveChosenIds();
-      if (!ids.length) { toast("اختر كلمة واحدة على الأقل", true); return; }
-      await api(`/api/sessions/${sid}/assign`, { method: "POST", body: { item_ids: ids } });
-      if (isDemo) setDemoFlow({ sid, student: res.student_id });
-      const tok = await api("/api/child-token", { method: "POST", body: { student_id: res.student_id, text_id: null } });
-      authSession.enterChild(isDemo ? { ...tok, direct: true } : tok);
-      go("child");
-    } catch (e) { toast(e.message, true); }
   };
 
   return (
@@ -310,27 +258,11 @@ export function Review({ sid }) {
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}
           primary={confirmed.length > 0
-            ? <Btn class="g" disabled={pItems.length > 0 && chosen.length === 0} onClick={deliverNow}><Icon n="lock" s={18} /> ابدأ التدريب</Btn>
+            ? <Btn class="g" onClick={finish(`assign/${sid}`)}>إسناد التدريب <Icon n="next" s={16} /></Btn>
             : <Btn class="g" onClick={finish(`student/${res.student_id}`)}>ملف الطالب</Btn>}
           secondary={confirmed.length > 0
             ? <Btn onClick={finish(`student/${res.student_id}`)}>ملف الطالب</Btn>
-            : null}>
-          {confirmed.length > 0 && pItems.length > 0 && (
-            <div class="row" style="gap:12px" data-sec="practice-pick" role="group" aria-label="كلمات التدريب">
-              {pItems.map((it) => {
-                const badge = (ACTIVITY_META[activityKindForItem(it)] || {}).badge || "";
-                return (
-                  <label class="chk" key={it.item_id}>
-                    <input type="checkbox" checked={chosen.includes(it.item_id)} onChange={() => togglePick(it.item_id)} />
-                    <b style="font-size:1.08rem">{it.target_display || it.target}</b>
-                    <span class="tag m">{CODE[codeOf(it)]}</span>
-                    {badge && <span class="tag p">{badge}</span>}
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </Khulasa>
+            : null} />
       )}
       {rereads.length > 0 && (
         <div class="card row" data-sec="reread-link">

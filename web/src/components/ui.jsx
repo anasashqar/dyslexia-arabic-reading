@@ -86,7 +86,6 @@ export const SKILL = {
   morphological_structure: "الصرف", omission_tracking: "الحذف والإضافة", fluency_hesitation: "الطلاقة",
 };
 export const KIND = { reading: "قراءة نص", letters: "الحروف" };
-export const DECISION = { continue: "استمر بالتدريب", change: "عدّل الخطة", refer: "إحالة لمختص" };
 
 // Consistent Latin numerals across the entire UI (matches dates, percentages, and scores cleanly).
 export const num = (n) => String(Number(n));

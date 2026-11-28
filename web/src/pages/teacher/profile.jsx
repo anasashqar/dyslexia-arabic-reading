@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
+import { fetchClassrooms, mergeStudentsWithRooms, peekClassrooms } from "../../lib/classrooms_store.js";
 import { LineChart, Legend, SkillRadar } from "../../components/charts.jsx";
-import { EMPTY_INTAKE, IntakeFields, PriorityTag } from "../../components/intake.jsx";
+import { EMPTY_INTAKE, IntakeFields } from "../../components/intake.jsx";
 import { MeasureTable } from "../../components/measures.jsx";
 import { Btn, CODE, ErrorBox, Icon, KIND, SKILL, Skeleton, Who, fmtDate, num, ok, rememberNames, toast, useLoad } from "../../components/ui.jsx";
 
@@ -45,17 +46,25 @@ const stripMarks = (s) => String(s || "").replace(/[\u064B-\u065F\u0670]/g, "").
 export function Profile({ code }) {
   const [d, err, reload] = useLoad(`/api/students/${code}/summary`, [code]);
   const [skills] = useLoad(`/api/student/${code}`, [code]);
+  const [rooms, setRooms] = useState(peekClassrooms);
   const [editingName, setEditingName] = useState(false);
   const [nm, setNm] = useState("");
   const [tab, setTab] = useState("sum");
   const [editIntake, setEditIntake] = useState(false);
   const [draftIntake, setDraftIntake] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchClassrooms().then((r) => live && setRooms(r)).catch(() => {});
+    return () => { live = false; };
+  }, []);
   useEffect(() => { if (d) rememberNames([d.student]); }, [d]);
   useEffect(() => { if (d && d.intake) setDraftIntake(d.intake); }, [d]);
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!d) return <div class="body"><Skeleton rows={3} /></div>;
 
-  const me = d.student, plan = d.plan, scr = d.screening || {};
+  const meRaw = d.student;
+  const me = mergeStudentsWithRooms([meRaw], rooms)[0] || meRaw;
+  const plan = d.plan, scr = d.screening || {};
   const liveSessions = (d.sessions || []).filter((x) => !isLegacyDemoHistory(x.id));
   const pr = {
     letters: (d.progress.letters || []).filter((p) => !isLegacyDemoHistory(p.id)),
@@ -136,7 +145,9 @@ export function Profile({ code }) {
               </button>
             </div>
           )}
-          {me.grade && <span class="tag m">{me.grade === "روضة" ? "روضة" : `الصف ${me.grade}`}</span>}
+          {(me.classroom_name || me.grade) && (
+            <span class="tag m">{me.classroom_name || (me.grade === "روضة" ? "روضة" : `الصف ${me.grade}`)}</span>
+          )}
           {!me.consent && <span class="tag a">موافقة ناقصة</span>}
           {hasSessions && (
             <div class="row sp">
@@ -151,10 +162,11 @@ export function Profile({ code }) {
 
       {!hasSessions ? (
         <div class="card empty-profile" data-sec="empty-profile">
-          <div class="row" data-sec="screening" style="justify-content:center;gap:8px">
-            <PriorityTag screening={scr} />
-            {scr.sensory_alert && <span class="tag a">السمع والبصر</span>}
-          </div>
+          {scr.sensory_alert && (
+            <div class="row" data-sec="screening" style="justify-content:center;gap:8px">
+              <span class="tag a">فحص السمع والبصر</span>
+            </div>
+          )}
           <h3>لا تقييم بعد</h3>
           <div class="row" style="justify-content:center;gap:10px;margin-top:4px">
             {me.consent
@@ -184,11 +196,8 @@ export function Profile({ code }) {
         <div class="cols w profile-sum" data-sec="summary" role="tabpanel">
           <div class="card" style="display:flex;flex-direction:column;gap:12px">
             <div class="row" data-sec="screening" style="padding-bottom:8px;border-bottom:1px solid var(--line)">
-              <span class="muted">المتابعة:</span>
-              <PriorityTag screening={scr} />
-              {scr.sensory_alert
-                ? <span class="tag a">تحقق من السمع والبصر</span>
-                : !scr.completed ? <span class="tag m">بطاقة البداية ناقصة</span> : null}
+              <h3 class="sec">القياسات</h3>
+              {scr.sensory_alert && <span class="tag a">فحص السمع والبصر</span>}
               <button class="link sp" onClick={() => setEditIntake(!editIntake)}>{editIntake ? "إغلاق" : "بطاقة البداية"}</button>
             </div>
             {editIntake && (
@@ -201,6 +210,19 @@ export function Profile({ code }) {
               </div>
             )}
             <div class="scroll"><MeasureTable pr={pr} /></div>
+            {wordErrors.length > 0 && (
+              <div style="padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+                <div class="row">
+                  <span class="muted" style="font-size:0.84rem;font-weight:600">كلمات متعثرة</span>
+                  <button type="button" class="link sp" style="font-size:0.82rem" onClick={() => setTab("err")}>الكل</button>
+                </div>
+                <div class="word-chips">
+                  {wordErrors.slice(0, 6).map((w) => (
+                    <span class="tag a" key={`${w.text}:${w.code}`} style="font-size:0.92rem">{w.text}</span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div class="card radar-card">
