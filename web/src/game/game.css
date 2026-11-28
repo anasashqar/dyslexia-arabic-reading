@@ -1721,7 +1721,7 @@
 
 /* Mobile & Tablet Responsive Polish */
 @media (max-width: 640px) {
-  .nb-world-frame { padding: 4px 4px 8px; border-radius: 8px; }
+  .nb-world-frame { padding: 10px 10px 16px; border-radius: 8px; }
   .nb-play-board { padding: 14px 12px; gap: 10px; }
   .nb-bridge-track::before { left: 36px; right: 36px; bottom: 14px; }
   .nb-cliff { width: 42px; height: 48px; }

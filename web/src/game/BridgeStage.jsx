@@ -31,7 +31,7 @@ export function BridgeStage({
   const birdOffsetPct = finished ? 104 : ((activeIdx + 0.5) / count) * 100;
 
   return (
-    <div class="nb-stage" aria-label="جسر نبرة">
+    <div class="nb-stage" aria-label="تمارين نبرة">
       <div class="nb-step-corner" aria-label={`الخطوة ${Math.min(count, activeIdx + 1)} من ${count}`}>
         {arDigits(finished ? count : Math.min(count, activeIdx + 1))} / {arDigits(count)}
       </div>

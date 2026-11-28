@@ -120,21 +120,18 @@ try {
   await page.getByRole("button", { name: "تأكيد الضبط؟" }).click();
   await page.getByText("أُعيد ضبط العرض").waitFor();
 
-  // ---------------- «الرئيسية»: MTSS/RTI teacher classroom hub
+  // ---------------- «الرئيسية»: teacher classroom hub
   await page.getByRole("link", { name: "لوحة المعلم" }).click();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
   await page.locator("a.dec").first().waitFor();
-  await page.locator(".rti-tile").first().waitFor();
   check(location_is(page.url(), "#/home"), "teacher hub opens at «الرئيسية»");
   const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
   check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "رحلة العرض|الرئيسية|الطلاب|النصوص", "demo teacher nav: رحلة العرض + 3 core items (الرئيسية، الطلاب، النصوص)");
   check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side-foot button[aria-label=خروج]").count() === 1, "demo sidebar hides admin link and exposes sign out");
   check(await page.locator(".amenu").count() === 0, "teacher side has no admin menu");
-  check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«ينتظر قرارك»: demo inbox has review, letters, result");
+  check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«للمراجعة»: demo inbox has review, letters, result");
   check(await badge() === types.length && await nav("الرئيسية").locator(".badge").count() === 1, "the badge sits on «الرئيسية» and counts waiting decisions");
-  const tiles = await page.locator(".rti-tile").evaluateAll((els) => els.map((e) => [e.dataset.k, e.getAttribute("href"), e.innerText.replace(/\s+/g, " ")]));
-  check(tiles.length === 4 && tiles.map((t) => t[1]).join() === "#/students/priority,#/students/watch,#/students/normal,#/students/unmeasured", "«مستويات الدعم في الصف»: four MTSS/RTI tiles");
-  check(await page.locator(".grp-item").count() >= 1, "home clusters students into MTSS subskill support groups");
+  check(await page.locator(".grp-item").count() >= 1, "home clusters students by struggle pattern");
   await noOverflow("home");
   await shotBoth("01_home");
 
@@ -231,17 +228,17 @@ try {
   await page.locator("a[data-next]").waitFor();
   check(await page.locator("a[data-next]").getAttribute("data-next") === "0" && (await page.locator("a[data-next]").innerText()).trim() === "الرئيسية", "last decision done: button returns to «الرئيسية»");
   await page.locator("a[data-next]").click();
-  await page.getByText("لا قرارات معلّقة").waitFor();
+  await page.getByText("لا مراجعات معلّقة").waitFor();
   check(await page.locator("a.dec").count() === 0 && await badgeIs(0), "all resolved: empty state with no badge");
   check(await page.locator(".empty").getByRole("link", { name: /اختر طالباً للتقييم/ }).count() === 1, "empty inbox: one clear action «اختر طالباً للتقييم»");
   await shotBoth("23_home_empty");
 
-  // ---------------- «الطلاب»: 5-column table, MTSS tier filters + instant search
+  // ---------------- «الطلاب»: clean 4-column table + instant search
   await nav("الطلاب").click();
   await page.getByRole("heading", { name: "الطلاب" }).waitFor();
   await page.locator("table.stu").waitFor();
   check(await page.locator("table.stu tbody tr").count() === 4, "students: one row per child");
-  check(await page.locator("table.stu thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الطالب|الحالة|القراءة|المهارة|إجراء", "students table columns: الطالب|الحالة|القراءة|المهارة|إجراء");
+  check(await page.locator("table.stu thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الطالب|القراءة|التعثّر|إجراء", "students table columns: الطالب|القراءة|التعثّر|إجراء");
   check(await page.locator("table.stu a.who").evaluateAll((e) => e.map((x) => x.querySelector(".wn").textContent).join("|")) === "سلمى|يوسف|ليان|عمر", "students: demo children show names, not codes");
   check(await page.locator('table.stu tr[data-code="c3"] a.who').getAttribute("title") === "الرمز c3" && await page.locator('table.stu tr[data-code="c3"] .av').innerText() === "ل", "name with initial avatar; code only in tooltip");
   await page.locator('input[aria-label="بحث عن طالب"]').fill("ليان");

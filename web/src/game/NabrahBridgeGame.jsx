@@ -359,7 +359,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   };
 
   return (
-    <Chrome name={name} lock={lock} steps="جسر نبرة">
+    <Chrome name={name} lock={lock} steps="تمارين نبرة">
       <div
         class={`nb-world-frame ${chestOpen ? "celebrate" : ""}`}
         style={`--nb-bg: url(${bgUrl})`}

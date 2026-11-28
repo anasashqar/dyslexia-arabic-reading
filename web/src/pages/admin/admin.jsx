@@ -171,7 +171,6 @@ export function AdminDisclosure({ onReset }) {
     <div class="body" style="max-width:740px">
       <div class="row">
         <h2>التقنيات والنماذج</h2>
-        <span class="tag m sp">ADC 2026</span>
       </div>
 
       {STACK_GROUPS.map((grp) => {
@@ -231,7 +230,16 @@ export function Library() {
   };
   const del = async (id) => { try { await api(`/api/texts/${id}`, { method: "DELETE" }); ok("حُذف النص"); reload(); } catch (e) { toast(e.message, true); } };
 
-  const allTexts = (data && data.texts) || [];
+const LEVEL_ORDER = { "الأول": 1, "الثاني": 2, "الثالث": 3, "الرابع": 4, "مخترعة": 5, "custom": 6, "sample": 7 };
+
+  const allTexts = ((data && data.texts) || []).slice().sort((a, b) => {
+    const la = LEVEL_ORDER[a.level] ?? 9;
+    const lb = LEVEL_ORDER[b.level] ?? 9;
+    if (la !== lb) return la - lb;
+    const wa = (a.body || "").trim().split(/\s+/).filter(Boolean).length;
+    const wb = (b.body || "").trim().split(/\s+/).filter(Boolean).length;
+    return wa - wb;
+  });
   const shown = filter === "الكل" ? allTexts : allTexts.filter((t) => t.level === filter);
 
   return (
@@ -280,23 +288,19 @@ export function Library() {
           <div class="row"><Btn class="g sp" disabled={!title.trim() || !body.trim()} title={title.trim() ? "" : "اكتب عنواناً"} onClick={save}>حفظ</Btn></div>
         </div>
       )}
-      <div class="card scroll fit" style="padding:6px 12px"><table>
-        <thead><tr><th>العنوان</th><th>المستوى</th><th>الكلمات</th><th>التشكيل</th><th>معاينة</th><th /></tr></thead>
+      <div class="card scroll fit" style="padding:4px 12px"><table>
+        <thead><tr><th>العنوان</th><th>الصف</th><th>الكلمات</th><th>معاينة</th><th /></tr></thead>
         <tbody>
         {shown.map((t) => {
           const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
-          const prev = (t.tashkeel || t.body || "").slice(0, 56);
+          const prev = (t.tashkeel || t.body || "").slice(0, 62);
           return (
             <tr key={t.id}>
-              <td><b>{t.title}</b></td>
-              <td>
-                <span class="tag m">{LEVEL_TAG[t.level] || t.level || "نص"}</span>
-                {t.barec_level && t.level !== "مخترعة" && <span class="tag" dir="ltr" style="margin-inline-start:4px">BAREC {Math.round(t.barec_level)}</span>}
-              </td>
-              <td>{num(wc)}</td>
-              <td><span class="tag">{t.tashkeel ? "مشكول" : "نص"}</span></td>
-              <td class="muted" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
-              <td><ConfirmBtn onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td>
+              <td style="font-weight:600">{t.title}</td>
+              <td class="muted">{LEVEL_TAG[t.level] || t.level || "نص"}</td>
+              <td class="muted">{num(wc)}</td>
+              <td class="muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
+              <td style="text-align:end"><ConfirmBtn class="link muted-act" onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td>
             </tr>
           );
         })}

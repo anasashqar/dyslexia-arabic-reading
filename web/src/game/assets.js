@@ -16,8 +16,8 @@ export function stripArabic(str) {
 }
 
 export const BIOME_BY_SKILL = {
-  visual_dots: { bg: "bg/bg-world.png", title: "جسر النقاط والحروف" },
-  phonetic_emphatics: { bg: "bg/bg-world.png", title: "جسر الأصوات الفصحى" },
+  visual_dots: { bg: "bg/bg-world.png", title: "تمارين النقاط والحروف" },
+  phonetic_emphatics: { bg: "bg/bg-world.png", title: "تمارين الأصوات" },
   vowel_diacritics: { bg: "bg/bg-biome-stars.svg", title: "سماء الحركات والمدود" },
   morphological_structure: { bg: "bg/bg-biome-train.svg", title: "قطار المقاطع والجذر" },
   omission_tracking: { bg: "bg/bg-biome-clouds.svg", title: "مسار الكلمة والجملة" },
