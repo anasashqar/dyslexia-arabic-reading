@@ -28,9 +28,9 @@ export function Assess({ code }) {
   const query = q.trim().toLowerCase();
   const filtered = rows ? rows.filter((r) => !query || nameOf(r.code, r.name).toLowerCase().includes(query) || (r.code || "").toLowerCase().includes(query)) : [];
 
-  const lettersWaiting = !!(me && me.letters && me.letters.stage === "assigned");
+  const lettersWaiting = !!(me && me.letters && (me.letters.stage === "assigned" || me.letters.incomplete));
   const taskWaiting = !!(me && me.latest && ["assigned", "practiced"].includes(me.latest.stage));
-  useEffect(() => { setKind(lettersWaiting ? "letters" : taskWaiting ? "task" : ""); setTextId(""); }, [stu, lettersWaiting, taskWaiting]);
+  useEffect(() => { setKind(taskWaiting ? "task" : lettersWaiting ? "letters" : ""); setTextId(""); }, [stu, lettersWaiting, taskWaiting]);
 
   const ready = !!me && me.consent && (kind === "letters" || kind === "task" || (kind === "read" && textId));
   const cancelPending = async () => {
@@ -43,7 +43,7 @@ export function Assess({ code }) {
   };
   const deliver = async () => {
     try {
-      if (kind === "read" && (lettersWaiting || taskWaiting)) {
+      if (kind === "read") {
         await api(`/api/students/${stu}/cancel-pending`, { method: "POST", body: {} });
         refreshDecisions();
       }
