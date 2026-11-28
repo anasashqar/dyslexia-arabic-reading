@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { LABEL, ago, dedupeDecisions, refreshDecisions } from "../../components/decisions.jsx";
+import { LABEL, dedupeDecisions, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, ErrorBox, Icon, SKILL, Skeleton, Who, num, rememberNames, useLoad } from "../../components/ui.jsx";
 
 export function Home() {
@@ -31,7 +31,7 @@ export function Home() {
         <h2>الرئيسية</h2>
         <div class="row sp" style="gap:8px">
           <a class="btn sm" href="#/new"><Icon n="plus" s={16} /> إضافة طالب</a>
-          <a class="btn g sm" href="#/assess"><Icon n="play" s={15} /> ابدأ تقييم</a>
+          <a class="btn g sm" href="#/assess"><Icon n="play" s={15} /> تقييم جديد</a>
         </div>
       </div>
 
@@ -56,9 +56,8 @@ export function Home() {
                 {items.map((it) => (
                   <a class="dec" href={it.target} key={`${it.type}:${it.session_id}`} data-type={it.type}>
                     <Who code={it.student_id} name={it.name} />
-                    <span class={`tag ${it.type === "result" ? "" : "a"}`}>{LABEL[it.type]}</span>
+                    <span class={`tag sp ${it.type === "result" ? "" : "a"}`}>{LABEL[it.type]}</span>
                     {it._count > 1 && <span class="muted" style="font-size:0.8rem">×{num(it._count)}</span>}
-                    <span class="muted sp" style="font-size:0.82rem">{ago(it.ts)}</span>
                     <Icon n="next" s={15} />
                   </a>
                 ))}

@@ -1262,107 +1262,17 @@ def _ensure_demo_seed(st: Store) -> None:
 
 
 def _seed_demo_history(st: Store) -> None:
-    """Once per demo workspace: older sessions over the last weeks so every profile chart and the progress section have data.
-
-    Everything is synthetic, adult / demo-labelled, and built from the three sample readings (no analysis, no recordings of children).
-    """
+    """Once per demo workspace: assign demo grade labels only (no synthetic historical sessions)."""
     if st.ws != "demo" or st.get_meta("history_seed"):
         return
     with _SEED_LOCK:
         if st.get_meta("history_seed"):
             return
         try:
-            import copy
-
             for code, grade in (("c1", "الثالث"), ("c2", "الثالث"), ("c3", "الرابع"), ("c4", "الثاني")):  # demo grade labels only
                 st.db.execute("UPDATE students SET grade=? WHERE code=? AND (grade IS NULL OR grade='')", (grade, code))
             st._commit()
-            now, day = int(time.time()), 86400
-            cases = {c["id"]: c for c in DEMO_DATA["cases"]}
-            tpl: Dict[str, dict] = {}
-
-            def template(case_id: str) -> dict:
-                if case_id not in tpl:
-                    c = cases[case_id]
-                    tpl[case_id] = _evaluate_pipeline(st, student_id="c1", session_id="tpl", events=c["events"], wcpm=c["wcpm"],
-                                                      reference_text=c["reference_text"], next_passage=c["next_passage"], persist=False)
-                return tpl[case_id]
-
-            def reading(code: str, sid: str, days: float, case_id: str, confirmed: int, wcpm: float, decision: Optional[str] = None,
-                        reread: Optional[tuple] = None, draft: bool = False) -> None:
-                res = copy.deepcopy(template(case_id))
-                res.update(student_id=code, session_id=sid, audio_url="", wcpm=round(wcpm, 1), review_complete=True,
-                           stage="done" if reread else "reviewed")
-                tr = st.tracker(code)
-                for i, d in enumerate(res["diagnostics"]):
-                    d["confirmed"] = i < confirmed
-                    d["bkt_applied"] = True
-                    if d["confirmed"]:
-                        tr.update(d["skill_id"], correct=False, session_id=sid)
-                st.save_tracker(code)
-                if decision:
-                    res["reread_decision"] = {"decision": decision, "ts": now - int((days - 1) * day)}
-                ts = now - int(days * day)
-                payload = None
-                confirmed_list = [d for d in res["diagnostics"] if d["confirmed"]]
-                if draft:  # the profile's «إسناد تدريب» opens a real draft
-                    payload = _build_practice_payload(sid, code, res["primary_skill"], confirmed_list, res["reference_text"])
-                    payload["status"] = "draft"
-                    res["drill"] = payload
-                st.put_session(sid, code, res, kind="sample", speaker_group="adult", data_origin="demo", created_at=ts)
-                if payload:
-                    st.put_practice(sid, payload)
-                if reread:
-                    improved, total = reread
-                    comps = []
-                    for i, d in enumerate(confirmed_list[:total]):
-                        is_ok = i < improved
-                        comps.append({
-                            "word": d["clean_word"],
-                            "skill_id": d["skill_id"],
-                            "skill_title": d["skill_title"],
-                            "before_error_type": d["error_type"],
-                            "after_status": "ok" if is_ok else "mismatch_or_disfluent",
-                            "improved": is_ok,
-                        })
-                    wcpm_after = round(wcpm + (4.5 if improved > 0 else 1.8), 1)
-                    rr = {"session_id": sid, "student_id": code, "wcpm_before": round(wcpm, 1), "wcpm_after": wcpm_after,
-                          "wcpm_delta": round(wcpm_after - wcpm, 1), "improved_count": improved, "unmeasured_count": 0,
-                          "total_confirmed": len(comps), "comparisons": comps, "seen": True, "reread_session_id": f"{sid}_rr1"}
-                    st.put_session(f"{sid}_rr1", code, rr, kind="reread", speaker_group="adult", data_origin="demo", created_at=ts + 3600)
-                    tws = select_transfer_words(confirmed_list, res["reference_text"], primary_skill=res["primary_skill"], count=3)
-                    t_ok = min(len(tws), 2 if improved > 0 else 1)
-                    res["transfer"] = {
-                        "items": [{**w, "correct": idx < t_ok} for idx, w in enumerate(tws)],
-                        "correct_count": t_ok,
-                        "total": len(tws),
-                        "score_pct": round(100 * t_ok / max(len(tws), 1)),
-                        "ts": ts + 3600,
-                    }
-                    res["transfer_bkt_applied"] = True
-                    st.put_session(sid, code, res, kind="sample", speaker_group="adult", data_origin="demo", created_at=ts)
-
-            def probe(code: str, sid: str, days: float, wrong: List[str]) -> None:
-                st.put_session(sid, code, letters.demo_history_result(code, sid, wrong), kind=letters.PROBE_KIND, speaker_group="adult",
-                               data_origin="demo", created_at=now - int(days * day))
-
-            reading("c1", "c1_h1", 24, "reading_01_errors", 3, 46.5)
-            reading("c1", "c1_h2", 12, "reading_01_errors", 2, 51.2, decision="continue", reread=(1, 2), draft=True)
-            probe("c1", "c1_hl1", 21, ["ب", "ث", "ص", "ض", "ج", "خ", "ق"])
-            probe("c1", "c1_hl2", 9, ["ث", "ص", "ض", "خ", "ق"])
-            reading("c2", "c2_h1", 18, "reading_03_hesitation_repeat", 2, 58.0)
-            reading("c2", "c2_h2", 6, "reading_01_errors", 2, 64.5, decision="change", reread=(1, 2), draft=True)
-            probe("c2", "c2_hl1", 20, ["ب", "ت", "ث", "ص", "ض", "ج", "خ", "ق"])
-            probe("c2", "c2_hl2", 8, ["ب", "ث", "ص", "ض", "ق", "ع"])
-            reading("c3", "c3_h1", 15, "reading_03_hesitation_repeat", 2, 53.0, decision="change", reread=(0, 2))
-            probe("c3", "c3_hl1", 14, ["ب", "ث", "ص", "ض", "ج", "ق"])
-            probe("c3", "c3_hl2", 5, ["ث", "ص", "ض", "ق"])
-            reading("c4", "c4_h1", 20, "reading_01_errors", 2, 63.0)
-            reading("c4", "c4_h2", 10, "reading_03_hesitation_repeat", 1, 68.4, decision="continue", reread=(1, 1))
-            probe("c4", "c4_hl1", 16, ["ث", "ص", "ض", "خ", "ق"])
-            probe("c4", "c4_hl2", 4, ["ص", "ض", "ق"])
-            # no seeded self-tests: an accuracy number must come from a real recording, never from demo data
-        except Exception as exc:  # the demo still works without the history
+        except Exception as exc:  # the demo still works without grade defaults
             print(f"[demo history] {exc}")
         st.set_meta("history_seed", 1)
 

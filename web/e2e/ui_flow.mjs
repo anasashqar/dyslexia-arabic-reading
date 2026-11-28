@@ -171,7 +171,7 @@ try {
   await audioReq;
   await page.waitForTimeout(250);
   check(await page.locator(".toast.err").count() === 0, "clicking flagged word plays its clip cleanly without error toast");
-  await page.getByRole("button", { name: "اعتماد البقية كأخطاء" }).click();
+  await page.getByRole("button", { name: "اعتماد البقية" }).click();
   await page.locator("[data-sec=khulasa]").waitFor();
   check(await page.locator("[data-status=done]").innerText() === "تمّت المراجعة" && /أخطاء/.test(await page.locator(".k-line").innerText()), "everything reviewed: tag «تمّت المراجعة» and «الخلاصة» line: " + await page.locator(".k-line").innerText());
   check(await page.locator("[data-sec=khulasa]").getByRole("button", { name: /ابدأ التدريب/ }).isVisible(), "«الخلاصة» offers direct «ابدأ التدريب» button");
@@ -196,15 +196,10 @@ try {
   const rr = await page.locator("[data-sec=reread]").innerText();
   check(/قبل \S+ متعثرة/.test(rr) && /بعد \S+/.test(rr), "report: re-reading line shows before and after: " + rr.replace(/\s+/g, " "));
   check(await page.locator("[data-sec=measures] .rp-stat").count() === 3, "report: unified flat 3-stat strip (reading, reread, transfer)");
-  check(await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|نوع الخطأ|النتيجة بعد التدريب", "report words table: الكلمة|نوع الخطأ|النتيجة بعد التدريب");
-  check(await page.locator("[data-sec=paper] [data-d]").count() === 0 && await page.locator("[data-sec=decision] [data-d]").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "استمر بالتدريب|عدّل الخطة|إحالة لمختص", "«قرار المعلم» is outside the printed paper: استمر بالتدريب | عدّل الخطة | إحالة لمختص");
-  await page.locator('[data-sec=decision] [data-d="continue"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-d="continue"]')?.getAttribute("aria-pressed") === "true");
-  await page.reload();
-  await page.locator("[data-sec=decision]").waitFor();
-  check(await page.locator('[data-d="continue"]').getAttribute("aria-pressed") === "true", "the re-reading decision is stored (survives reload)");
+  check(await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|النمط|بعد التدريب", "report words table: الكلمة|النمط|بعد التدريب");
+  check(await page.locator("[data-sec=decision]").count() === 0, "report: redundant teacher decision buttons removed");
   await page.emulateMedia({ media: "print" });
-  check(await page.locator("[data-sec=decision]").isHidden() && await page.locator(".side").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: decision and side menu are hidden, report stays");
+  check(await page.locator(".side").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: side menu is hidden, report stays");
   await page.emulateMedia({ media: "screen" });
   await shotBoth("21_report_teacher");
   await page.locator("a[data-next]").waitFor();
@@ -251,7 +246,7 @@ try {
   check(await page.locator(".tabs .tab").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الملخص|الجلسات|الأخطاء|التقدم" && await page.locator("[role=tabpanel]").count() === 1, "profile: four tabs, one panel visible at a time");
   check(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "المقياس|آخر قياس|التغيّر", "«الملخص»: table المقياس|آخر قياس|التغيّر");
   check(await page.locator("[data-sec=measures] tbody td:first-child").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الحروف|دقة القراءة|السرعة", "«الملخص»: rows الحروف، دقة القراءة، السرعة");
-  check(/المهارة المستهدفة/.test(await page.locator("[data-sec=plan]").innerText()) && /مسند/.test(await page.locator("[data-sec=plan]").innerText()), "«الملخص»: target skill line and current assigned training tag");
+  check(/المهارة/.test(await page.locator("[data-sec=plan]").innerText()) && /مسند/.test(await page.locator("[data-sec=plan]").innerText()), "«الملخص»: target skill line and current assigned training tag");
   await page.locator('button[aria-label="تعديل الاسم"]').click();
   await page.locator('[data-f=name]').fill("ليان ن");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
@@ -265,23 +260,23 @@ try {
   await noOverflow("profile");
   await page.locator('.tab[data-tab="ses"]').click();
   await page.locator("[data-sec=sessions] tbody tr").first().waitFor();
-  check(await page.locator("[data-sec=sessions] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).filter(Boolean).join("|")) === "التاريخ|النوع|النتيجة|الحالة" && await page.locator("[data-sec=sessions] tbody tr").count() >= 4, "«الجلسات»: table التاريخ|النوع|النتيجة|الحالة");
+  check(await page.locator("[data-sec=sessions] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).filter(Boolean).join("|")) === "التاريخ|النوع|النتيجة|الحالة" && await page.locator("[data-sec=sessions] tbody tr").count() >= 1, "«الجلسات»: table التاريخ|النوع|النتيجة|الحالة (no fake history)");
   await page.locator('.tab[data-tab="err"]').click();
   await page.locator("[data-sec=errors]").waitFor();
   check(await page.locator("[data-sec=errors] tbody tr").count() >= 1, "«الأخطاء»: lists confirmed struggling words");
   await page.locator('.tab[data-tab="prog"]').click();
-  await page.locator("[data-sec=progress] svg.chart").waitFor();
-  check(await page.locator("[data-sec=progress] svg.chart circle").count() >= 4 && await page.locator("[data-sec=progress] [data-re]").count() >= 1, "«التقدم»: line chart + re-reading before/after");
+  await page.locator("[data-sec=progress]").waitFor();
+  check(await page.locator("[data-sec=progress] [data-re]").count() === 0, "«التقدم»: clean chart panel with no duplicate reread cards");
   await page.locator('.tab[data-tab="ses"]').click();
-  await page.locator('[data-sec=sessions] tr[data-type="letters"]').first().click();
+  await page.locator('[data-sec=sessions] tbody tr').first().click();
   await page.getByRole("heading", { name: "النتيجة" }).waitFor();
-  check(location_is(page.url(), "#/letters/"), "a session opens its result page");
+  check(location_is(page.url(), "#/review/"), "a session opens its result page");
   await page.goBack();
   await page.getByRole("heading", { name: "ليان" }).waitFor();
 
   // ---------------- child chrome clean & lock hold returns to teacher home + c3 5-board showcase drill -> reread
   await page.getByRole("link", { name: "سلّم للتدريب" }).click();
-  await page.getByRole("heading", { name: "بدء تقييم" }).waitFor();
+  await page.getByRole("heading", { name: "تقييم", exact: true }).waitFor();
   await page.locator(".kinds").waitFor();
   await page.locator('.kind[data-k="task"].sel').waitFor();
   check(!(await page.locator('.kind[data-k="read"]').isDisabled()), "assess: student preselected, waiting practice chosen by default, new reading stays unlocked");
@@ -352,7 +347,7 @@ try {
   await page.getByRole("button", { name: /تجربة/ }).click();
   await page.getByRole("heading", { name: "العرض" }).waitFor();
   await hash("assess");
-  await page.getByRole("heading", { name: "بدء تقييم" }).waitFor();
+  await page.getByRole("heading", { name: "تقييم", exact: true }).waitFor();
   check(await page.locator(".kinds").count() === 0, "assess: step 1 picks the student, types appear after");
   await page.locator(".stu-pick-row", { hasText: "عمر" }).click();
   await page.locator(".kinds").waitFor();
@@ -434,7 +429,7 @@ try {
   // seeded demo letters result: change one code, persists after reload
   await go_to(page, `${BASE}/#/letters/demo_letters_c2`);
   await page.locator(".lcell").first().waitFor();
-  check(await page.getByText("بالغ / تجريبي").count() >= 1, "demo letters result is labelled");
+  check(await page.locator(".body .tag.p", { hasText: "تجريبي" }).count() >= 1, "demo letters result is labelled");
   const demoErr = page.locator('.lcell[data-s="err"]');
   check(await demoErr.count() === 5, "demo grid: five flagged letters");
   await demoErr.first().click();

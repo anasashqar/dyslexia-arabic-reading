@@ -85,12 +85,14 @@ function TeacherShell({ s, here, rk, children }) {
     <div class="app-shell">
       <aside class="side">
         <div class="side-head">
-          <a class="side-brand" href="#/landing" title="الصفحة الرئيسية لنبرة">
-            <span class="side-logo"><Art n="logo-mark" w={32} /></span>
-            <span>نبرة</span>
-          </a>
+          <div class="side-brand-wrap">
+            <a class="side-brand" href="#/landing" title="الصفحة الرئيسية لنبرة">
+              <span class="side-logo"><Art n="logo-mark" w={30} /></span>
+              <span>نبرة</span>
+            </a>
+            {demo && <span class="side-demo-pill">تجريبي</span>}
+          </div>
           <div class="side-head-tools">
-            {demo && <span class="tag a">تجريبي</span>}
             <ReadingA11y compact />
           </div>
         </div>

@@ -710,21 +710,15 @@ def main() -> None:
             assert listed["c4"]["level"]["letters"]["correct"] == 18 and listed["c2"]["level"]["accuracy"]["correct"] == rd2["correct"], listed["c4"]["level"]
             assert listed["c3"]["flags"]["training"] is False and listed["c4"]["flags"]["week"] is True and "_selftest" not in listed
             dsm = jget("/api/students/c2/summary", demo_token)
-            assert dsm["demo"] is True and len(dsm["progress"]["letters"]) >= 3 and len(dsm["progress"]["reading"]) >= 2 and dsm["errors"], dsm["progress"]
-            assert all(x_["data_origin"] == "demo" for x_ in dsm["sessions"]) and dsm["plan"]["assign_sid"] == "c2_h2"
-            assert req_status(f"/api/practice/{dsm['plan']['assign_sid']}", token=demo_token) == 200
-            assert len(jget("/api/students/c4/summary", demo_token)["progress"]["rereads"]) >= 2, "demo has coherent re-reading history"
-            # Phase 1 checks: demo tier balance (3 attention, 1 normal c4), distinct consistent WCPM, coherent historical reread comparisons
+            assert dsm["demo"] is True and len(dsm["progress"]["letters"]) == 1 and len(dsm["progress"]["reading"]) == 0, dsm["progress"]
+            assert all(x_["data_origin"] == "demo" for x_ in dsm["sessions"]) and not any("_h" in x_["id"] for x_ in dsm["sessions"])
+            assert len(jget("/api/students/c4/summary", demo_token)["progress"]["rereads"]) == 1, "demo keeps only current c4 reread (no fake history)"
             demo_list = {r_["code"]: r_ for r_ in jget("/api/students", demo_token)["students"]}
             assert demo_list["c4"]["screening"]["tier"] == "normal" and demo_list["c4"]["flags"]["attention"] is False, demo_list["c4"]["screening"]
-            assert sum(1 for r_ in demo_list.values() if r_["flags"]["attention"]) == 3, {k: v["screening"] for k, v in demo_list.items()}
-            demo_wpms = [demo_list[c]["level"]["wpm"] for c in ("c1", "c2", "c3", "c4")]
-            assert len(set(demo_wpms)) == 4, f"demo students must have distinct WCPM: {demo_wpms}"
             c4_sess = jget("/api/sessions/c4_inbox", demo_token)
             assert c4_sess["summary"]["speed_wpm"] == c4_sess["rereads"][0]["wcpm_before"] == demo_list["c4"]["level"]["wpm"], (c4_sess["summary"], c4_sess["rereads"][0])
             assert c4_sess["session"]["transfer"]["correct_count"] == 2 and c4_sess["session"]["transfer"]["total"] == 3, c4_sess["session"].get("transfer")
-            c1_h2 = jget("/api/sessions/c1_h2", demo_token)
-            assert len(c1_h2["rereads"][0]["comparisons"]) == 2 and sum(1 for x in c1_h2["rereads"][0]["comparisons"] if x["improved"]) == 1, c1_h2["rereads"][0]
+            assert req_status("/api/sessions/c1_h2", token=demo_token) == 404, "fake historical demo sessions must not be seeded"
             # Cancel pending task unblocks new reading for c3, then demo reset restores clean demo state
             cp_res = json.loads(req("/api/students/c3/cancel-pending", {}, token=demo_token)[1].decode("utf-8"))
             assert cp_res["cancelled"] >= 1, cp_res
