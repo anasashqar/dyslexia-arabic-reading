@@ -239,13 +239,14 @@ try {
   await shotBoth("24_students");
   await noOverflow("students");
 
-  // ---------------- profile: 4 tabs, rename via pencil icon, errors, progress, sessions
+  // ---------------- profile: 2 focused tabs (الملخص | الجلسات), rename via pencil icon, inline errors
   await page.locator("table.stu a.who", { hasText: "ليان" }).click();
   await page.getByRole("heading", { name: "ليان" }).waitFor();
   await page.locator("[data-sec=measures]").waitFor();
-  check(await page.locator(".tabs .tab").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الملخص|الجلسات|الأخطاء|التقدم" && await page.locator("[role=tabpanel]").count() === 1, "profile: four tabs, one panel visible at a time");
+  check(await page.locator(".tabs .tab").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الملخص|الجلسات" && await page.locator("[role=tabpanel]").count() === 1, "profile: 2 clean tabs (الملخص|الجلسات), one panel visible at a time");
   check(/^المقياس\|آخر قياس(\|التغيّر)?$/.test(await page.locator("[data-sec=measures] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|"))), "«الملخص»: clean measures table (hides empty التغيّر column)");
   check(await page.locator("[data-sec=measures] tbody td:first-child").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الحروف|دقة القراءة|السرعة", "«الملخص»: rows الحروف، دقة القراءة، السرعة");
+  check(await page.locator("[data-sec=errors] [data-code]").count() >= 1, "«الملخص»: lists confirmed struggling words inline with pattern");
   check(/المهارة/.test(await page.locator("[data-sec=plan]").innerText()) && /مسند/.test(await page.locator("[data-sec=plan]").innerText()), "«الملخص»: target skill line and current assigned training tag");
   await page.locator('button[aria-label="تعديل الاسم"]').click();
   await page.locator('[data-f=name]').fill("ليان ن");
@@ -261,13 +262,6 @@ try {
   await page.locator('.tab[data-tab="ses"]').click();
   await page.locator("[data-sec=sessions] tbody tr").first().waitFor();
   check(await page.locator("[data-sec=sessions] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).filter(Boolean).join("|")) === "التاريخ|النوع|النتيجة|الحالة" && await page.locator("[data-sec=sessions] tbody tr").count() >= 1, "«الجلسات»: table التاريخ|النوع|النتيجة|الحالة (no fake history)");
-  await page.locator('.tab[data-tab="err"]').click();
-  await page.locator("[data-sec=errors]").waitFor();
-  check(await page.locator("[data-sec=errors] tbody tr").count() >= 1, "«الأخطاء»: lists confirmed struggling words");
-  await page.locator('.tab[data-tab="prog"]').click();
-  await page.locator("[data-sec=progress]").waitFor();
-  check(await page.locator("[data-sec=progress] [data-re]").count() === 0, "«التقدم»: clean chart panel with no duplicate reread cards");
-  await page.locator('.tab[data-tab="ses"]').click();
   await page.locator('[data-sec=sessions] tbody tr').first().click();
   await page.getByRole("heading", { name: "النتيجة" }).waitFor();
   check(location_is(page.url(), "#/review/"), "a session opens its result page");
