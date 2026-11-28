@@ -61,16 +61,29 @@ export function playSfx(name) {
   } catch { /* silent visual fallback */ }
 }
 
+function isSingleArabicLetter(s) {
+  const raw = String(s || "").replace(/[\u0640\u200c\u200d\s]/g, "");
+  return /^[\u0621-\u064A][\u064B-\u065F\u0670]?$/.test(raw);
+}
+
 function cleanArabicKey(s) {
   const cleaned = String(s || "")
     .replace(/[\u0640\u200c\u200d]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  // Single unvocalized consonant (e.g. ل, م, ـمـ): vocalize with Fatha so TTS speaks its sound, not tatweel/symbol
+  // Single unvocalized consonant (e.g. ل, م, ـمـ): vocalize with Fatha so TTS speaks its phonetic sound, not its letter name
   if (cleaned.length === 1 && /[\u0621-\u064A]/.test(cleaned) && !["ا", "آ", "ى"].includes(cleaned)) {
     return `${cleaned}\u064E`;
   }
   return cleaned;
+}
+
+function phoneticSpeechText(clean) {
+  // Single Arabic consonant with sukun (e.g. لْ) cannot start speech alone; prefixing أَ produces the pure consonant sound
+  if (/^[\u0621-\u064A]\u0652$/.test(clean)) {
+    return `أَ${clean}`;
+  }
+  return clean;
 }
 
 function stripPunct(s) {
@@ -106,6 +119,9 @@ function resolveVoiceUrl(map, text) {
 
   const k1 = cleanArabicKey(text);
   if (k1 && exact[k1]) return `${SFX_BASE}${base}${exact[k1]}`;
+
+  // Never fall back to bare `l_*.mp3` letter-name recordings ("حرف اللام") for single isolated letters/phonemes
+  if (isSingleArabicLetter(text)) return "";
 
   const k2 = stripPunct(text);
   if (k2 && exact[k2]) return `${SFX_BASE}${base}${exact[k2]}`;
@@ -209,7 +225,7 @@ function speakViaWebSpeech(text, rate, tok) {
         clearTimeout(guard);
         resolve(true);
       };
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(phoneticSpeechText(text));
       u.lang = "ar-SA";
       u.rate = rate;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];

@@ -99,9 +99,9 @@ try {
   await shotBoth("00_login");
   await page.getByRole("button", { name: /تجربة/ }).click();
 
-  // ---------------- «رحلة العرض التفاعلي» (#/demo): 4-step prototype hub, instant sample audio & 1-click reset
-  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
-  check(location_is(page.url(), "#/demo"), "demo login lands directly on prototype tour «رحلة العرض التفاعلي»");
+  // ---------------- «العرض» (#/demo): 4-step prototype hub inside TeacherShell
+  await page.getByRole("heading", { name: "العرض" }).waitFor();
+  check(location_is(page.url(), "#/demo"), "demo login lands directly on prototype tour «العرض»");
   check(await page.locator(".demo-card").count() === 4, "demo hub shows all 4 sequential stations");
   await noOverflow("demo_hub");
   await shotBoth("00b_demo_hub");
@@ -113,20 +113,21 @@ try {
   await page.locator('[data-act="sample-audio"]').click();
   await page.getByRole("heading", { name: "النتيجة" }).waitFor();
   check(location_is(page.url(), "#/review/") && await page.locator(".demo-strip .demo-step-pill.on").innerText().then((t) => /تأكيد المعلم/.test(t)), "sample audio jumps straight to Step 2 «تأكيد المعلم» with active tour strip");
-  await nav("رحلة العرض").click();
-  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
-  // Reset demo workspace back to clean seed before testing school views
-  await page.getByRole("button", { name: "إعادة ضبط" }).click();
-  await page.getByRole("button", { name: "تأكيد الضبط؟" }).click();
-  await page.getByText("أُعيد ضبط العرض").waitFor();
+  await nav("العرض").click();
+  await page.getByRole("heading", { name: "العرض" }).waitFor();
+  // Reset demo workspace back to clean seed via Disclosure before testing school views
+  await page.locator(".side-foot a[href='#/disclosure']").click();
+  await page.getByRole("heading", { name: "التقنيات والنماذج" }).waitFor();
+  await page.getByRole("button", { name: "مسح" }).click();
+  await page.getByRole("button", { name: "تأكيد المسح؟" }).click();
+  await page.getByText("تم المسح").waitFor();
 
   // ---------------- «الرئيسية»: teacher classroom hub
-  await page.getByRole("link", { name: "لوحة المعلم" }).click();
   await page.getByRole("heading", { name: "الرئيسية" }).waitFor();
   await page.locator("a.dec").first().waitFor();
   check(location_is(page.url(), "#/home"), "teacher hub opens at «الرئيسية»");
   const types = await page.locator("a.dec").evaluateAll((els) => els.map((e) => e.dataset.type));
-  check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "رحلة العرض|الرئيسية|الطلاب|النصوص", "demo teacher nav: رحلة العرض + 3 core items (الرئيسية، الطلاب، النصوص)");
+  check(await page.locator(".side nav a").evaluateAll((e) => e.map((x) => x.textContent.replace(/[٠-٩\d]+$/, "").trim()).join("|")) === "العرض|الرئيسية|الطلاب|النصوص", "demo teacher nav: العرض + 3 core items (الرئيسية، الطلاب، النصوص)");
   check(await page.locator(".side-foot a[data-to=admin]").count() === 0 && await page.locator(".side-foot button[aria-label=خروج]").count() === 1, "demo sidebar hides admin link and exposes sign out");
   check(await page.locator(".amenu").count() === 0, "teacher side has no admin menu");
   check(types.length >= 3 && ["review", "letters", "result"].every((t) => types.includes(t)), "«للمراجعة»: demo inbox has review, letters, result");
@@ -319,6 +320,10 @@ try {
     const mode = await page.locator("[data-game=nabrah-bridge]").getAttribute("data-mode");
     if (mode === "bridge_complete") break;
     showcaseModes.push(mode);
+    if (mode === "letter_trace") {
+      await page.locator('[data-act="skip-trace"]').click();
+      continue;
+    }
     for (let t = 0; t < 8; t++) {
       if ((await page.locator(".nb-next-btn").count()) > 0) break;
       const opt = page.locator(".opt:not([disabled])").first();
@@ -351,7 +356,7 @@ try {
   await page.goto(`${BASE}/`);
   await page.reload();
   await page.getByRole("button", { name: /تجربة/ }).click();
-  await page.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor();
+  await page.getByRole("heading", { name: "العرض" }).waitFor();
   await hash("assess");
   await page.getByRole("heading", { name: "بدء تقييم" }).waitFor();
   check(await page.locator(".kinds").count() === 0, "assess: step 1 picks the student, types appear after");

@@ -9,7 +9,7 @@ p.on("pageerror", (e) => bad.push(String(e)));
 p.on("response", (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
 await p.goto(url + "/", { timeout: 60000 });
 await p.getByRole("button", { name: /تجربة/ }).click({ timeout: 60000 });
-await p.getByRole("heading", { name: "رحلة العرض التفاعلي" }).waitFor({ timeout: 90000 });
+await p.getByRole("heading", { name: "العرض" }).waitFor({ timeout: 90000 });
 const stations = await p.locator(".demo-card").count();
 if (stations !== 4) throw new Error(`Expected 4 demo stations, got ${stations}`);
 if (process.env.OUT) await p.screenshot({ path: process.env.OUT });

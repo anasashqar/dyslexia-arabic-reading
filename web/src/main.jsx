@@ -63,7 +63,7 @@ function TeacherShell({ s, here, rk, children }) {
   }, [rk]);
 
   const nav = [
-    ...(demo ? [["demo", "رحلة العرض", "play"]] : []),
+    ...(demo ? [["demo", "العرض", "play"]] : []),
     ["home", "الرئيسية", "home"],
     ["students", "الطلاب", "user"],
     ["texts", "النصوص", "book"],
@@ -192,7 +192,7 @@ function App() {
   const s = session.get();
   const defaultPage = s && s.ws === "demo" ? "demo" : "home";
   const [page, a] = [parts[0] || defaultPage, parts[1]];
-  const TITLES = { landing: "نبرة · منصة ذكاء اصطناعي لدعم القراءة العربية والدسلكسيا", demo: "رحلة العرض", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "التقنيات والنماذج", admin: "إدارة", child: "نبرة" };
+  const TITLES = { landing: "نبرة · منصة ذكاء اصطناعي لتحليل القراءة العربية الجهرية", demo: "العرض", home: "الرئيسية", classrooms: "الصفوف", classroom: "الصف", students: "الطلاب", new: "طالب جديد", student: "ملف الطالب", assess: "تقييم", texts: "النصوص", review: "النتيجة", letters: "النتيجة", assign: "التدريب", reports: "التقارير", report: "التقرير", disclosure: "التقنيات والنماذج", admin: "إدارة", child: "نبرة" };
   useEffect(() => {
     if (!s || page === "landing") document.title = TITLES.landing;
     else document.title = TITLES[page] ? `${TITLES[page]} · نبرة` : TITLES.landing;
@@ -216,10 +216,7 @@ function App() {
   }
   if (s.role === "child") return <div class="shell"><Child key={`${s.student}:${s.direct ? 1 : 0}`} s={s} onExit={(to) => { const back = to || (s.direct ? "demo" : "home"); session.exitChild(); go(back); force((x) => x + 1); }} /><Toaster /></div>;
   if (page === "landing") return <div class="shell land-shell"><Login signedIn onDone={() => go(s.ws === "demo" ? "demo" : "home")} /><Toaster /></div>;
-  if (page === "demo") {
-    if (s.ws !== "demo") { go("home"); return null; }
-    return <div class="shell demo-wrap"><DemoHub onSignOut={out} onReset={() => force((x) => x + 1)} /><Toaster /></div>;
-  }
+  if (page === "demo" && s.ws !== "demo") { go("home"); return null; }
   if (page === "login" || page === "decisions") { go("home"); return null; }
   if (page === "class") { go("classrooms"); return null; }
   if (page === "accuracy") { go(s.role === "admin" && s.ws !== "demo" ? "admin/accuracy" : "home"); return null; }
@@ -231,7 +228,8 @@ function App() {
   }
 
   let view;
-  if (page === "home") view = <Home />;
+  if (page === "demo") view = <DemoHub />;
+  else if (page === "home") view = <Home />;
   else if (page === "classrooms") view = <Classrooms />;
   else if (page === "classroom") view = <Students classroomId={a} />;
   else if (page === "students" || page === "child") view = <Students filter={a || "all"} />;
