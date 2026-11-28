@@ -59,7 +59,13 @@ def test_adapter() -> None:
     assert len(trouble_tokens) == 4 and all(t["adapted"] == t["full_diac"] for t in trouble_tokens), trouble_tokens
     assert "وَقَلَمًا" in res_trouble.display_text and "أَزْرَقَ" in res_trouble.display_text, res_trouble.display_text
     assert ad.diacritize_word("مسرعة") == "مُسْرِعَةً"
-    print(f"[PASS] adapter (trouble_words + overrides): {res_trouble.display_text}")
+    # Final lexical Shadda must NEVER be stripped in medium or low modes (ثُمَّ / أُمٌّ / ظِلٌّ / كُلُّ / مِقَصٌّ)
+    from core.adapter import _selective_word
+    for gem_w in ("ثُمَّ", "أُمٌّ", "ظِلٌّ", "كُلُّ", "حُبٌّ", "مِقَصٌّ"):
+        for mode in ("high", "medium", "low"):
+            out_w, _ = _selective_word(gem_w, mode, set(), False)
+            assert "\u0651" in out_w, f"Final Shadda stripped on {gem_w} in {mode}: {out_w}"
+    print(f"[PASS] adapter (trouble_words + overrides + final Shadda): {res_trouble.display_text}")
 
 
 def test_practice_generator() -> None:
@@ -409,8 +415,10 @@ def test_curriculum_library_and_banks() -> None:
         assert t.get("source"), f"missing provenance source on {t['code']}"
         if t["code"].startswith(("g1_", "g2_", "g3_", "g4_")):
             assert "BAREC" in t["source"], f"classroom passage must cite BAREC source: {t['code']}"
+        if t["code"] == "g1_03":
+            assert "تَفَضَّلْ يا سَعيدُ" in t["tashkeel"], "g1_03 dialogue must include teacher reply between Said's turns"
         if t["code"].startswith("g1_"):
-            assert 22 <= len(rw) <= 45, f"Grade 1 length check failed on {t['code']}: {len(rw)} words"
+            assert 22 <= len(rw) <= 50, f"Grade 1 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g2_"):
             assert 28 <= len(rw) <= 62, f"Grade 2 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g3_"):
