@@ -3,13 +3,14 @@ import { api } from "../../lib/api.js";
 import { LineChart, Legend, SkillRadar } from "../../components/charts.jsx";
 import { EMPTY_INTAKE, IntakeFields, PriorityTag } from "../../components/intake.jsx";
 import { MeasureTable } from "../../components/measures.jsx";
-import { Btn, CODE, DECISION, ErrorBox, Icon, KIND, SKILL, Skeleton, Who, fmtDate, num, ok, rememberNames, toast, useLoad } from "../../components/ui.jsx";
+import { Btn, CODE, ErrorBox, Icon, KIND, SKILL, Skeleton, Who, fmtDate, num, ok, rememberNames, toast, useLoad } from "../../components/ui.jsx";
 
-// «ملف الطالب»: calm teacher hub — clean single-row header + 4 tabs (no cluttered 5-step bar).
+// «ملف الطالب»: calm teacher hub — clean single-row header + 4 tabs (no cluttered 5-step bar, no duplicate reread list).
 const TABS = [["sum", "الملخص"], ["ses", "الجلسات"], ["err", "الأخطاء"], ["prog", "التقدم"]];
+const isLegacyDemoHistory = (id) => /^c\d+_hl?\d+$/.test(String(id || ""));
 
-function cycleStage(d) {
-  const reads = (d.sessions || []).filter((x) => x.type === "reading");
+function cycleStage(d, liveSessions) {
+  const reads = (liveSessions || []).filter((x) => x.type === "reading");
   const latest = reads[0];
   if (!latest) return { idx: 0, label: "بداية الدورة", act: { label: "ابدأ قراءة", href: `#/assess/${d.student.code}` } };
   if (latest.stage === "analyzed" || latest.pending > 0) {
@@ -20,13 +21,6 @@ function cycleStage(d) {
   }
   if (d.plan.active && d.plan.active.status === "practiced") {
     return { idx: 3, label: "بانتظار إعادة القراءة", act: { label: "سلّم لإعادة القراءة", href: `#/assess/${d.student.code}` } };
-  }
-  const latestRe = (d.progress.rereads || []).find((r) => r.session_id === latest.id);
-  if (latestRe && !latestRe.decision) {
-    return { idx: 4, label: "بانتظار قرارك", act: { label: "قرِّر النتيجة", href: `#/report/${latest.id}` } };
-  }
-  if (latestRe && latestRe.decision) {
-    return { idx: 5, label: `اكتملت · ${DECISION[latestRe.decision] || latestRe.decision}`, act: { label: "تقييم جديد", href: `#/assess/${d.student.code}` } };
   }
   if (d.plan.assign_sid) {
     return { idx: 2, label: "جاهز للتدريب", act: { label: "إسناد تدريب", href: `#/assign/${d.plan.assign_sid}` } };
@@ -61,8 +55,15 @@ export function Profile({ code }) {
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!d) return <div class="body"><Skeleton rows={3} /></div>;
 
-  const me = d.student, pr = d.progress, plan = d.plan, scr = d.screening || {};
-  const stg = cycleStage(d);
+  const me = d.student, plan = d.plan, scr = d.screening || {};
+  const liveSessions = (d.sessions || []).filter((x) => !isLegacyDemoHistory(x.id));
+  const pr = {
+    letters: (d.progress.letters || []).filter((p) => !isLegacyDemoHistory(p.id)),
+    reading: (d.progress.reading || []).filter((p) => !isLegacyDemoHistory(p.id)),
+    speed: (d.progress.speed || []).filter((p) => !isLegacyDemoHistory(p.id)),
+    rereads: (d.progress.rereads || []).filter((r) => !isLegacyDemoHistory(r.session_id)),
+  };
+  const stg = cycleStage(d, liveSessions);
 
   const confirmedErrors = (d.errors || [])
     .map((e) => ({ ...e, confirmed_count: e.confirmed_count != null ? e.confirmed_count : Math.max(0, (e.count || 0) - (e.auto_count || 0)) }))
@@ -115,7 +116,7 @@ export function Profile({ code }) {
   ];
   const skillId = plan.target_skill ? plan.target_skill.skill_id : plan.active ? plan.active.skill_id : null;
   const skillTip = plan.target_skill ? plan.target_skill.title_ar : plan.active ? plan.active.skill_title : "";
-  const hasSessions = (d.sessions || []).length > 0;
+  const hasSessions = liveSessions.length > 0;
 
   return (
     <div class="body">
@@ -203,12 +204,12 @@ export function Profile({ code }) {
           </div>
 
           <div class="card radar-card">
-            <div class="row"><h3 class="sec">خريطة المهارات</h3></div>
+            <div class="row"><h3 class="sec">المهارات</h3></div>
             <div class="radar-wrap">
               {skills ? <SkillRadar skills={skills.skills} /> : <Skeleton rows={2} />}
             </div>
             <div class="row" data-sec="plan" style="padding-top:8px;border-top:1px solid var(--line);margin-top:auto">
-              <span class="muted">المهارة المستهدفة:</span>
+              <span class="muted">المهارة:</span>
               <b title={skillTip}>{skillId ? (SKILL[skillId] || skillId) : "—"}</b>
               {plan.active && <span class={`tag sp ${plan.active.status === "practiced" ? "p" : ""}`} title={plan.active.words.join("، ")}>{plan.active.status === "practiced" ? "يتدرب" : "مسند"} · {num(plan.active.items)}</span>}
               {!plan.active && plan.assign_sid && (!stg.act || stg.act.href !== `#/assign/${plan.assign_sid}`) && (
@@ -221,11 +222,11 @@ export function Profile({ code }) {
 
       {tab === "ses" && (
         <div class="card scroll" data-sec="sessions" role="tabpanel" style="padding:6px 14px">
-          {d.sessions.length === 0 ? <div class="muted" style="padding:12px 0">لا جلسات بعد</div> : (
+          {liveSessions.length === 0 ? <div class="muted" style="padding:12px 0">لا جلسات بعد</div> : (
             <table class="tbl">
               <thead><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th><th>الحالة</th><th /></tr></thead>
               <tbody>
-                {d.sessions.map((x) => {
+                {liveSessions.map((x) => {
                   const [label, cls] = sessionBadge(x);
                   return (
                     <tr class="click" key={x.id} data-type={x.type} tabIndex={0} onClick={() => { location.hash = x.target; }} onKeyDown={(e) => { if (e.key === "Enter") location.hash = x.target; }}>
@@ -251,9 +252,9 @@ export function Profile({ code }) {
             <>
               {wordErrors.length > 0 && (
                 <div class="card scroll" style="padding:8px 14px">
-                  <h3 class="sec" style="padding:4px 0 8px">الكلمات المتعثَّرة</h3>
+                  <h3 class="sec" style="padding:4px 0 8px">كلمات متعثرة</h3>
                   <table class="tbl">
-                    <thead><tr><th>الكلمة</th><th>نوع الصعوبة</th></tr></thead>
+                    <thead><tr><th>الكلمة</th><th>النمط</th></tr></thead>
                     <tbody>
                       {wordErrors.map((w) => (
                         <tr key={`${w.text}:${w.code}`} data-code={w.code}>
@@ -267,7 +268,7 @@ export function Profile({ code }) {
               )}
               {letterErrors.length > 0 && (
                 <div class="card" style="display:flex;flex-direction:column;gap:10px">
-                  <h3 class="sec">الحروف المتعثَّرة</h3>
+                  <h3 class="sec">حروف متعثرة</h3>
                   <div class="word-chips">
                     {letterErrors.map((l) => (
                       <span class="tag a" key={l.text} style="font-size:1.08rem;padding:4px 12px">{l.text}</span>
@@ -282,29 +283,12 @@ export function Profile({ code }) {
 
       {tab === "prog" && (
         <div style="display:flex;flex-direction:column;gap:12px" data-sec="progress" role="tabpanel">
-          <div data-sec="rereads" style="display:flex;flex-direction:column;gap:8px">
-            <h3 class="sec">أثر التدريب (قبل ← بعد)</h3>
-            {pr.rereads.length === 0 && <div class="card muted">لا إعادة قراءة بعد</div>}
-            {pr.rereads.length > 0 && (
-              <div class="re-cards">
-                {pr.rereads.slice().reverse().map((r) => (
-                  <div class="card re-card" key={r.id} data-re={r.session_id}>
-                    <b>{fmtDate(r.ts)}</b>
-                    <span class="muted">قبل: <b style="color:var(--ink)">{num(r.before)}</b> ← بعد: <b style="color:var(--green-ink)">{num(r.after)} متعثرة</b></span>
-                    {r.decision && <span class="tag p">{DECISION[r.decision] || r.decision}</span>}
-                    <a class="btn sm sp" href={`#/report/${r.session_id}`}>التقرير <Icon n="next" s={14} /></a>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           <div class="card" style="display:flex;flex-direction:column;gap:8px">
             <div class="row">
-              <h3 class="sec">الجلسات المُراجَعة</h3>
+              <h3 class="sec">التقدّم</h3>
               <span class="sp"><Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, dash: s.dash }))} /></span>
             </div>
-            <LineChart series={series} label="تقدم الجلسات المُراجَعة" />
+            <LineChart series={series} label="تقدّم القراءة والحروف" />
           </div>
         </div>
       )}

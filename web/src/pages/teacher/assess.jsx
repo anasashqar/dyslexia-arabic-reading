@@ -57,7 +57,7 @@ export function Assess({ code }) {
   return (
     <div class="body" style="max-width:780px">
       <div class="row">
-        <h2>بدء تقييم</h2>
+        <h2>تقييم</h2>
         {me && <a class="btn sm sp" href={`#/student/${me.code}`}>ملف الطالب</a>}
       </div>
       <ErrorBox msg={err} />
@@ -107,7 +107,7 @@ export function Assess({ code }) {
                 <div class="row" style="margin-bottom:8px">
                   <h3 class="sec">النوع</h3>
                   {(lettersWaiting || taskWaiting) && (
-                    <ConfirmBtn class="link sp" confirmLabel="تأكيد الإلغاء؟" onConfirm={cancelPending}>إلغاء المهمة المعلّقة</ConfirmBtn>
+                    <ConfirmBtn class="link sp" confirmLabel="تأكيد الإلغاء؟" onConfirm={cancelPending}>إلغاء المعلّق</ConfirmBtn>
                   )}
                 </div>
                 <div class="kinds" role="group" aria-label="النوع">
@@ -149,7 +149,6 @@ export function Assess({ code }) {
                           <div class="row">
                             <b>{t.title}</b>
                             {t.level && t.level !== "sample" && <span class="tag">{t.level}</span>}
-                            {t.barec_level && t.level !== "مخترعة" && <span class="tag m" dir="ltr">BAREC {Math.round(t.barec_level)}</span>}
                             <span class="tag m sp">{num(wc)} كلمة</span>
                           </div>
                           <span class="muted" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%">{preview}</span>

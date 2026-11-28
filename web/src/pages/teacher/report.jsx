@@ -1,19 +1,22 @@
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { DemoStepsBar } from "../../lib/demo_flow.jsx";
-import { NextBar } from "../../components/decisions.jsx";
-import { DecisionBar } from "./result.jsx";
+import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
 import { CODE, ErrorBox, Icon, Skeleton, Who, codeOf, num, speak, useLoad } from "../../components/ui.jsx";
 
-// «التقرير»: ONE unified, flat, calm printable reading report (zero nested cards, zero teacher/parent split).
+// «التقرير»: ONE unified, flat, calm printable reading report (no nested cards, no teacher/parent split, no redundant decision buttons).
 const AFTER = { ok: "سليمة", unmeasured: "غير مقيسة" };
 
 export function Report({ sid }) {
   const [data, err] = useLoad(`/api/sessions/${sid}`, [sid]);
   const [sum, setSum] = useState(null);
   useEffect(() => {
-    if (data) api(`/api/students/${data.session.student_id}/summary`).then(setSum).catch(() => setSum({ student: {}, progress: { letters: [], reading: [], speed: [] } }));
-  }, [data]);
+    if (!data) return;
+    api(`/api/students/${data.session.student_id}/summary`).then(setSum).catch(() => setSum({ student: {}, progress: { letters: [], reading: [], speed: [] } }));
+    if ((data.rereads || []).some((r) => !r.seen)) {
+      api(`/api/sessions/${sid}/seen`, { method: "POST", body: {} }).then(refreshDecisions).catch(() => {});
+    }
+  }, [data, sid]);
   if (err) return <div class="body"><ErrorBox msg={err} /></div>;
   if (!data || !sum) return <div class="body"><Skeleton rows={3} /></div>;
 
@@ -41,20 +44,17 @@ export function Report({ sid }) {
       </div>
 
       <div class="paper" data-sec="paper">
-        {/* Clean flat header */}
         <div class="rp-head" data-sec="meta">
           <div class="row" style="gap:10px">
             <Who code={res.student_id} size="lg" />
             {sum.student.grade && <span class="muted">الصف {sum.student.grade}</span>}
-            <span class="muted">{date}</span>
-            <span class="muted sp" style="font-weight:600">تقرير القراءة · نبرة</span>
+            <span class="muted sp">{date}</span>
           </div>
         </div>
 
-        {/* One flat typographic summary strip (zero nested cards) */}
         <div class="rp-strip" data-sec="measures">
           <div class="rp-stat" data-m="reading">
-            <span class="muted">دقة القراءة والسرعة</span>
+            <span class="muted">القراءة</span>
             <div>
               <b data-c="last">{sessionAcc != null ? `${num(sessionAcc)}٪` : "—"}</b>
               {sessionWpm != null && <span class="muted" style="margin-inline-start:8px">{num(sessionWpm)} ك/د</span>}
@@ -62,7 +62,7 @@ export function Report({ sid }) {
           </div>
 
           <div class="rp-stat" data-sec="reread">
-            <span class="muted">إعادة الجملة بعد التدريب</span>
+            <span class="muted">بعد التدريب</span>
             {re ? (
               <div>
                 <b>قبل {num(total)} متعثرة ← بعد {num(left)}</b>
@@ -74,7 +74,7 @@ export function Report({ sid }) {
           </div>
 
           <div class="rp-stat" data-sec="transfer">
-            <span class="muted">كلمات جديدة (انتقال الأثر)</span>
+            <span class="muted">كلمات جديدة</span>
             {res.transfer && res.transfer.total > 0 ? (
               <div class="row" style="gap:6px">
                 <b>{num(res.transfer.correct_count)}/{num(res.transfer.total)}</b>
@@ -88,11 +88,10 @@ export function Report({ sid }) {
           </div>
         </div>
 
-        {/* Clean words table */}
         <div>
-          <h4 style="margin-bottom:6px;font-weight:600">الكلمات التي تدرّب عليها الطالب</h4>
+          <h4 style="margin-bottom:6px;font-weight:600">كلمات التدريب</h4>
           <table class="tbl" data-sec="words">
-            <thead><tr><th>الكلمة</th><th>نوع الخطأ</th><th>النتيجة بعد التدريب</th></tr></thead>
+            <thead><tr><th>الكلمة</th><th>النمط</th><th>بعد التدريب</th></tr></thead>
             <tbody>
               {confirmed.length === 0 && <tr><td colspan={3} class="muted">لا أخطاء مؤكَّدة</td></tr>}
               {confirmed.map((d) => {
@@ -109,7 +108,6 @@ export function Report({ sid }) {
           </table>
         </div>
 
-        {/* Unified concise home note — no separate card or tab */}
         <div class="rp-note-line" data-sec="parent-note">
           <span>
             <b>ملخص للمنزل:</b> قرأ الطالب اليوم نصاً قصيراً{confirmed.length ? ` وتدرّب على: ${words}.` : "."} يُنصح بقراءة هادئة قصيرة يومياً بلا استعجال.
@@ -121,19 +119,13 @@ export function Report({ sid }) {
           )}
         </div>
 
-        <div class="muted" style="font-size:.8rem">تقرير تربوي مساند لقرار المعلم، ولا يُعدّ تشخيصاً طبياً.</div>
+        <div class="muted" style="font-size:.8rem">تقرير تربوي مساند، ولا يُعدّ تشخيصاً طبياً.</div>
       </div>
 
-      {/* Teacher decision + Next bar (outside print sheet) */}
-      {data.rereads.length > 0 && (
-        <div class="rp-foot no-print" data-sec="decision">
-          <div class="row" style="gap:10px">
-            <b style="font-size:0.92rem">قرار المعلم:</b>
-            <DecisionBar sid={sid} session={res} rereads={data.rereads} />
-          </div>
-          <div class="sp"><NextBar sid={sid} /></div>
-        </div>
-      )}
+      <div class="rp-foot no-print">
+        <a class="btn sm" href={`#/student/${res.student_id}`}>ملف الطالب</a>
+        <div class="sp"><NextBar sid={sid} /></div>
+      </div>
     </div>
   );
 }

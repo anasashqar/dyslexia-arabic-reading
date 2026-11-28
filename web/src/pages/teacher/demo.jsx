@@ -9,7 +9,7 @@ const STATIONS = [
     title: "قراءة الطالب",
     tag: "تركيز على السطر وتشكيل يتكيّف حسب الطالب",
     cta: "اقرأ النص",
-    img: "/static/art/landing/stage-read.webp",
+    img: "/static/art/landing/stage-read.webp?v=2",
     tone: "purple",
   },
   {
@@ -18,7 +18,7 @@ const STATIONS = [
     title: "تأكيد المعلم",
     tag: "استماع مباشر للمقطع أو الكلمة المشتبه بها",
     cta: "راجِع القراءة",
-    img: "/static/art/landing/stage-confirm.webp",
+    img: "/static/art/landing/stage-confirm.webp?v=2",
     tone: "olive",
   },
   {
@@ -27,7 +27,7 @@ const STATIONS = [
     title: "تمارين نبرة",
     tag: "تمارين تفاعلية مبنية على أخطاء الطالب المنطوقة",
     cta: "ابدأ التدريب",
-    img: "/static/art/landing/stage-bridge.webp",
+    img: "/static/art/landing/stage-bridge.webp?v=2",
     tone: "plum",
   },
   {
@@ -36,7 +36,7 @@ const STATIONS = [
     title: "قياس الأثر",
     tag: "إعادة قراءة مواضع الخطأ مع كلمات تدريب جديدة",
     cta: "اعرض التقرير",
-    img: "/static/art/landing/stage-impact.webp",
+    img: "/static/art/landing/stage-impact.webp?v=2",
     tone: "forest",
   },
 ];
@@ -53,12 +53,9 @@ export function DemoHub() {
   };
 
   return (
-    <div class="body">
+    <div class="body demo-page">
       <div class="demo-head">
-        <div class="row" style="gap:10px">
-          <h2>العرض</h2>
-          <span class="tag p">4 محطات</span>
-        </div>
+        <h2>العرض</h2>
         <button
           type="button"
           class="btn g sm"
@@ -67,7 +64,7 @@ export function DemoHub() {
           data-act="start-tour"
         >
           {busy === 1 ? <span class="spin" aria-hidden="true" /> : <Icon n="play" s={15} />}
-          ابدأ من الخطوة 1
+          ابدأ العرض
         </button>
       </div>
 

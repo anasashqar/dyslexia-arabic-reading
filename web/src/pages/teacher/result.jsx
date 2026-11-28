@@ -30,7 +30,7 @@ function usePlayer() {
 
 const Head = ({ code, demo, ts }) => (
   <div class="row"><h2>النتيجة</h2>{code && <Who code={code} size="sm" href={`#/student/${code}`} />}
-    {ts ? <span class="muted">{fmtDate(ts)}</span> : null}{demo && <span class="tag p">بالغ / تجريبي</span>}</div>
+    {ts ? <span class="muted">{fmtDate(ts)}</span> : null}{demo && <span class="tag p">تجريبي</span>}</div>
 );
 
 function SummaryLine({ type, score, speed, left, incomplete, sets, hasItems = true, children }) {
@@ -285,19 +285,19 @@ export function Review({ sid }) {
             );
           })}
         </div>
-        {diags.length === 0 && <div class="muted" style="padding-top:8px">لا أخطاء مقترحة في هذه القراءة</div>}
+        {diags.length === 0 && <div class="muted" style="padding-top:8px">لا أخطاء مقترحة</div>}
         {cur && (
           <ItemPanel inline big={cur.clean_word || cur.word} code={CODE[curCode]}
             tags={cur.dialect_alert ? <span class="tag p">نطق لهجي محتمل</span> : null}
             dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
             band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-            canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة بلا تسجيل صوتي للطفل" : ""}
+            canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "بلا تسجيل صوتي" : ""}
             onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)}
             onSpeakRef={!res.audio_url ? () => speakWord(cur.clean_word || cur.word, { rate: 0.84 }) : null}
             speakLabel="نطق الكلمة"
             playing={playing}
             verdict={dec[cur.diag_index]} onDecide={decide}
-            extraAction={left > 0 ? <button class="btn sm sp" onClick={rest}>اعتماد البقية كأخطاء</button> : null}
+            extraAction={left > 0 ? <button class="btn sm sp" onClick={rest}>اعتماد البقية</button> : null}
             more={<div style="display:flex;flex-direction:column;gap:8px">
               <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
               <div class="row">
@@ -334,7 +334,7 @@ export function Review({ sid }) {
       )}
       {rereads.length > 0 && (
         <div class="card row" data-sec="reread-link">
-          <b>نتيجة إعادة القراءة جاهزة</b>
+          <b>التقرير جاهز</b>
           <a class="btn p sm sp" href={`#/report/${sid}`}>التقرير</a>
         </div>
       )}
@@ -434,7 +434,7 @@ export function Letters({ sid }) {
               {it && !letterUnread(it) && (
                 <ItemPanel big={it.vocalized} code={letterErr(it) ? CODE[letterCode(it)] : null} band={it.band}
                   heard={it.heard} canPlay={!!res.audio_url && it.play_end > it.play_start}
-                  noAudioHint={!res.audio_url && demo ? "عينة بلا تسجيل صوتي للطفل" : ""}
+                  noAudioHint={!res.audio_url && demo ? "بلا تسجيل صوتي" : ""}
                   onPlay={() => play(res.audio_url, it.play_start, it.play_end)}
                   onSpeakRef={!res.audio_url ? () => speakWord(it.vocalized || it.letter, { rate: 0.8 }) : null}
                   speakLabel="نطق الحرف"

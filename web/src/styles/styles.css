@@ -1753,6 +1753,21 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .paper { background: #fff; color: #18202c; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
 .paper .muted, .paper .tag.m { color: #5a6475; }
 .paper h4 { margin: 0; font-size: 0.94rem; }
+.side-brand-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.side-demo-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--amber-ink);
+  background: var(--amber-bg);
+  padding: 1px 6px;
+  border-radius: 4px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.body.demo-page {
+  min-height: calc(100dvh - 36px);
+  justify-content: center;
+}
 .rp-title { font-family: var(--display); font-size: 1.3rem; }
 .rp-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #e3e0d6; }
 .rp-strip {
