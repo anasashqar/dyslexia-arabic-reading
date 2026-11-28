@@ -119,7 +119,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
         if (!live) return;
         const d = sanitizePracticePayload(raw);
         setPr(d);
-        setRounds(buildInitialRounds(d.items || []));
+        setRounds(buildInitialRounds(d.items || [], s?.grade || ""));
         setI(0);
         setSolvedMap({});
         setChestOpen(false);
@@ -257,7 +257,7 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
     if (round.isReview || reviewAdded.current.size >= 1 || rounds.length >= 7) return;
     if (reviewAdded.current.has(it.item_id)) return;
     reviewAdded.current.add(it.item_id);
-    const rev = buildSpacedReviewRound(it, activity, reviewAdded.current.size);
+    const rev = buildSpacedReviewRound(it, activity, reviewAdded.current.size, s?.grade || "");
     setRounds((prev) => [...prev, rev]);
   };
 

@@ -290,18 +290,20 @@ const LEVEL_ORDER = { "الأول": 1, "الثاني": 2, "الثالث": 3, "ا
         </div>
       )}
       <div class="card scroll fit" style="padding:4px 12px"><table>
-        <thead><tr><th>العنوان</th><th>الصف</th><th>الكلمات</th><th>معاينة</th>{!isDemo && <th />}</tr></thead>
+        <thead><tr><th>العنوان</th><th>الصف</th><th>الكلمات</th><th>المصدر</th><th>معاينة</th>{!isDemo && <th />}</tr></thead>
         <tbody>
         {shown.map((t) => {
           const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
-          const prev = (t.tashkeel || t.body || "").slice(0, 62);
+          const prev = (t.tashkeel || t.body || "").slice(0, 56);
+          const src = (t.source || "مخصّص").replace(/\s*\(CC-BY-SA 4\.0\)/, "");
           const canDel = !isDemo || Number(t.id) > 18;
           return (
             <tr key={t.id}>
               <td style="font-weight:600">{t.title}</td>
               <td class="muted">{LEVEL_LABEL[t.level] || t.level || "نص"}</td>
               <td class="muted">{num(wc)}</td>
-              <td class="muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
+              <td class="muted" style="font-size:0.82rem;white-space:nowrap">{src}</td>
+              <td class="muted" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
               {!isDemo && (
                 <td style="text-align:end">
                   {canDel && (

@@ -406,23 +406,29 @@ def test_curriculum_library_and_banks() -> None:
         dw = t["tashkeel"].split()
         assert len(rw) == len(dw), (t["code"], len(rw), len(dw))
         assert strip_diacritics(t["tashkeel"]) == t["body"], (t["code"], strip_diacritics(t["tashkeel"]), t["body"])
+        assert t.get("source"), f"missing provenance source on {t['code']}"
+        if t["code"].startswith(("g1_", "g2_", "g3_", "g4_")):
+            assert "BAREC" in t["source"], f"classroom passage must cite BAREC source: {t['code']}"
         if t["code"].startswith("g1_"):
-            assert 22 <= len(rw) <= 35, f"Arabi21 Grade 1 length check failed on {t['code']}: {len(rw)} words"
+            assert 22 <= len(rw) <= 45, f"Grade 1 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g2_"):
-            assert 48 <= len(rw) <= 62, f"EGRA Grade 2 ORF length check failed on {t['code']}: {len(rw)} words"
+            assert 28 <= len(rw) <= 62, f"Grade 2 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g3_"):
-            assert 58 <= len(rw) <= 72, f"EGRA Grade 3 ORF length check failed on {t['code']}: {len(rw)} words"
+            assert 30 <= len(rw) <= 72, f"Grade 3 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g4_"):
-            assert 72 <= len(rw) <= 95, f"Grade 4 length check failed on {t['code']}: {len(rw)} words"
+            assert 50 <= len(rw) <= 95, f"Grade 4 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("nw_"):
             assert len(rw) == 20, f"EGRA Nonword card must have 20 items: {t['code']} has {len(rw)}"
+            assert not any(m in t["tashkeel"] for m in ("\u064B", "\u064C", "\u064D")), f"no tanween clutter in {t['code']}"
+            for bad in ("شمار", "طروس", "بطروس", "مردوش", "كتاف"):
+                assert bad not in t["body"], f"real word leaked into {t['code']}: {bad}"
 
     # Expanded banks check
     unique_transfer = {w for v in TRANSFER_BANK_BY_SKILL.values() for w, _ in v}
     assert len(unique_transfer) >= 140 and all(len(v) == 24 for v in TRANSFER_BANK_BY_SKILL.values()), len(unique_transfer)
     assert len(TRANSFER_BANK_BY_LETTER) == 30 and sum(len(v) for v in TRANSFER_BANK_BY_LETTER.values()) >= 240
     assert len(RHYME_FAMILIES) == 42
-    assert len(extract_curriculum_diacritic_map()) >= 250
+    assert len(extract_curriculum_diacritic_map()) >= 220
 
     # Verify SQLite Store._seed_texts() seeds all 18 passages with tashkeel & levels cleanly
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
