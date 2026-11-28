@@ -6,7 +6,7 @@ import { ReadingA11y } from "../../components/a11y.jsx";
 const NAV_SECTIONS = [
   ["ch-read", "القراءة"],
   ["ch-confirm", "التأكيد"],
-  ["ch-bridge", "جسر نبرة"],
+  ["ch-bridge", "التدريب"],
   ["ch-impact", "الأثر"],
 ];
 
@@ -15,7 +15,7 @@ const CHAPTERS = [
     id: "ch-read",
     num: "01",
     title: "قراءة هادئة",
-    sub: "تركيز سطر وتشكيل تكيّفي بلا مؤقت",
+    sub: "تركيز على السطر وتشكيل يتكيّف حسب الطالب",
     img: "/static/art/landing/stage-read.webp",
     alt: "شاشة قراءة الطالب",
     tone: "purple",
@@ -25,7 +25,7 @@ const CHAPTERS = [
     id: "ch-confirm",
     num: "02",
     title: "تأكيد بنقرة",
-    sub: "استماع فوري للمقطع المشتبه به",
+    sub: "استماع مباشر للمقطع أو الكلمة المشتبه بها",
     img: "/static/art/landing/stage-confirm.webp",
     alt: "شاشة مراجعة المعلم",
     tone: "olive",
@@ -34,10 +34,10 @@ const CHAPTERS = [
   {
     id: "ch-bridge",
     num: "03",
-    title: "جسر نبرة",
-    sub: "تدريب مولَّد من كلمات الطالب نفسه",
+    title: "تمارين نبرة",
+    sub: "تمارين وألعاب تفاعلية مبنية على أخطاء الطالب المنطوقة",
     img: "/static/art/landing/stage-bridge.webp",
-    alt: "لعبة جسر نبرة العربية",
+    alt: "تمارين نبرة التفاعلية",
     tone: "plum",
     fx: "zoom",
   },
@@ -45,19 +45,12 @@ const CHAPTERS = [
     id: "ch-impact",
     num: "04",
     title: "قياس الأثر",
-    sub: "إعادة القراءة وكلمات جديدة",
+    sub: "إعادة قراءة مواضع الخطأ مع كلمات تدريب جديدة",
     img: "/static/art/landing/stage-impact.webp",
-    alt: "تقرير قياس انتقال الأثر",
+    alt: "تقرير قياس الأثر",
     tone: "forest",
     fx: "grow-r",
   },
-];
-
-const SCIENCE_ITEMS = [
-  ["MTSS / RTI", "مجموعات الدعم"],
-  ["BDA", "عرض هادئ"],
-  ["BKT", "تتبع الإتقان"],
-  ["BAREC · EGRA", "مقروئية وفهم"],
 ];
 
 function SplitWords({ text, offset = 0, accent = false }) {
@@ -135,10 +128,12 @@ export default function Login({ onDone, signedIn = false }) {
       const { y, vh, pct } = getScroll();
       const still = document.documentElement.dataset.a11yMotion === "1" || window.innerWidth <= 900;
 
-      setScrolled(y > 12);
+      setScrolled(y > 24);
       setScrollPct(pct);
-      if (y > 380 && y > lastY + 5) setNavHide(true);
-      else if (y < lastY - 5 || y <= 380) setNavHide(false);
+      const dy = y - lastY;
+      if (y <= 60) setNavHide(false);
+      else if (dy > 4 && y > 80) setNavHide(true);
+      else if (dy < -4) setNavHide(false);
       lastY = y;
 
       // Active section tracking
@@ -315,7 +310,7 @@ export default function Login({ onDone, signedIn = false }) {
           <div class="nb-hero-in">
             <div class="nb-hero-copy">
               <div class="nb-hero-kicker nb-in d1">
-                مسابقة الابتكار · الجمعية الكويتية للدسلكسيا · ADC 2026
+                ابتكار مشارك ضمن مسابقة الجمعية الكويتية للدسلكسيا
               </div>
 
               <h1 class="nb-hero-h1">
@@ -411,22 +406,7 @@ export default function Login({ onDone, signedIn = false }) {
           ))}
         </div>
 
-        {/* Clean Hairline Scientific Ledger (Zero Cards) */}
-        <section class="nb-sci-wrap" aria-label="الأساس العلمي">
-          <div class="nb-sci-band" data-rv>
-            <span class="nb-sci-label">الأساس العلمي</span>
-            <div class="nb-sci-row">
-              {SCIENCE_ITEMS.map(([code, lbl]) => (
-                <div class="nb-sci-col" key={code}>
-                  <b dir="ltr">{code}</b>
-                  <span>{lbl}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Bold Forest-Olive Closing Band + Official ADC 2026 Footer */}
+        {/* Bold Forest-Olive Closing Band */}
         <footer class="nb-end" ref={endRef}>
           <div class="nb-end-cta" data-rv>
             <h2>جرّب المنصة مباشرة</h2>
@@ -449,7 +429,7 @@ export default function Login({ onDone, signedIn = false }) {
               <Art n="logo-mark" w={30} />
               <b>نبرة</b>
               <span aria-hidden="true">·</span>
-              <span>الجمعية الكويتية للدسلكسيا · ADC 2026</span>
+              <span>ابتكار مشارك ضمن مسابقة الجمعية الكويتية للدسلكسيا</span>
             </div>
             <a class="nb-end-link" href="#/disclosure">التقنيات والنماذج</a>
           </div>

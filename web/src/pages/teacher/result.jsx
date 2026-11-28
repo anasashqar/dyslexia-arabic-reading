@@ -34,10 +34,11 @@ const Head = ({ code, demo, ts }) => (
 
 function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   return (
-    <div class="card row" style="gap:12px" data-sec="summary">
-      <Icon n={type === "letters" ? "grid" : "lines"} s={20} /><span class="muted">{KIND[type]}</span>
-      <b style="font-size:1.6rem" aria-label="الصحيح من المقروء" data-score>{score}</b>
-      {speed != null && <span class="tag m" title="كلمة في الدقيقة">{num(speed)} ك/د</span>}
+    <div class="sum-strip" data-sec="summary">
+      <Icon n={type === "letters" ? "grid" : "lines"} s={18} />
+      <span class="muted">{KIND[type]}</span>
+      <b class="sum-score" aria-label="الصحيح من المقروء" data-score>{score}</b>
+      {speed != null && <span class="muted" title="كلمة في الدقيقة">{num(speed)} ك/د</span>}
       {(left > 0 || !incomplete) && <span class={`tag ${left ? "a" : ""}`} title={left ? "بانتظار قرارك على المعلَّم" : "راجعت كل المعلَّم"} data-status={left ? "open" : "done"}>{left ? `يحتاج مراجعتك ${num(left)}` : "راجعتها"}</span>}
       {incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}
       {(sets || []).map((x) => <span class="tag a" key={x.id}>{x.label}</span>)}
@@ -46,22 +47,23 @@ function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   );
 }
 
-function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, playing, verdict, onDecide, more }) {
+function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, playing, verdict, onDecide, more, extraAction, inline = false }) {
   return (
-    <div class="card" style="display:flex;flex-direction:column;gap:12px" data-sec="panel">
-      <div class="row"><b class="item-big">{big}</b>
+    <div class={inline ? "rev-panel" : "card rev-panel"} data-sec="panel">
+      <div class="row" style="gap:10px">
+        <b class="item-big">{big}</b>
         {code && <span class="tag a">{code}</span>}{tags}
-        {band && <span class={`tag ${band === "low" ? "m" : ""}`} title="غير معايَرة">{BAND[band]}</span>}</div>
-      {dialectNote && <div class="muted" style="font-size:0.86rem">{dialectNote}</div>}
-      <div class="row">
-        {canPlay
-          ? <button class="btn p" onClick={onPlay}><Icon n="play" s={18} /> {playing ? "…" : "اسمع"}</button>
-          : noAudioHint ? <span class="tag m">{noAudioHint}</span> : null}
-        <span class="muted" title={heardTip}>سمع النظام: <b style="color:var(--ink)">{heard || "لم يُسمع"}</b></span>
+        {band && <span class={`tag ${band === "low" ? "m" : ""}`} title="غير معايَرة">{BAND[band]}</span>}
+        <span class="muted sp" style="font-size:0.88rem" title={heardTip}>سمع النظام: <span style="color:var(--ink);font-weight:600">{heard || "لم يُسمع"}</span></span>
       </div>
-      <div class="row">
-        <button class={`btn ${verdict === true ? "a sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={18} /> خطأ</button>
-        <button class={`btn ${verdict === false ? "g sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={18} /> سليم</button>
+      {dialectNote && <div class="muted" style="font-size:0.84rem">{dialectNote}</div>}
+      <div class="row" style="gap:8px">
+        {canPlay
+          ? <button class="btn p sm" onClick={onPlay}><Icon n="play" s={15} /> {playing ? "…" : "اسمع"}</button>
+          : noAudioHint ? <span class="tag m">{noAudioHint}</span> : null}
+        <button class={`btn sm ${verdict === true ? "a sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={15} /> خطأ</button>
+        <button class={`btn sm ${verdict === false ? "g sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={15} /> سليم</button>
+        {extraAction}
       </div>
       <Fold label="المزيد">{more}</Fold>
     </div>
@@ -241,71 +243,61 @@ export function Review({ sid }) {
   };
 
   return (
-    <div class="body">
+    <div class="body review-body">
       <DemoStepsBar active={2} />
       <Head code={res.student_id} demo={data.meta.data_origin === "demo"} ts={data.meta.created_at} />
-      <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left}>
-        {savedAt > 0 && <span class="muted sp" style="font-size:0.82rem">حُفظ تلقائياً</span>}
-      </SummaryLine>
-      {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
-      <div class="cols w">
-        <div class="pane">
-          <div class="card">
-            <div class="row" style="gap:8px">
-              {(res.events || []).map((ev, i) => {
-                const d = byEvent[i];
-                const v = d ? dec[d.diag_index] : undefined;
-                const st = d ? (v === undefined ? "flag" : v ? "done" : "no") : "";
-                const isMissed = !d && missed.includes(i);
-                const ps = d ? d.play_start : ev.play_start;
-                const pe = d ? d.play_end : ev.play_end;
-                const hasClip = !!res.audio_url && pe > ps;
-                const click = () => {
-                  if (d) {
-                    setSel(diags.indexOf(d));
-                    if (hasClip) play(res.audio_url, ps, pe);
-                  } else if (mm) {
-                    toggleMissed(i);
-                    if (hasClip) play(res.audio_url, ps, pe);
-                  } else if (hasClip) {
-                    play(res.audio_url, ps, pe);
-                  }
-                };
-                return (
-                  <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm || hasClip ? 0 : -1} title={hasClip ? "اضغط لسماع الكلمة" : undefined}>
-                    {v === true && <Icon n="x" s={14} />}
-                    {v === false && <Icon n="chk" s={14} />}
-                    {ev.word}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      <div class="card review-card">
+        <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left}>
+          {savedAt > 0 && <span class="muted sp" style="font-size:0.8rem">حُفظ</span>}
+        </SummaryLine>
+        {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
+        <div class="rev-words">
+          {(res.events || []).map((ev, i) => {
+            const d = byEvent[i];
+            const v = d ? dec[d.diag_index] : undefined;
+            const st = d ? (v === undefined ? "flag" : v ? "done" : "no") : "";
+            const isMissed = !d && missed.includes(i);
+            const ps = d ? d.play_start : ev.play_start;
+            const pe = d ? d.play_end : ev.play_end;
+            const hasClip = !!res.audio_url && pe > ps;
+            const click = () => {
+              if (d) {
+                setSel(diags.indexOf(d));
+                if (hasClip) play(res.audio_url, ps, pe);
+              } else if (mm) {
+                toggleMissed(i);
+                if (hasClip) play(res.audio_url, ps, pe);
+              } else if (hasClip) {
+                play(res.audio_url, ps, pe);
+              }
+            };
+            return (
+              <button class={`wchip ${st} ${isMissed ? "missed" : ""} ${d && diags[sel] === d ? "sel" : ""}`} key={i} onClick={click} tabIndex={d || mm || hasClip ? 0 : -1} title={hasClip ? "اضغط لسماع الكلمة" : undefined}>
+                {v === true && <Icon n="x" s={13} />}
+                {v === false && <Icon n="chk" s={13} />}
+                {ev.word}
+              </button>
+            );
+          })}
         </div>
-        <div class="pane">
-          {diags.length === 0 && <div class="card muted">لا أخطاء مقترحة في هذه القراءة</div>}
-          {cur && (
-            <ItemPanel big={cur.clean_word || cur.word} code={CODE[curCode]}
-              tags={cur.dialect_alert ? <span class="tag p">نطق لهجي محتمل</span> : null}
-              dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
-              band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-              canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة تجريبية بدون ملف صوتي" : ""}
-              onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
-              verdict={dec[cur.diag_index]} onDecide={decide}
-              more={<div style="display:flex;flex-direction:column;gap:8px">
-                <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
-                <div class="row">
-                  <button class={`btn sm ${mm ? "sel" : ""}`} aria-pressed={mm} onClick={() => setMm(!mm)} title="اضغط الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ</button>
-                  {!isDemo && <label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" checked={complete} onChange={(e) => setComplete(e.target.checked)} /><span>راجعت كل الكلمات</span></label>}
-                </div>
-              </div>} />
-          )}
-          {left > 0 && (
-            <div class="row">
-              <button class="btn" onClick={rest}>اعتماد البقية كأخطاء</button>
-            </div>
-          )}
-        </div>
+        {diags.length === 0 && <div class="muted" style="padding-top:8px">لا أخطاء مقترحة في هذه القراءة</div>}
+        {cur && (
+          <ItemPanel inline big={cur.clean_word || cur.word} code={CODE[curCode]}
+            tags={cur.dialect_alert ? <span class="tag p">نطق لهجي محتمل</span> : null}
+            dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
+            band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
+            canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة تجريبية بدون ملف صوتي" : ""}
+            onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
+            verdict={dec[cur.diag_index]} onDecide={decide}
+            extraAction={left > 0 ? <button class="btn sm sp" onClick={rest}>اعتماد البقية كأخطاء</button> : null}
+            more={<div style="display:flex;flex-direction:column;gap:8px">
+              <CodePicker value={curCode} onPick={(c) => { const nc = { ...codes, [cur.diag_index]: c }; setCodes(nc); persist(dec, nc, missed, complete).catch((e) => toast(e.message, true)); }} />
+              <div class="row">
+                <button class={`btn sm ${mm ? "sel" : ""}`} aria-pressed={mm} onClick={() => setMm(!mm)} title="اضغط الكلمة التي أخطأ فيها الطفل ولم يرصدها النظام">فاتك خطأ</button>
+                {!isDemo && <label class="chk" title="عند التأشير تُعدّ الكلمات غير المعلَّمة سليمة، فتدخل الجلسة في حساب الاستدعاء والإنذار الكاذب"><input type="checkbox" checked={complete} onChange={(e) => setComplete(e.target.checked)} /><span>راجعت كل الكلمات</span></label>}
+              </div>
+            </div>} />
+        )}
       </div>
       {left === 0 && (
         <Khulasa line={meaningOf(confirmed, codeFor)}

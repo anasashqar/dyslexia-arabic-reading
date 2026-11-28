@@ -73,22 +73,9 @@ export function Students({ filter = "all", classroomId = null }) {
           <div class="row stu-bar">
             <div class="search-wrap">
               <Icon n="search" s={16} />
-              <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث..." aria-label="بحث عن طالب" />
+              <input type="search" value={q} onInput={(e) => setQ(e.target.value)} placeholder="بحث عن طالب..." aria-label="بحث عن طالب" />
               {q && <button type="button" class="search-x" aria-label="مسح البحث" onClick={() => setQ("")}>×</button>}
             </div>
-            {cid == null && (
-              <div class="row" role="group" aria-label="تصفية">
-                {FILTERS.map(([k, t]) => {
-                  const cnt = rows.filter((r) => pass(r, k)).length;
-                  if (k !== "all" && cnt === 0 && f !== k) return null;
-                  return (
-                    <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>
-                      {t} <span class="f-cnt">{num(cnt)}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            )}
           </div>
           {list.length === 0 ? (
             <div class="card empty">
@@ -99,13 +86,12 @@ export function Students({ filter = "all", classroomId = null }) {
             <div class="card scroll" style="padding:4px 12px">
               <table class="stu">
                 <thead><tr>
-                  <th>الطالب</th><th>الحالة</th><th title="دقة القراءة والسرعة (كلمة في الدقيقة)">القراءة</th><th>المهارة</th><th><span class="sr">إجراء</span></th>
+                  <th>الطالب</th><th title="دقة القراءة والسرعة (كلمة في الدقيقة)">القراءة</th><th>التعثّر</th><th><span class="sr">إجراء</span></th>
                 </tr></thead>
                 <tbody>
                   {list.map((r) => {
                     const lv = r.level || {};
                     const A = lv.accuracy;
-                    const scr = r.screening;
                     return (
                       <tr key={r.code} data-code={r.code} onClick={(e) => { if (!e.target.closest("a,button")) go(`student/${r.code}`); }}>
                         <td>
@@ -117,7 +103,6 @@ export function Students({ filter = "all", classroomId = null }) {
                             {!r.consent && <span class="tag a" title="موافقة ولي الأمر ناقصة">موافقة</span>}
                           </div>
                         </td>
-                        <td><PriorityTag screening={scr} /></td>
                         <td>
                           {A || lv.wpm != null ? (
                             <span class="read-metric">

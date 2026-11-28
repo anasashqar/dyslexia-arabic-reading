@@ -1,14 +1,6 @@
 import { useEffect } from "preact/hooks";
-import { LABEL, HINT, ago, dedupeDecisions, refreshDecisions } from "../../components/decisions.jsx";
+import { LABEL, ago, dedupeDecisions, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, ErrorBox, Icon, SKILL, Skeleton, Who, num, rememberNames, useLoad } from "../../components/ui.jsx";
-
-// «الرئيسية»: MTSS/RTI classroom tier breakdown (IDA) + teacher inbox + subskill small-group clustering.
-const TIERS = [
-  ["priority", "أولوية مختص", "p"],
-  ["watch", "دعم صفي", "a"],
-  ["normal", "متابعة عادية", "g"],
-  ["unmeasured", "لم يُقَس بعد", "m"],
-];
 
 export function Home() {
   const [dec, derr, reload] = useLoad("/api/decisions");
@@ -24,9 +16,6 @@ export function Home() {
   const rows = stu ? stu.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [stu]);
 
-  const tierCount = (t) => (rows ? rows.filter((r) => (r.screening || {}).tier === t).length : null);
-
-  // MTSS subskill small-group clustering: groups students sharing the same weak reading skill for targeted instruction.
   const groupsMap = {};
   (rows || []).forEach((r) => {
     const sk = r.level && r.level.skill_id;
@@ -46,25 +35,11 @@ export function Home() {
         </div>
       </div>
 
-      {(!rows || rows.length > 0) && (
-        <div class="rti-tiles" aria-label="مستويات الدعم في الصف">
-          {TIERS.map(([k, title, tone]) => (
-            <a class={`rti-tile ${tone}`} href={`#/students/${k}`} data-k={k} key={k}>
-              <div class="rti-top">
-                <span class="rti-n">{tierCount(k) == null ? "…" : num(tierCount(k))}</span>
-                <span class={`rti-dot ${tone}`} aria-hidden="true" />
-              </div>
-              <b>{title}</b>
-            </a>
-          ))}
-        </div>
-      )}
-
       <div class="cols w home-cols">
         <div class="pane">
           <div class="card">
             <div class="row" style="margin-bottom:8px">
-              <h3 class="sec">ينتظر قرارك</h3>
+              <h3 class="sec">للمراجعة</h3>
               {items && items.length > 0 && <span class="tag a">{num(items.length)}</span>}
             </div>
             <ErrorBox msg={derr} retry={reload} />
@@ -72,7 +47,7 @@ export function Home() {
             {items && items.length === 0 && (
               <div class="empty">
                 <Art n="empty-data" w={120} />
-                <b>لا قرارات معلّقة</b>
+                <b>لا مراجعات معلّقة</b>
                 <a class="btn g sm" href="#/students"><Icon n="user" s={16} /> اختر طالباً للتقييم</a>
               </div>
             )}
@@ -82,9 +57,9 @@ export function Home() {
                   <a class="dec" href={it.target} key={`${it.type}:${it.session_id}`} data-type={it.type}>
                     <Who code={it.student_id} name={it.name} />
                     <span class={`tag ${it.type === "result" ? "" : "a"}`}>{LABEL[it.type]}</span>
-                    {it._count > 1 && <span class="tag m">×{num(it._count)}</span>}
-                    <span class="muted sp" style="font-size:0.84rem">{ago(it.ts)}</span>
-                    <Icon n="next" s={16} />
+                    {it._count > 1 && <span class="muted" style="font-size:0.8rem">×{num(it._count)}</span>}
+                    <span class="muted sp" style="font-size:0.82rem">{ago(it.ts)}</span>
+                    <Icon n="next" s={15} />
                   </a>
                 ))}
               </div>
@@ -95,8 +70,8 @@ export function Home() {
         <div class="pane">
           <div class="card">
             <div class="row" style="margin-bottom:10px">
-              <h3 class="sec">مجموعات الدعم الصغيرة</h3>
-              <a class="link sp" href="#/students/all">كل الطلاب <Icon n="next" s={15} /></a>
+              <h3 class="sec">أنماط التعثّر</h3>
+              <a class="link sp" href="#/students">كل الطلاب <Icon n="next" s={15} /></a>
             </div>
             {rows && rows.length === 0 && (
               <div class="empty">
@@ -113,8 +88,8 @@ export function Home() {
                 {skillGroups.map(([sk, members]) => (
                   <div class="grp-item" key={sk}>
                     <div class="row" style="gap:8px">
-                      <b>{SKILL[sk] || sk}</b>
-                      <span class="tag m sp">{num(members.length)} {members.length === 1 ? "طالب" : "طلاب"}</span>
+                      <span class="grp-title">{SKILL[sk] || sk}</span>
+                      <span class="muted sp" style="font-size:0.8rem">{num(members.length)}</span>
                     </div>
                     <div class="grp-chips">
                       {members.map((m) => (

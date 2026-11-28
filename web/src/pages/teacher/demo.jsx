@@ -8,8 +8,8 @@ const STATIONS = [
   {
     step: 1,
     num: "01",
-    title: "قراءة الطفل",
-    tag: "لوح هادئ · تشكيل تكيّفي",
+    title: "قراءة الطالب",
+    tag: "تركيز على السطر وتشكيل يتكيّف حسب الطالب",
     cta: "اقرأ النص",
     img: "/static/art/landing/stage-read.webp",
     tone: "purple",
@@ -18,7 +18,7 @@ const STATIONS = [
     step: 2,
     num: "02",
     title: "تأكيد المعلم",
-    tag: "سماع المقطع · نمط الصعوبة",
+    tag: "استماع مباشر للمقطع أو الكلمة المشتبه بها",
     cta: "راجِع القراءة",
     img: "/static/art/landing/stage-confirm.webp",
     tone: "olive",
@@ -26,8 +26,8 @@ const STATIONS = [
   {
     step: 3,
     num: "03",
-    title: "جسر نبرة",
-    tag: "تدريب من كلمات الطفل",
+    title: "تمارين نبرة",
+    tag: "تمارين تفاعلية مبنية على أخطاء الطالب المنطوقة",
     cta: "ابدأ التدريب",
     img: "/static/art/landing/stage-bridge.webp",
     tone: "plum",
@@ -36,7 +36,7 @@ const STATIONS = [
     step: 4,
     num: "04",
     title: "قياس الأثر",
-    tag: "قبل وبعد · كلمات جديدة",
+    tag: "إعادة قراءة مواضع الخطأ مع كلمات تدريب جديدة",
     cta: "اعرض التقرير",
     img: "/static/art/landing/stage-impact.webp",
     tone: "forest",
@@ -72,7 +72,7 @@ export function DemoHub({ onSignOut, onReset }) {
             <span class="side-logo"><Art n="logo-mark" w={32} /></span>
             <span>نبرة</span>
           </a>
-          <span class="tag a">نموذج أولي · ADC 2026</span>
+          <span class="tag a">نموذج أولي</span>
           <div class="demo-top-acts sp">
             <ReadingA11y compact />
             <a class="btn sm" href="#/disclosure"><Icon n="info" s={15} /> التقنيات والنماذج</a>
