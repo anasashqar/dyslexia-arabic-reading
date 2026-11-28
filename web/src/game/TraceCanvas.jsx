@@ -1,13 +1,18 @@
-// Real Glyph-Mask Arabic Letter Drawing Stage («رسم الحرف»).
-// Renders the exact target Arabic glyph onto an offscreen canvas to build a pixel-accurate
-// target grid and tolerance corridor — rejects off-path scribbles and only completes when the
-// child genuinely traces the letter shape.
+// Guided Constrained-Rail Arabic Letter Drawing Stage («رسم الحرف»).
+// Pedagogical principle (Errorless Guided Motor Learning / VAKT):
+// - Displays a clear starting anchor dot at the glyph's natural top-right entry point.
+// - Constrains ink strictly inside the letter corridor: drifting outside pauses ink instead
+//   of allowing messy off-track scribbles that reinforce wrong motor trajectories.
+// - Measures true pixel-cell coverage (CELL=6, tight ±5px brush, >=85% coverage) so partial
+//   half-letter strokes never falsely trigger completion.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { playSfx, speakWord } from "./sfx.js";
 
 const SIZE = 220;
-const CELL = 8;
-const CORRIDOR_R = 15;
+const CELL = 6;
+const CORRIDOR_R = 13;
+const BRUSH_COVER_R = 5;
+const COMPLETE_COV = 0.85;
 
 function buildGlyphMask(letter) {
   const off = document.createElement("canvas");
@@ -24,17 +29,40 @@ function buildGlyphMask(letter) {
   ctx.fillText(letter, 110, 144);
   const raw = ctx.getImageData(0, 0, SIZE, SIZE).data;
 
-  // 1) Collect target 8x8 cells that actually contain glyph stroke pixels
+  // 1) Collect fine 6x6 target cells that contain actual glyph pixels + find top-right start anchor
   const targetCells = new Set();
+  let minY = SIZE;
+  let maxX = 0;
+  const pts = [];
   for (let y = 0; y < SIZE; y += 2) {
     for (let x = 0; x < SIZE; x += 2) {
-      if (raw[(y * SIZE + x) * 4 + 3] > 40) {
+      if (raw[(y * SIZE + x) * 4 + 3] > 50) {
         targetCells.add(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
+        pts.push([x, y]);
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
       }
     }
   }
 
-  // 2) Build dilated corridor mask (strokeWidth = 2 * CORRIDOR_R around the glyph)
+  // Arabic stroke start anchor: highest-rightmost pixel cluster (top of ا/ل, right entry of ب/س/ع)
+  let startAnchor = { x: 110, y: 70 };
+  if (pts.length) {
+    let best = pts[0];
+    let bestScore = -1e9;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      // Prefer top (low y) and right (high x) for natural Arabic writing direction
+      const score = x * 0.85 - y * 1.15;
+      if (score > bestScore) {
+        bestScore = score;
+        best = [x, y];
+      }
+    }
+    startAnchor = { x: best[0], y: best[1] };
+  }
+
+  // 2) Build constrained corridor mask around the glyph stroke
   ctx.clearRect(0, 0, SIZE, SIZE);
   ctx.strokeStyle = "#000";
   ctx.fillStyle = "#000";
@@ -46,25 +74,24 @@ function buildGlyphMask(letter) {
   const corrData = ctx.getImageData(0, 0, SIZE, SIZE).data;
   const corridor = new Uint8Array(SIZE * SIZE);
   for (let idx = 0; idx < SIZE * SIZE; idx++) {
-    corridor[idx] = corrData[idx * 4 + 3] > 20 ? 1 : 0;
+    corridor[idx] = corrData[idx * 4 + 3] > 24 ? 1 : 0;
   }
 
-  return { targetCells, corridor };
+  return { targetCells, corridor, startAnchor };
 }
 
 export function TraceCanvas({ letter, label = "", standalone = false, onComplete, onClose }) {
   const canvasRef = useRef(null);
   const maskRef = useRef(null);
   const drawingRef = useRef(false);
-  const lastPtRef = useRef(null);
+  const lastOnPtRef = useRef(null);
   const coveredRef = useRef(new Set());
-  const onTrackRef = useRef(0);
-  const offTrackRef = useRef(0);
   const doneRef = useRef(false);
 
   const [traced, setTraced] = useState(false);
-  const [offWarn, setOffWarn] = useState(false);
+  const [offTrack, setOffTrack] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [anchor, setAnchor] = useState({ x: 110, y: 70 });
 
   const clearPad = () => {
     const c = canvasRef.current;
@@ -73,13 +100,11 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
       ctx.clearRect(0, 0, c.width, c.height);
     }
     drawingRef.current = false;
-    lastPtRef.current = null;
+    lastOnPtRef.current = null;
     coveredRef.current = new Set();
-    onTrackRef.current = 0;
-    offTrackRef.current = 0;
     doneRef.current = false;
     setTraced(false);
-    setOffWarn(false);
+    setOffTrack(false);
     setProgress(0);
   };
 
@@ -87,7 +112,10 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
     clearPad();
     let live = true;
     const initMask = () => {
-      if (live && letter) maskRef.current = buildGlyphMask(letter);
+      if (!live || !letter) return;
+      const m = buildGlyphMask(letter);
+      maskRef.current = m;
+      if (m && m.startAnchor) setAnchor(m.startAnchor);
     };
     initMask();
     if (document.fonts && document.fonts.ready) {
@@ -105,48 +133,42 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
     };
   };
 
-  const samplePoint = (x, y) => {
+  const isInsideCorridor = (x, y) => {
     const mask = maskRef.current;
-    if (!mask || !mask.targetCells.size) return true;
+    if (!mask) return true;
     const ix = Math.max(0, Math.min(SIZE - 1, Math.round(x)));
     const iy = Math.max(0, Math.min(SIZE - 1, Math.round(y)));
-    const inside = mask.corridor[iy * SIZE + ix] === 1;
-    if (inside) {
-      onTrackRef.current += 1;
-      const cx0 = Math.floor((ix - 12) / CELL);
-      const cx1 = Math.floor((ix + 12) / CELL);
-      const cy0 = Math.floor((iy - 12) / CELL);
-      const cy1 = Math.floor((iy + 12) / CELL);
-      for (let cy = cy0; cy <= cy1; cy++) {
-        for (let cx = cx0; cx <= cx1; cx++) {
-          const key = `${cx},${cy}`;
-          if (mask.targetCells.has(key)) coveredRef.current.add(key);
-        }
+    return mask.corridor[iy * SIZE + ix] === 1;
+  };
+
+  const markCovered = (x, y) => {
+    const mask = maskRef.current;
+    if (!mask || !mask.targetCells.size) return;
+    const ix = Math.max(0, Math.min(SIZE - 1, Math.round(x)));
+    const iy = Math.max(0, Math.min(SIZE - 1, Math.round(y)));
+    const cx0 = Math.floor((ix - BRUSH_COVER_R) / CELL);
+    const cx1 = Math.floor((ix + BRUSH_COVER_R) / CELL);
+    const cy0 = Math.floor((iy - BRUSH_COVER_R) / CELL);
+    const cy1 = Math.floor((iy + BRUSH_COVER_R) / CELL);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const key = `${cx},${cy}`;
+        if (mask.targetCells.has(key)) coveredRef.current.add(key);
       }
-    } else {
-      offTrackRef.current += 1;
     }
-    return inside;
   };
 
   const updateMetrics = () => {
     const mask = maskRef.current;
     if (!mask || !mask.targetCells.size) return;
-    const totalTarget = mask.targetCells.size;
-    const cov = coveredRef.current.size / totalTarget;
-    const totalPts = onTrackRef.current + offTrackRef.current;
-    const prec = totalPts > 0 ? onTrackRef.current / totalPts : 1;
+    const cov = coveredRef.current.size / mask.targetCells.size;
+    const pct = Math.min(100, Math.round((cov / COMPLETE_COV) * 100));
+    setProgress(pct);
 
-    const badPath = offTrackRef.current >= 14 && prec < 0.60;
-    setOffWarn(badPath);
-
-    const pct = Math.min(100, Math.round((cov / 0.68) * 100));
-    setProgress(badPath ? Math.min(pct, 60) : pct);
-
-    if (!doneRef.current && cov >= 0.68 && prec >= 0.62) {
+    if (!doneRef.current && cov >= COMPLETE_COV) {
       doneRef.current = true;
       setTraced(true);
-      setOffWarn(false);
+      setOffTrack(false);
       setProgress(100);
       playSfx("star_earned");
       speakWord(letter, { rate: 0.78 });
@@ -160,10 +182,16 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
     c.setPointerCapture?.(e.pointerId);
     drawingRef.current = true;
     const pt = pointFromEvent(e);
-    lastPtRef.current = pt;
-    const ok = samplePoint(pt.x, pt.y);
+    if (!isInsideCorridor(pt.x, pt.y)) {
+      lastOnPtRef.current = null;
+      setOffTrack(true);
+      return;
+    }
+    setOffTrack(false);
+    lastOnPtRef.current = pt;
+    markCovered(pt.x, pt.y);
     const ctx = c.getContext("2d");
-    ctx.fillStyle = ok ? "#4d7c0f" : "#dc2626";
+    ctx.fillStyle = "#4d7c0f";
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -173,53 +201,73 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
   const onMove = (e) => {
     if (!drawingRef.current || !canvasRef.current || doneRef.current) return;
     const pt = pointFromEvent(e);
-    const prev = lastPtRef.current || pt;
-    const seg = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-    if (seg < 2) return;
-
-    const steps = Math.max(1, Math.ceil(seg / 4));
-    let onSeg = 0;
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      if (samplePoint(prev.x + (pt.x - prev.x) * t, prev.y + (pt.y - prev.y) * t)) onSeg += 1;
+    if (!isInsideCorridor(pt.x, pt.y)) {
+      // Constrained rail: do NOT draw outside the letter path; pause ink until back on track
+      lastOnPtRef.current = null;
+      setOffTrack(true);
+      return;
     }
-    const mostlyOn = onSeg >= steps / 2;
-
+    setOffTrack(false);
+    const prev = lastOnPtRef.current || pt;
+    const seg = Math.hypot(pt.x - prev.x, pt.y - prev.y);
     const ctx = canvasRef.current.getContext("2d");
-    ctx.strokeStyle = mostlyOn ? "#4d7c0f" : "#dc2626";
-    ctx.lineWidth = 12;
+    ctx.strokeStyle = "#4d7c0f";
+    ctx.fillStyle = "#4d7c0f";
+    ctx.lineWidth = 11;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(prev.x, prev.y);
-    ctx.lineTo(pt.x, pt.y);
-    ctx.stroke();
 
-    lastPtRef.current = pt;
+    if (seg < 1.5) {
+      markCovered(pt.x, pt.y);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const steps = Math.max(1, Math.ceil(seg / 3));
+      let segPrev = prev;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const sx = prev.x + (pt.x - prev.x) * t;
+        const sy = prev.y + (pt.y - prev.y) * t;
+        if (isInsideCorridor(sx, sy)) {
+          markCovered(sx, sy);
+          ctx.beginPath();
+          ctx.moveTo(segPrev.x, segPrev.y);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          segPrev = { x: sx, y: sy };
+        }
+      }
+    }
+
+    lastOnPtRef.current = pt;
     updateMetrics();
   };
 
   const onUp = () => {
     drawingRef.current = false;
-    lastPtRef.current = null;
+    lastOnPtRef.current = null;
+    setOffTrack(false);
   };
 
   if (!letter) return null;
 
   return (
-    <div class={`nb-trace-panel ${standalone ? "standalone" : ""} ${traced ? "done" : ""} ${offWarn ? "warn" : ""}`} data-sec="trace-vakt">
+    <div class={`nb-trace-panel ${standalone ? "standalone" : ""} ${traced ? "done" : ""} ${offTrack ? "warn" : ""}`} data-sec="trace-vakt">
       <div class="nb-trace-head">
         <span class="nb-trace-title">
           {label || `رسم الحرف «${letter}»`}
         </span>
         <div class="nb-trace-actions">
-          <button
-            type="button"
-            class="btn sm nb-pill-btn"
-            onClick={() => { playSfx("ui_tap"); speakWord(letter, { rate: 0.78 }); }}
-          >
-            اسمع
-          </button>
+          {!standalone && (
+            <button
+              type="button"
+              class="btn sm nb-pill-btn"
+              onClick={() => { playSfx("ui_tap"); speakWord(letter, { rate: 0.78 }); }}
+            >
+              اسمع
+            </button>
+          )}
           <button type="button" class="btn sm nb-pill-btn" onClick={clearPad}>
             مسح
           </button>
@@ -241,13 +289,19 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
             font-family="'IBM Plex Sans Arabic', 'Noto Sans Arabic', sans-serif"
             font-weight="600"
             font-size="136"
-            fill="rgba(122, 61, 200, 0.10)"
-            stroke="#9a72d8"
+            fill="rgba(122, 61, 200, 0.09)"
+            stroke={offTrack ? "#c25a0a" : "#9a72d8"}
             stroke-width="2.2"
-            stroke-dasharray="7 6"
+            stroke-dasharray="6 5"
           >
             {letter}
           </text>
+          {!traced && (
+            <g class="nb-trace-start">
+              <circle cx={anchor.x} cy={anchor.y} r="9" fill="rgba(77, 124, 15, 0.18)" />
+              <circle cx={anchor.x} cy={anchor.y} r="5" fill="#4d7c0f" stroke="#ffffff" stroke-width="2" />
+            </g>
+          )}
         </svg>
 
         <canvas
@@ -265,14 +319,14 @@ export function TraceCanvas({ letter, label = "", standalone = false, onComplete
 
       <div class="nb-trace-foot">
         <div class="nb-trace-meter" aria-hidden="true">
-          <i class={offWarn ? "warn" : ""} style={`width:${progress}%`} />
+          <i class={offTrack ? "warn" : ""} style={`width:${progress}%`} />
         </div>
-        <span class={`nb-trace-status ${traced ? "ok" : offWarn ? "warn" : ""}`}>
+        <span class={`nb-trace-status ${traced ? "ok" : offTrack ? "warn" : ""}`}>
           {traced
-            ? "أحسنت! اكتمل الرسم"
-            : offWarn
-              ? "خارج الخط — اضغط مسح وارسم فوق الحرف المنقّط"
-              : "ارسم فوق الخط المنقّط من اليمين إلى اليسار"}
+            ? "أحسنت! اكتمل رسم الحرف"
+            : offTrack
+              ? "ابقَ داخل المسار المنقّط للحرف"
+              : "ابدأ من النقطة الخضراء وتتبّع الحرف بالكامل"}
         </span>
       </div>
     </div>
