@@ -15,6 +15,22 @@ export const ago = (ts) => {
   return `قبل ${n(s / 86400)} يوم`;
 };
 
+// Collapse duplicate pending items of the same (student, type) keeping the newest, with `_count` for display.
+export const dedupeDecisions = (items) => {
+  const byKey = new Map();
+  for (const it of items || []) {
+    const k = `${it.student_id}:${it.type}`;
+    const prev = byKey.get(k);
+    if (!prev) {
+      byKey.set(k, { ...it, _count: 1 });
+    } else {
+      const keep = (it.ts || 0) >= (prev.ts || 0) ? it : prev;
+      byKey.set(k, { ...keep, _count: prev._count + 1 });
+    }
+  }
+  return Array.from(byKey.values());
+};
+
 // the nav badge listens to this: any screen that resolves a decision announces it
 export const refreshDecisions = () => window.dispatchEvent(new Event("nabrah:decisions"));
 

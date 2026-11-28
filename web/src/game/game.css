@@ -16,7 +16,7 @@
 
 .nb-world-frame {
   width: 100%;
-  border-radius: 28px;
+  border-radius: 8px;
   border: 1.5px solid #e6dec9;
   background: #fbf8f1 var(--nb-bg) center bottom / cover no-repeat;
   padding: 14px 24px 22px;
@@ -52,7 +52,7 @@
   background: rgba(255, 250, 238, 0.92);
   border: 1.5px solid #e5dec9;
   color: #4a326e;
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 4px 13px;
   font-size: 0.88rem;
   font-weight: 800;
@@ -95,7 +95,7 @@
   background: rgba(255, 250, 238, 0.92);
   border: 1px solid #e5dec9;
   color: #4a326e;
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 4px 14px;
   font-size: 0.86rem;
   font-weight: 700;
@@ -111,7 +111,7 @@
 .nb-plant-badge {
   width: 46px;
   height: 46px;
-  border-radius: 14px;
+  border-radius: 6px;
   background: rgba(255, 250, 238, 0.94);
   border: 1.5px solid #e5dec9;
   display: flex;
@@ -133,7 +133,7 @@
 .nb-ico-btn {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1.5px solid #e5dec9;
   background: rgba(255, 250, 238, 0.94);
   display: inline-flex;
@@ -168,7 +168,7 @@
   right: 62px;
   bottom: 18px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: linear-gradient(90deg, #d8ccb4, #e5d8bd, #d8ccb4);
   z-index: 0;
 }
@@ -185,8 +185,8 @@
   user-select: none;
 }
 
-.nb-cliff-r { border-radius: 0 12px 12px 0; }
-.nb-cliff-l { border-radius: 12px 0 0 12px; }
+.nb-cliff-r { border-radius: 0 6px 6px 0; }
+.nb-cliff-l { border-radius: 6px 0 0 6px; }
 
 .nb-planks-wrap {
   position: relative;
@@ -277,7 +277,7 @@
   position: relative;
   background: rgba(255, 253, 247, 0.94);
   border: 1.5px solid #eae2ce;
-  border-radius: 24px;
+  border-radius: 8px;
   padding: 18px 28px 18px;
   display: flex;
   flex-direction: column;
@@ -311,7 +311,7 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: #f8f4e8;
   border: 1px solid #e7dec7;
   animation: nbPop 0.2s ease;
@@ -356,7 +356,7 @@
 }
 
 .nb-pill-btn {
-  border-radius: 999px !important;
+  border-radius: 8px !important;
   gap: 7px;
   background: #fff8e6;
   border-color: #e2d7bc;
@@ -396,7 +396,7 @@
 .nb-vocab-pic {
   width: 84px;
   height: 84px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: #fff8e6;
   border: 1.5px solid #e5dcc5;
   display: flex;
@@ -451,7 +451,7 @@
 .nb-word-tap {
   font-family: inherit;
   cursor: pointer;
-  border-radius: 20px;
+  border-radius: 8px;
   transition: background-color 0.15s ease, transform 0.12s ease;
 }
 
@@ -479,7 +479,7 @@
 .nb-solved-hi {
   color: #3f680c;
   background: #e2f3c4;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 0 8px;
 }
 
@@ -513,7 +513,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1.5px dashed #cbb8ea;
   background: #faf6ff;
   color: #552494;
@@ -536,7 +536,7 @@
 .nb-rasm-box {
   width: 96px;
   height: 96px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: #fff8e6;
   border: 2px solid #e4d8bb;
   display: flex;
@@ -568,7 +568,7 @@
 .nb-dot-confirm {
   margin-top: 2px;
   padding: 3px 12px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1.5px solid #70a323;
   background: #eef7df;
   color: #3f680c;
@@ -672,7 +672,7 @@
   border: 2px solid #dfd3b8;
   border-bottom-width: 4px;
   background: #fff8e6;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 6px 14px;
   font-size: 1.35rem;
   font-weight: 700;
@@ -712,7 +712,7 @@
   background: #f5effd;
   border: 1.5px solid #d4c0f2;
   color: #4c2389;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 7px 14px;
   font-size: 0.96rem;
   font-weight: 600;
@@ -789,7 +789,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 20px;
-  border-radius: 20px;
+  border-radius: 8px;
   border: 2px solid #d4c0f2;
   background: #f6f0fd;
   color: #4c2389;
@@ -801,7 +801,7 @@
 .nb-sound-letter {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #7a3dc8;
   color: #fff;
   font-size: 1.9rem;
@@ -823,7 +823,7 @@
   justify-content: center;
   gap: 12px;
   padding: 12px 24px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #fff8e6;
   border: 2px dashed #e2d5b5;
 }
@@ -831,7 +831,7 @@
 .nb-seg-pill {
   width: 48px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #f2ead4;
   color: #7c6f54;
   font-weight: 700;
@@ -883,7 +883,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 18px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: #fffdf7;
   border: 2px solid #e4dcc6;
 }
@@ -892,7 +892,7 @@
   min-width: 64px;
   height: 54px;
   padding: 0 12px;
-  border-radius: 14px;
+  border-radius: 6px;
   border: 2px dashed #d6cab0;
   background: #faf6eb;
   color: #9b8e72;
@@ -949,7 +949,7 @@
   color: #4c2389;
   background: #f2e8fd;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 8px;
 }
 
 .nb-deep-btn {
@@ -988,7 +988,7 @@
 }
 
 .nb-ex-btn {
-  border-radius: 12px !important;
+  border-radius: 6px !important;
   gap: 6px;
   background: #fff8e6;
 }
@@ -999,7 +999,7 @@
   gap: 10px;
   background: #fff8e6;
   border: 1.5px solid #e5dcc5;
-  border-radius: 14px;
+  border-radius: 6px;
   padding: 8px 16px;
   font-size: 1.18rem;
   font-weight: 600;
@@ -1037,7 +1037,7 @@
 .nb-hero-board {
   background: #fbf8f1 url(/static/art/game/bg/bg-world.png) center bottom / cover no-repeat;
   border: 1.5px solid #e4dcc6;
-  border-radius: 26px;
+  border-radius: 8px;
   padding: 28px 24px 32px;
   display: flex;
   flex-direction: column;
@@ -1107,7 +1107,7 @@
 .nb-hi-al {
   color: #6b2ec2;
   background: #f2e8fd;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 0 6px;
 }
 
@@ -1119,7 +1119,7 @@
   background: #eef7df;
   border: 1.5px solid #9bc45d;
   color: #35580b;
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 8px 16px;
   font-size: 0.98rem;
   font-weight: 600;
@@ -1143,7 +1143,7 @@
   padding: 12px 24px !important;
   flex-direction: row !important;
   gap: 14px;
-  border-radius: 22px !important;
+  border-radius: 8px !important;
 }
 
 .nb-theme-opt.sun {
@@ -1173,7 +1173,7 @@
 .nb-big-glyph {
   width: 52px;
   height: 52px;
-  border-radius: 15px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.86);
   border: 1.5px solid rgba(122, 61, 200, 0.22);
   color: #4c2389;
@@ -1190,7 +1190,7 @@
   min-width: 64px;
   height: 64px;
   padding: 0 14px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #f5effd;
   border: 1.5px solid #cdb6ef;
   color: #4c2389;
@@ -1220,7 +1220,7 @@
   justify-content: center;
   min-width: 48px;
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 1.7rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -1253,7 +1253,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #fff8e6;
   border: 1.5px solid #e5d4a6;
 }
@@ -1261,7 +1261,7 @@
 .nb-allo-iso {
   width: 54px;
   height: 54px;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #f5effd;
   border: 1.5px solid #c8b2eb;
   color: #4c2389;
@@ -1281,7 +1281,7 @@
 
 .nb-del-word-btn {
   padding: 8px 18px;
-  border-radius: 16px;
+  border-radius: 8px;
   border: 1.5px solid #e4dcc6;
   background: #fffdf7;
   color: #18202c;
@@ -1320,7 +1320,7 @@
   background: #fef0d3;
   border: 1px solid #e8c77f;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 8px;
   width: fit-content;
 }
 
@@ -1336,7 +1336,7 @@
 .nb-allo-cell {
   min-width: 62px;
   padding: 6px 10px;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fffdf7;
   border: 1.5px solid #e4dcc6;
   display: flex;
@@ -1379,7 +1379,7 @@
   flex-direction: column;
   align-items: center;
   padding: 8px 18px;
-  border-radius: 16px;
+  border-radius: 8px;
   border: 2px dashed #d6b66f;
   background: #fff7e0;
   color: #7c4c0b;
@@ -1408,7 +1408,7 @@
 
 .nb-del-rest {
   padding: 12px 22px;
-  border-radius: 18px;
+  border-radius: 8px;
   border: 2px solid #e4dcc6;
   background: #fffdf7;
   color: #4c2389;
@@ -1429,7 +1429,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: #fff8e6;
   border: 1.5px solid #e4d2a6;
   color: #5b3b09;
@@ -1454,7 +1454,7 @@
 
 .nb-syl-pill {
   padding: 6px 14px;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #eef7df;
   border: 1.5px solid #70a323;
   color: #35580b;
@@ -1500,7 +1500,7 @@
 .nb-mini-spk {
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1.5px solid #d2bdf2;
   background: #f7f1fe;
   display: inline-flex;
@@ -1518,7 +1518,7 @@
   width: min(100%, 420px);
   background: #fffdf7;
   border: 1.5px solid #d7c5f1;
-  border-radius: 20px;
+  border-radius: 8px;
   padding: 10px 14px 12px;
   display: flex;
   flex-direction: column;
@@ -1556,7 +1556,7 @@
   position: relative;
   width: 148px;
   height: 148px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: #fcf9f0;
   border: 2px solid #e5dcc5;
   overflow: hidden;
@@ -1596,7 +1596,7 @@
 .nb-trace-meter {
   width: 100%;
   height: 7px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: #ece5d5;
   overflow: hidden;
 }
@@ -1625,7 +1625,7 @@
   min-width: 108px !important;
   min-height: 78px !important;
   padding: 10px 20px !important;
-  border-radius: 20px !important;
+  border-radius: 8px !important;
 }
 
 .nb-hamza-glyph,
@@ -1657,7 +1657,7 @@
   background: #f5effd;
   border: 1px solid #d5c1f3;
   color: #4c2389;
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 5px 14px;
   font-size: 0.94rem;
   font-weight: 700;
@@ -1699,7 +1699,7 @@
   flex: 1;
   min-height: 72px !important;
   padding: 12px 20px !important;
-  border-radius: 18px !important;
+  border-radius: 8px !important;
   font-size: 1.4rem !important;
   font-weight: 700;
   text-align: start;
@@ -1721,7 +1721,7 @@
 
 /* Mobile & Tablet Responsive Polish */
 @media (max-width: 640px) {
-  .nb-world-frame { padding: 10px 10px 16px; border-radius: 20px; }
+  .nb-world-frame { padding: 4px 4px 8px; border-radius: 8px; }
   .nb-play-board { padding: 14px 12px; gap: 10px; }
   .nb-bridge-track::before { left: 36px; right: 36px; bottom: 14px; }
   .nb-cliff { width: 42px; height: 48px; }
