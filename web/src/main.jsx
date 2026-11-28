@@ -7,6 +7,7 @@ import "@fontsource/baloo-bhaijaan-2/800.css";
 import "./styles/styles.css";
 import { api, prefetchWorkspace, session, setUnauthorizedHandler } from "./lib/api.js";
 import { Art, Icon, Toaster, go, num, toast } from "./components/ui.jsx";
+import { dedupeDecisions } from "./components/decisions.jsx";
 import { ReadingA11y, initReadingA11y } from "./components/a11y.jsx";
 import Login from "./pages/auth/login.jsx";
 import { DemoHub } from "./pages/teacher/demo.jsx";
@@ -43,7 +44,7 @@ function TeacherShell({ s, here, rk, children }) {
   useEffect(() => {
     let live = true;
     prefetchWorkspace();
-    const load = () => api("/api/decisions").then((d) => live && setPending(d.items.length)).catch(() => {});
+    const load = () => api("/api/decisions").then((d) => live && setPending(dedupeDecisions(d.items).length)).catch(() => {});
     load();
     const f = () => { if (!document.hidden) load(); };
     const onOff = () => setOffline(true);

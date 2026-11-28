@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { LABEL, HINT, ago, refreshDecisions } from "../../components/decisions.jsx";
+import { LABEL, HINT, ago, dedupeDecisions, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, ErrorBox, Icon, SKILL, Skeleton, Who, num, rememberNames, useLoad } from "../../components/ui.jsx";
 
 // «الرئيسية»: MTSS/RTI classroom tier breakdown (IDA) + teacher inbox + subskill small-group clustering.
@@ -20,7 +20,7 @@ export function Home() {
   }, []);
   useEffect(() => { if (dec) refreshDecisions(); }, [dec]);
 
-  const items = dec ? dec.items : null;
+  const items = dec ? dedupeDecisions(dec.items) : null;
   const rows = stu ? stu.students : null;
   useEffect(() => { if (rows) rememberNames(rows); }, [stu]);
 
@@ -82,6 +82,7 @@ export function Home() {
                   <a class="dec" href={it.target} key={`${it.type}:${it.session_id}`} data-type={it.type}>
                     <Who code={it.student_id} name={it.name} />
                     <span class={`tag ${it.type === "result" ? "" : "a"}`}>{LABEL[it.type]}</span>
+                    {it._count > 1 && <span class="tag m">×{num(it._count)}</span>}
                     <span class="muted sp" style="font-size:0.84rem">{ago(it.ts)}</span>
                     <Icon n="next" s={16} />
                   </a>

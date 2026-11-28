@@ -83,7 +83,7 @@ export function Students({ filter = "all", classroomId = null }) {
                   if (k !== "all" && cnt === 0 && f !== k) return null;
                   return (
                     <a class={`btn sm ${f === k ? "sel" : ""}`} href={`#/students/${k}`} aria-current={f === k ? "true" : undefined} data-f={k} key={k}>
-                      {t} <span class="tag m">{num(cnt)}</span>
+                      {t} <span class="f-cnt">{num(cnt)}</span>
                     </a>
                   );
                 })}
@@ -122,12 +122,12 @@ export function Students({ filter = "all", classroomId = null }) {
                           {A || lv.wpm != null ? (
                             <span class="read-metric">
                               {A && <b>{num(A.value)}٪</b>}
-                              {A && A.auto && <span class="tag a" title="بلا مراجعتك">آلي</span>}
+                              {A && A.auto && <span class="stu-auto" title="بلا مراجعتك">آلي</span>}
                               {lv.wpm != null && <span class="muted">{num(lv.wpm)} ك/د</span>}
                             </span>
                           ) : <span class="muted">—</span>}
                         </td>
-                        <td>{lv.skill_id ? <span class="tag p">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
+                        <td>{lv.skill_id ? <span class="stu-skill">{SKILL[lv.skill_id] || lv.skill_id}</span> : <span class="muted">—</span>}</td>
                         <td style="text-align:end">{r.consent
                           ? <a class="btn sm" href={`#/assess/${r.code}`} aria-label={`تقييم ${nameOf(r.code, r.name)}`}><Icon n="play" s={14} /> تقييم</a>
                           : <button class="btn sm" disabled aria-label={`تقييم ${nameOf(r.code, r.name)}`} title="موافقة ولي الأمر مطلوبة"><Icon n="play" s={14} /> تقييم</button>}</td>
