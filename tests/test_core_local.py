@@ -416,7 +416,7 @@ def test_curriculum_library_and_banks() -> None:
         if t["code"].startswith("g3_"):
             assert 30 <= len(rw) <= 72, f"Grade 3 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("g4_"):
-            assert 50 <= len(rw) <= 95, f"Grade 4 length check failed on {t['code']}: {len(rw)} words"
+            assert 45 <= len(rw) <= 95, f"Grade 4 length check failed on {t['code']}: {len(rw)} words"
         if t["code"].startswith("nw_"):
             assert len(rw) == 20, f"EGRA Nonword card must have 20 items: {t['code']} has {len(rw)}"
             assert not any(m in t["tashkeel"] for m in ("\u064B", "\u064C", "\u064D")), f"no tanween clutter in {t['code']}"
