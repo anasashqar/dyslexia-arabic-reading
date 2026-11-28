@@ -1581,7 +1581,13 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
 def _child_state_core(claims: dict) -> dict:
     st = _store(claims)
     student = claims.get("student")
+    # Explicit reading text chosen by the teacher MUST never be hijacked by an older incomplete letters retry.
+    if claims.get("text_id"):
+        text = st.get_text(claims["text_id"])
+        if text:
+            return {"mode": "read", "text": text}
     seen_probe = False
+    retry_probe = None
     for item in st.list_sessions(student):
         res = item["result"]
         stage = res.get("stage")
@@ -1596,8 +1602,8 @@ def _child_state_core(claims: dict) -> dict:
                 }
             if (stage == "recorded" and res.get("incomplete") and int(res.get("attempt") or 1) <= letters.MAX_RETRIES
                     and not seen_probe and not any((it.get("teacher") or {}).get("error") is not None for it in res.get("items") or [])):
-                # the newest grid was not read to the end: the child continues with a retry (nothing about results is sent)
-                return {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items(), "retry": True}
+                # Remember retry candidate, but never let it hijack an explicitly assigned reading practice or reread!
+                retry_probe = {"mode": "letters", "session_id": item["id"], "cols": letters.COLS, "items": letters.public_items(), "retry": True}
             seen_probe = True
             continue
         if item["kind"] == "reread":
@@ -1607,6 +1613,8 @@ def _child_state_core(claims: dict) -> dict:
         if stage == "practiced":
             return {"mode": "reread", "session_id": item["id"], "reference_text": res.get("reference_text", "")}
         break  # the newest session decides; an older finished one never blocks a new reading
+    if retry_probe is not None:
+        return retry_probe
     text = st.get_text(claims["text_id"]) if claims.get("text_id") else None
     return {"mode": "read", "text": text}
 

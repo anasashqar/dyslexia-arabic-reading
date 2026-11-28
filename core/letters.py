@@ -73,15 +73,15 @@ def new_probe(student_id: str, session_id: str) -> dict:
 # ---------------------------------------------------------------- coverage («لم يُقرأ»)
 # All constants are UNCALIBRATED engineering guesses (no child recordings yet): tune on real data.
 PAD_BEFORE, PAD_AFTER = 0.05, 0.08  # play window = raw span padded (see score_one)
-MIN_SPAN = 0.12  # a letter aligned into less than this is not a measurable reading
+MIN_SPAN = 0.06  # crisp Arabic CV stops (بَ، تَ، دَ، قَ) regularly align to 60–110ms
 MAX_NEIGHBOUR_OVERLAP = 0.5  # share of its own span an item may overlap a neighbour before it counts as squeezed
-SPEECH_OVERLAP_MIN = 0.05  # seconds of real speech under the span (or half the span if shorter)
-SEC_PER_LETTER = 0.25  # one speech segment of D seconds can carry at most round(D / 0.25) letters (min 1)
-MIN_START_GAP = 0.25  # no-VAD fallback: letters starting closer than this to a neighbour are squeezed
-CONF_MIN_SPAN = 0.15  # a span shorter than this, or overlapping/crowded, cannot be "high" confidence
+SPEECH_OVERLAP_MIN = 0.04  # seconds of real speech under the span (or half the span if shorter)
+SEC_PER_LETTER = 0.18  # one speech segment of D seconds can carry at most round(D / 0.18) letters (min 1)
+MIN_START_GAP = 0.20  # no-VAD fallback: letters starting closer than this to a neighbour are squeezed
+CONF_MIN_SPAN = 0.12  # a span shorter than this, or overlapping/crowded, cannot be "high" confidence
 CONF_OVERLAP = 0.03
-MAX_UNREAD = 4  # more unread letters than this = incomplete attempt
-MIN_CAPACITY_FRAC = 0.6  # speech capacity below this share of the letters = incomplete attempt
+MAX_UNREAD = 8  # more unread letters than this = incomplete attempt (tolerates brief stops while catching partial readings)
+MIN_CAPACITY_FRAC = 0.55  # speech capacity below this share of the letters = incomplete attempt
 MAX_RETRIES = 2  # the child gets this many extra tries when the attempt is incomplete
 COVERAGE_VERSION = 1
 LETTER_VAD = {"min_speech_duration_ms": 100, "min_silence_duration_ms": 80}  # Silero args for letters (default 250 ms drops single letters)
