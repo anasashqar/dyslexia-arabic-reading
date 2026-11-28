@@ -130,13 +130,41 @@ function arWordClose(a, b) {
   return false;
 }
 
-// Zero-download live Web Audio voice-activity + clause-pause line follower.
-// Uses the existing MediaRecorder microphone stream (AudioContext + AnalyserNode) so browsers NEVER
-// prompt to download speech recognition models. Advances smoothly to the next line after voiced speech
-// on the current line followed by a natural breath/clause pause.
+// Band-limited (300–3400Hz) human voice energy helper on an existing Web Audio AnalyserNode.
+// Ignores 50/60Hz electrical hum, laptop fan rumble (<250Hz) and high-frequency hiss (>3.5kHz).
+function speechBandEnergy(an, freqBuf, sampleRate) {
+  an.getByteFrequencyData(freqBuf);
+  const binHz = (sampleRate || 48000) / an.fftSize;
+  const i0 = Math.max(1, Math.floor(280 / binHz));
+  const i1 = Math.min(freqBuf.length - 1, Math.ceil(3400 / binHz));
+  let sum = 0;
+  for (let i = i0; i <= i1; i++) sum += freqBuf[i];
+  return (sum / Math.max(1, i1 - i0 + 1)) / 255;
+}
+
+// Zero-download live Web Audio voice-activity + adaptive-pace + word-burst line synchronizer.
+// Calibrates ambient noise floor automatically, tracks vocal peaks and reader's live speaking rate,
+// advances on natural clause pauses (~260ms) or continuous spillover, and supports Space/ArrowDown.
 function useLineVoiceTracker({ active, stream, lineTexts, curLine, onAdvance }) {
   const curRef = useRef(curLine);
   curRef.current = curLine;
+
+  useEffect(() => {
+    if (!active || !lineTexts || lineTexts.length < 2) return undefined;
+    const onKey = (e) => {
+      if (e.code === "Space" || e.key === "ArrowDown") {
+        const idx = curRef.current;
+        if (idx < lineTexts.length - 1) {
+          e.preventDefault();
+          const next = idx + 1;
+          curRef.current = next;
+          onAdvance(next);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, lineTexts.length]);
 
   useEffect(() => {
     if (!active || !stream || !lineTexts || lineTexts.length < 2) return undefined;
@@ -148,56 +176,95 @@ function useLineVoiceTracker({ active, stream, lineTexts, curLine, onAdvance }) 
     let ctx = null;
     let src = null;
     let timer = null;
-    let spokenMs = 0;
+    let voicedMs = 0;
     let silenceMs = 0;
+    let dipMs = 0;
+    let bursts = 0;
+    let inBurst = false;
     let heardVoice = false;
+    let noiseFloor = 0.015;
+    let frames = 0;
+    let msPerWord = 280; // adapts live to adult or child reading speed
     let lastLine = curRef.current;
+
+    const resetLine = (idx) => {
+      lastLine = idx;
+      voicedMs = 0;
+      silenceMs = 0;
+      dipMs = 0;
+      bursts = 0;
+      inBurst = false;
+      heardVoice = false;
+    };
 
     try {
       ctx = new AC();
+      if (ctx.resume) ctx.resume().catch(() => {});
       src = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser();
       an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.35;
       src.connect(an);
-      const buf = new Float32Array(an.fftSize);
-      const STEP_MS = 100;
+      const freqBuf = new Uint8Array(an.frequencyBinCount);
+      const STEP_MS = 50;
 
       timer = setInterval(() => {
         const idx = curRef.current;
-        if (idx !== lastLine) {
-          lastLine = idx;
-          spokenMs = 0;
-          silenceMs = 0;
-          heardVoice = false;
-        }
+        if (idx !== lastLine) resetLine(idx);
         if (idx >= lineCounts.length - 1) return;
 
-        an.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (let k = 0; k < buf.length; k++) sum += buf[k] * buf[k];
-        const rms = Math.sqrt(sum / buf.length);
-
-        if (rms > 0.022) {
-          heardVoice = true;
-          spokenMs += STEP_MS;
-          silenceMs = 0;
-        } else if (heardVoice) {
-          silenceMs += STEP_MS;
+        frames += 1;
+        const energy = speechBandEnergy(an, freqBuf, ctx.sampleRate);
+        if (frames <= 4) {
+          noiseFloor = frames === 1 ? energy : noiseFloor * 0.6 + energy * 0.4;
+        } else if (energy < noiseFloor * 1.6 + 0.01) {
+          noiseFloor = noiseFloor * 0.92 + energy * 0.08;
         }
 
-        const minSpeech = Math.max(1000, Math.min(3000, lineCounts[idx] * 340));
-        if (heardVoice && spokenMs >= minSpeech && silenceMs >= 650) {
+        const speechThr = Math.max(0.025, noiseFloor * 2.1 + 0.018);
+        const isVoiced = energy > speechThr;
+
+        if (isVoiced) {
+          heardVoice = true;
+          voicedMs += STEP_MS;
+          silenceMs = 0;
+          if (!inBurst && dipMs >= 100) {
+            bursts += 1;
+            inBurst = true;
+          } else if (!inBurst && bursts === 0) {
+            bursts = 1;
+            inBurst = true;
+          }
+          dipMs = 0;
+        } else {
+          dipMs += STEP_MS;
+          if (dipMs >= 100) inBurst = false;
+          if (heardVoice) silenceMs += STEP_MS;
+        }
+
+        const words = lineCounts[idx];
+        const expectedMs = Math.max(650, Math.min(3400, words * msPerWord));
+        const minBursts = Math.max(2, Math.floor(words * 0.6));
+        const enoughSpeech = voicedMs >= expectedMs * 0.58 || (bursts >= minBursts && voicedMs >= 550);
+        const pauseAdvance = heardVoice && enoughSpeech && silenceMs >= 260;
+        const spilloverAdvance = heardVoice && (
+          (voicedMs >= expectedMs * 1.25 && silenceMs >= 110)
+          || voicedMs >= expectedMs * 1.6
+        );
+
+        if (pauseAdvance || spilloverAdvance) {
+          if (voicedMs >= 500) {
+            const observed = Math.max(190, Math.min(600, voicedMs / words));
+            msPerWord = msPerWord * 0.65 + observed * 0.35;
+          }
           const next = idx + 1;
           curRef.current = next;
-          lastLine = next;
-          spokenMs = 0;
-          silenceMs = 0;
-          heardVoice = false;
+          resetLine(next);
           onAdvance(next);
         }
       }, STEP_MS);
     } catch {
-      /* graceful fallback: manual tap / next-line button always works */
+      /* graceful fallback: manual tap / Space / next-line button always works */
     }
 
     return () => {
@@ -269,7 +336,7 @@ function ChildChrome({ name, lock, steps, children }) {
   );
 }
 
-function LetterGrid({ st, onDone, lock, again }) {
+function LetterGrid({ st, onDone, onFinishNow, lock, again }) {
   const [phase, setPhase] = useState("idle");
   const [stream, setStream] = useState(null);
   const [curIdx, setCurIdx] = useState(0);
@@ -277,7 +344,7 @@ function LetterGrid({ st, onDone, lock, again }) {
 
   useEffect(() => { setCurIdx(0); }, [st.session_id, again]);
 
-  // Zero-download voice-activity cursor: advances gently after each spoken letter pause so the child never loses their spot
+  // Zero-download band-limited adaptive voice cursor: advances after each spoken letter pause
   useEffect(() => {
     if (phase !== "rec" || !stream || total < 2) return undefined;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -287,30 +354,35 @@ function LetterGrid({ st, onDone, lock, again }) {
     let timer = null;
     let voiced = false;
     let quietMs = 0;
+    let noiseFloor = 0.015;
+    let frames = 0;
     try {
       ctx = new AC();
+      if (ctx.resume) ctx.resume().catch(() => {});
       src = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser();
       an.fftSize = 1024;
+      an.smoothingTimeConstant = 0.35;
       src.connect(an);
-      const buf = new Float32Array(an.fftSize);
+      const freqBuf = new Uint8Array(an.frequencyBinCount);
       timer = setInterval(() => {
-        an.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (let k = 0; k < buf.length; k++) sum += buf[k] * buf[k];
-        const rms = Math.sqrt(sum / buf.length);
-        if (rms > 0.025) {
+        frames += 1;
+        const energy = speechBandEnergy(an, freqBuf, ctx.sampleRate);
+        if (frames <= 4) noiseFloor = frames === 1 ? energy : noiseFloor * 0.6 + energy * 0.4;
+        else if (energy < noiseFloor * 1.6 + 0.01) noiseFloor = noiseFloor * 0.92 + energy * 0.08;
+        const thr = Math.max(0.025, noiseFloor * 2.1 + 0.018);
+        if (energy > thr) {
           voiced = true;
           quietMs = 0;
         } else if (voiced) {
-          quietMs += 80;
-          if (quietMs >= 320) {
+          quietMs += 60;
+          if (quietMs >= 240) {
             voiced = false;
             quietMs = 0;
             setCurIdx((idx) => (idx < total - 1 ? idx + 1 : idx));
           }
         }
-      }, 80);
+      }, 60);
     } catch { /* manual tap always works */ }
     return () => {
       if (timer) clearInterval(timer);
@@ -322,7 +394,12 @@ function LetterGrid({ st, onDone, lock, again }) {
   return (
     <ChildChrome name={st.name} lock={lock}>
       <div class="calm-board">
-        {again && <h2 class="center" id="lagain">كل الحروف</h2>}
+        {again && (
+          <div class="center" style="display:flex;flex-direction:column;align-items:center;gap:4px">
+            <h2 id="lagain">كل الحروف</h2>
+            <span class="muted" style="font-size:0.86rem">لم تُلتقط كل الحروف بوضوح — أعد القراءة بهدوء حرفاً حرفاً</span>
+          </div>
+        )}
         <div class="lgrid child" role="group" aria-label="الحروف" style={`width:100%;grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
           {st.items.map((x, idx) => (
             <div
@@ -340,6 +417,11 @@ function LetterGrid({ st, onDone, lock, again }) {
           onStream={setStream}
           onDone={onDone}
         />
+        {again && phase === "idle" && onFinishNow && (
+          <button type="button" class="link muted-act" onClick={onFinishNow}>
+            عرض النتيجة الحالية للمعلم
+          </button>
+        )}
       </div>
     </ChildChrome>
   );
@@ -786,8 +868,19 @@ export default function Child({ s, onExit }) {
   }
 
   if (screen === "letters") {
-    return <LetterGrid key={tries} st={st} again={tries > 0} lock={lock}
-      onDone={(r) => (r && r.retry ? setTries((t) => t + 1) : setScreen("lthanks"))} />;
+    const lettersLock = tries > 0
+      ? <LockButton instant={isDemo} onExit={() => onExit(`letters/${st.session_id}`)} />
+      : lock;
+    return <LetterGrid key={tries} st={st} again={tries > 0} lock={lettersLock}
+      onFinishNow={() => onExit(`letters/${st.session_id}`)}
+      onDone={(r) => {
+        if (r && r.retry) {
+          toast("لم تُلتقط كل الحروف بوضوح — أعد القراءة أو اعرض النتيجة");
+          setTries((t) => t + 1);
+        } else {
+          setScreen("lthanks");
+        }
+      }} />;
   }
 
   if (screen === "drill") {

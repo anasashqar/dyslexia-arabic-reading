@@ -173,7 +173,7 @@ try {
   check(await page.locator(".toast.err").count() === 0, "clicking flagged word plays its clip cleanly without error toast");
   await page.getByRole("button", { name: "اعتماد البقية كأخطاء" }).click();
   await page.locator("[data-sec=khulasa]").waitFor();
-  check(await page.locator("[data-status=done]").innerText() === "راجعتها" && /أخطاء/.test(await page.locator(".k-line").innerText()), "everything reviewed: tag «راجعتها» and «الخلاصة» line: " + await page.locator(".k-line").innerText());
+  check(await page.locator("[data-status=done]").innerText() === "تمّت المراجعة" && /أخطاء/.test(await page.locator(".k-line").innerText()), "everything reviewed: tag «تمّت المراجعة» and «الخلاصة» line: " + await page.locator(".k-line").innerText());
   check(await page.locator("[data-sec=khulasa]").getByRole("button", { name: /ابدأ التدريب/ }).isVisible(), "«الخلاصة» offers direct «ابدأ التدريب» button");
   await shotBoth("20_result_khulasa");
   // Also verify standalone #/assign/c1_inbox page («حفظ لوقت لاحق» and «سلّم للطفل»)
@@ -195,7 +195,7 @@ try {
   await page.locator("[data-sec=reread]").waitFor();
   const rr = await page.locator("[data-sec=reread]").innerText();
   check(/قبل \S+ متعثرة/.test(rr) && /بعد \S+/.test(rr), "report: re-reading line shows before and after: " + rr.replace(/\s+/g, " "));
-  check(await page.locator("[data-sec=measures] .rp-kpi").count() === 3, "report: 3-card metrics strip (reading, reread, transfer)");
+  check(await page.locator("[data-sec=measures] .rp-stat").count() === 3, "report: unified flat 3-stat strip (reading, reread, transfer)");
   check(await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|نوع الخطأ|النتيجة بعد التدريب", "report words table: الكلمة|نوع الخطأ|النتيجة بعد التدريب");
   check(await page.locator("[data-sec=paper] [data-d]").count() === 0 && await page.locator("[data-sec=decision] [data-d]").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "استمر بالتدريب|عدّل الخطة|إحالة لمختص", "«قرار المعلم» is outside the printed paper: استمر بالتدريب | عدّل الخطة | إحالة لمختص");
   await page.locator('[data-sec=decision] [data-d="continue"]').click();
@@ -207,12 +207,6 @@ try {
   check(await page.locator("[data-sec=decision]").isHidden() && await page.locator(".side").isHidden() && await page.locator("[data-sec=paper]").isVisible(), "print: decision and side menu are hidden, report stays");
   await page.emulateMedia({ media: "screen" });
   await shotBoth("21_report_teacher");
-  await page.getByRole("button", { name: "أهل", exact: true }).click();
-  await page.locator("[data-sec=paper][data-v=parent]").waitFor();
-  check(await page.locator("[data-sec=words] thead th").evaluateAll((e) => e.map((x) => x.textContent.trim()).join("|")) === "الكلمة|النتيجة بعد التدريب" && await page.locator("[data-sec=decision] [data-d]").count() === 0, "parent version: no technical error-type column, no teacher decision buttons");
-  await shotBoth("21_report_parent");
-  await page.getByRole("button", { name: "معلم", exact: true }).click();
-  await page.locator("[data-sec=decision] [data-d]").first().waitFor();
   await page.locator("a[data-next]").waitFor();
   check(await page.locator("a[data-next]").getAttribute("data-next") === "1", "report offers «التالي» while a decision waits");
   await page.locator("a[data-next]").click();

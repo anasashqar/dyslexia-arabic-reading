@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, session as authSession } from "../../lib/api.js";
 import { DemoStepsBar, setDemoFlow } from "../../lib/demo_flow.jsx";
 import { playClip, preloadClip, stopClip } from "../../lib/player.js";
+import { speakWord } from "../../game/sfx.js";
 import { ACTIVITY_META, activityKindForItem } from "../../game/planner.js";
 import { NextBar, refreshDecisions } from "../../components/decisions.jsx";
 import { Art, BAND, Btn, CODE, CODES, DECISION, ErrorBox, Fold, Icon, KIND, Skeleton, Who, codeOf, fmtDate, go, letterCode, letterErr, letterUnread, num, ok, opsText, toast, useLoad } from "../../components/ui.jsx";
@@ -32,14 +33,15 @@ const Head = ({ code, demo, ts }) => (
     {ts ? <span class="muted">{fmtDate(ts)}</span> : null}{demo && <span class="tag p">بالغ / تجريبي</span>}</div>
 );
 
-function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
+function SummaryLine({ type, score, speed, left, incomplete, sets, hasItems = true, children }) {
+  const doneLabel = hasItems ? "تمّت المراجعة" : "سليمة آلياً";
   return (
     <div class="sum-strip" data-sec="summary">
       <Icon n={type === "letters" ? "grid" : "lines"} s={18} />
       <span class="muted">{KIND[type]}</span>
       <b class="sum-score" aria-label="الصحيح من المقروء" data-score>{score}</b>
       {speed != null && <span class="muted" title="كلمة في الدقيقة">{num(speed)} ك/د</span>}
-      {(left > 0 || !incomplete) && <span class={`tag ${left ? "a" : ""}`} title={left ? "بانتظار قرارك على المعلَّم" : "راجعت كل المعلَّم"} data-status={left ? "open" : "done"}>{left ? `يحتاج مراجعتك ${num(left)}` : "راجعتها"}</span>}
+      {(left > 0 || !incomplete) && <span class={`tag ${left ? "a" : ""}`} title={left ? "بانتظار قرارك على المعلَّم" : doneLabel} data-status={left ? "open" : "done"}>{left ? `يحتاج مراجعتك ${num(left)}` : doneLabel}</span>}
       {incomplete && <span class="tag a" title="لم تُقرأ كل الحروف">ناقصة</span>}
       {(sets || []).map((x) => <span class="tag a" key={x.id}>{x.label}</span>)}
       {children}
@@ -47,7 +49,7 @@ function SummaryLine({ type, score, speed, left, incomplete, sets, children }) {
   );
 }
 
-function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, playing, verdict, onDecide, more, extraAction, inline = false }) {
+function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPlay, noAudioHint, onPlay, onSpeakRef, speakLabel = "نطق الكلمة", playing, verdict, onDecide, more, extraAction, inline = false }) {
   return (
     <div class={inline ? "rev-panel" : "card rev-panel"} data-sec="panel">
       <div class="row" style="gap:10px">
@@ -60,7 +62,10 @@ function ItemPanel({ big, heard, heardTip, dialectNote, code, tags, band, canPla
       <div class="row" style="gap:8px">
         {canPlay
           ? <button class="btn p sm" onClick={onPlay}><Icon n="play" s={15} /> {playing ? "…" : "اسمع"}</button>
-          : noAudioHint ? <span class="tag m">{noAudioHint}</span> : null}
+          : <>
+              {onSpeakRef && <button type="button" class="btn sm" onClick={onSpeakRef}><Icon n="spk" s={15} /> {speakLabel}</button>}
+              {noAudioHint && <span class="muted" style="font-size:0.8rem">{noAudioHint}</span>}
+            </>}
         <button class={`btn sm ${verdict === true ? "a sel" : ""}`} aria-pressed={verdict === true} onClick={() => onDecide(true)}><Icon n="x" s={15} /> خطأ</button>
         <button class={`btn sm ${verdict === false ? "g sel" : ""}`} aria-pressed={verdict === false} onClick={() => onDecide(false)}><Icon n="chk" s={15} /> سليم</button>
         {extraAction}
@@ -247,7 +252,7 @@ export function Review({ sid }) {
       <DemoStepsBar active={2} />
       <Head code={res.student_id} demo={data.meta.data_origin === "demo"} ts={data.meta.created_at} />
       <div class="card review-card">
-        <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left}>
+        <SummaryLine type="reading" score={`${num(total - wrong)}/${num(total)}`} speed={data.summary.speed_wpm} left={left} hasItems={diags.length > 0}>
           {savedAt > 0 && <span class="muted sp" style="font-size:0.8rem">حُفظ</span>}
         </SummaryLine>
         {diags.length > 0 && <div class="progress" aria-hidden="true"><i style={`width:${((diags.length - left) / diags.length) * 100}%`} /></div>}
@@ -286,8 +291,11 @@ export function Review({ sid }) {
             tags={cur.dialect_alert ? <span class="tag p">نطق لهجي محتمل</span> : null}
             dialectNote={cur.dialect_alert ? cur.dialect_note_ar : ""}
             band={cur.confidence_band} heard={cur.observed_approx} heardTip={opsText(cur.phoneme_ops)}
-            canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة تجريبية بدون ملف صوتي" : ""}
-            onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)} playing={playing}
+            canPlay={!!res.audio_url} noAudioHint={!res.audio_url && data.meta.data_origin === "demo" ? "عينة بلا تسجيل صوتي للطفل" : ""}
+            onPlay={() => play(res.audio_url, cur.play_start, cur.play_end)}
+            onSpeakRef={!res.audio_url ? () => speakWord(cur.clean_word || cur.word, { rate: 0.84 }) : null}
+            speakLabel="نطق الكلمة"
+            playing={playing}
             verdict={dec[cur.diag_index]} onDecide={decide}
             extraAction={left > 0 ? <button class="btn sm sp" onClick={rest}>اعتماد البقية كأخطاء</button> : null}
             more={<div style="display:flex;flex-direction:column;gap:8px">
@@ -426,8 +434,11 @@ export function Letters({ sid }) {
               {it && !letterUnread(it) && (
                 <ItemPanel big={it.vocalized} code={letterErr(it) ? CODE[letterCode(it)] : null} band={it.band}
                   heard={it.heard} canPlay={!!res.audio_url && it.play_end > it.play_start}
-                  noAudioHint={!res.audio_url && demo ? "عينة تجريبية بدون ملف صوتي" : ""}
-                  onPlay={() => play(res.audio_url, it.play_start, it.play_end)} playing={playing}
+                  noAudioHint={!res.audio_url && demo ? "عينة بلا تسجيل صوتي للطفل" : ""}
+                  onPlay={() => play(res.audio_url, it.play_start, it.play_end)}
+                  onSpeakRef={!res.audio_url ? () => speakWord(it.vocalized || it.letter, { rate: 0.8 }) : null}
+                  speakLabel="نطق الحرف"
+                  playing={playing}
                   verdict={it.teacher && it.teacher.error != null ? it.teacher.error : undefined}
                   onDecide={(v) => decide(it.index, { error: v }, true)}
                   more={<CodePicker value={letterErr(it) ? letterCode(it) : ""} onPick={(c) => decide(it.index, letterErr(it) ? { code: c } : { code: c, error: true })} />} />
