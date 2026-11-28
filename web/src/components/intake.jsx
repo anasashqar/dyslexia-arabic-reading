@@ -38,8 +38,6 @@ export const EMPTY_INTAKE = () => ({
   notes: "",
 });
 
-export const dialectLabel = (k) => (DIALECTS.find(([id]) => id === k) || ["", "غير محدد"])[1];
-
 function ChoiceRow({ label, value, options, onChange }) {
   return (
     <div class="intake-row">

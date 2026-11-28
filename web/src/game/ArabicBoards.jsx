@@ -553,7 +553,3 @@ export function TaHaBoard({ item, okAns, wrong, onPick, onSpeak }) {
     </div>
   );
 }
-
-export function SyllableDeleteBoard() {
-  return null;
-}
