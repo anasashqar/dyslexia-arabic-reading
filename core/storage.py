@@ -173,7 +173,7 @@ class Store:
         from core.curriculum import LEGACY_AI_TITLES, LEVELED_TEXTS
 
         with self.lock:
-            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v4_barec_synced'").fetchone():
+            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v5_barec_synced'").fetchone():
                 return
             # Replace legacy AI-authored seeded rows while preserving p1..p3 and custom teacher texts.
             for old_title in LEGACY_AI_TITLES:
@@ -199,6 +199,7 @@ class Store:
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v2_seeded', '1')")
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v3_synced', '1')")
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v4_barec_synced', '1')")
+            self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v5_barec_synced', '1')")
             self.db.commit()
 
     def texts(self) -> List[dict]:

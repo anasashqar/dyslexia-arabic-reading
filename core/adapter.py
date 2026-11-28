@@ -298,17 +298,19 @@ def _selective_word(
 
     if level == "low":
         out = []
-        for idx, (base, marks) in enumerate(pairs):
-            keep = SHADDA if (SHADDA in marks and idx < n - 1) else ""
+        for base, marks in pairs:
+            keep = SHADDA if (SHADDA in marks) else ""
             out.append(base + keep)
         return "".join(out), False
 
-    # Medium (transitional Grades 3-4): keep internal lexical vowels & shadda, drop final case mark
+    # Medium (transitional Grades 3-4): keep internal lexical vowels & ALL shadda (including final geminates like ثُمَّ/أُمٌّ/كُلُّ)
     out = []
     for idx, (base, marks) in enumerate(pairs):
         is_last = idx == n - 1
         if is_last:
-            keep = TANWEEN_FATH if (TANWEEN_FATH in marks and base != "ة") else ""
+            sh = SHADDA if SHADDA in marks else ""
+            tf = TANWEEN_FATH if (TANWEEN_FATH in marks and base != "ة") else ""
+            keep = sh + tf
         else:
             keep = marks
         out.append(base + keep)

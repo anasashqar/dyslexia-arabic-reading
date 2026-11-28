@@ -95,7 +95,7 @@ export function SunMoonBoard({ item, okAns, wrong, onPick, onSpeak }) {
   );
 }
 
-// 2) Tanween vs Real Noon («تنوين أم نون أصلية؟» — auditory check without mutilated non-word stems)
+// 2) Tanween vs Real Noon («تنوين أم نون أصلية؟» — clean masked slot, never mutilated non-word or blank prompt)
 export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
   const tw = item.tanween_info;
   if (!tw) return null;
@@ -106,6 +106,8 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
     { key: "noon", tone: "moon", badge: "ن", title: "نون أصلية" },
   ];
 
+  const maskedParts = String(tw.masked_display || "").split("[؟]");
+
   return (
     <div class="nb-special-board" data-activity="tanween_check">
       <div class="nb-word-stage">
@@ -115,7 +117,17 @@ export function TanweenBoard({ item, okAns, wrong, onPick, onSpeak }) {
           onClick={onSpeak}
           title="انقر للسماع"
         >
-          {okAns ? (item.target_display || item.target) : "اسمع نهاية الكلمة"}
+          {okAns ? (
+            item.target_display || item.target
+          ) : maskedParts.length === 2 ? (
+            <>
+              {maskedParts[0]}
+              <span class="gap-pill">؟</span>
+              {maskedParts[1]}
+            </>
+          ) : (
+            "اسمع نهاية الكلمة"
+          )}
         </button>
       </div>
 
