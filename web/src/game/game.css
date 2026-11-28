@@ -10,23 +10,23 @@
   display: none !important;
 }
 .child-shell:has(.nb-world-frame) .child-main {
-  max-width: 1020px;
-  padding: 10px 20px 18px;
+  max-width: 980px;
+  padding: clamp(6px, 1.1dvh, 12px) clamp(12px, 2vw, 20px);
 }
 
 .nb-world-frame {
   width: 100%;
   border-radius: 8px;
-  border: 1.5px solid #e6dec9;
+  border: 1px solid #e6dec9;
   background: #fbf8f1 var(--nb-bg) center bottom / cover no-repeat;
-  padding: 14px 24px 22px;
+  padding: clamp(8px, 1.2dvh, 14px) clamp(12px, 2vw, 22px) clamp(10px, 1.5dvh, 18px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: clamp(6px, 1dvh, 10px);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 12px 30px rgba(74, 50, 110, 0.08);
+  box-shadow: 0 8px 22px rgba(74, 50, 110, 0.06);
 }
 
 /* ---------- Top Scenic Bridge Stage ---------- */
@@ -156,8 +156,8 @@
   align-items: flex-end;
   justify-content: center;
   width: 100%;
-  min-height: 98px;
-  padding-top: 34px;
+  min-height: clamp(58px, 9.5dvh, 80px);
+  padding-top: clamp(16px, 2.4dvh, 26px);
   gap: 0;
 }
 
@@ -278,13 +278,13 @@
   background: rgba(255, 253, 247, 0.94);
   border: 1.5px solid #eae2ce;
   border-radius: 8px;
-  padding: 18px 28px 18px;
+  padding: clamp(10px, 1.6dvh, 16px) clamp(14px, 2.2vw, 24px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: clamp(8px, 1.2dvh, 13px);
   width: min(100%, 840px);
-  box-shadow: 0 6px 22px rgba(24, 32, 44, 0.05);
+  box-shadow: 0 4px 16px rgba(24, 32, 44, 0.05);
 }
 
 .nb-board-top {
@@ -441,10 +441,10 @@
   background: transparent;
   border: 0 !important;
   box-shadow: none !important;
-  padding: 6px 14px !important;
-  min-width: 160px;
-  font-size: 3.35rem !important;
-  line-height: 1.4 !important;
+  padding: clamp(4px, 0.8dvh, 8px) 14px !important;
+  min-width: 140px;
+  font-size: clamp(2.05rem, 4.6dvh, 2.95rem) !important;
+  line-height: 1.38 !important;
   color: #18202c;
 }
 
@@ -750,9 +750,14 @@
 }
 
 .nb-opt.soft {
-  background: #fef3dc;
-  border-color: #e8a33d;
-  color: #9a570c;
+  background: #fef2f2 !important;
+  border-color: #dc2626 !important;
+  color: #b91c1c !important;
+}
+.nb-help-ico {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 4px;
 }
 
 .nb-wave-ico {
@@ -772,7 +777,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: clamp(8px, 1.3dvh, 12px);
 }
 
 /* Phonemic Awareness («أين الصوت؟») */
@@ -1517,7 +1522,7 @@
 .nb-trace-panel {
   width: min(100%, 420px);
   background: #fffdf7;
-  border: 1.5px solid #d7c5f1;
+  border: 1px solid #d7c5f1;
   border-radius: 8px;
   padding: 10px 14px 12px;
   display: flex;
@@ -1525,10 +1530,21 @@
   align-items: center;
   gap: 8px;
 }
-
+.nb-trace-panel.standalone {
+  width: min(100%, 460px);
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+}
 .nb-trace-panel.done {
   border-color: #70a323;
   background: #f5fae9;
+}
+.nb-trace-panel.standalone.done {
+  background: transparent;
+}
+.nb-trace-panel.warn {
+  border-color: #dc2626;
 }
 
 .nb-trace-head {
@@ -1541,7 +1557,7 @@
 }
 
 .nb-trace-title {
-  font-size: 0.9rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: #4c2389;
   letter-spacing: 0;
@@ -1554,11 +1570,11 @@
 
 .nb-trace-box {
   position: relative;
-  width: 148px;
-  height: 148px;
+  width: clamp(150px, 24dvh, 196px);
+  height: clamp(150px, 24dvh, 196px);
   border-radius: 8px;
   background: #fcf9f0;
-  border: 2px solid #e5dcc5;
+  border: 1.5px solid #e5dcc5;
   overflow: hidden;
 }
 
@@ -1595,8 +1611,8 @@
 
 .nb-trace-meter {
   width: 100%;
-  height: 7px;
-  border-radius: 8px;
+  height: 6px;
+  border-radius: 4px;
   background: #ece5d5;
   overflow: hidden;
 }
@@ -1604,8 +1620,11 @@
 .nb-trace-meter i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #9a6ce0, #70a323);
-  transition: width 0.12s linear;
+  background: #4d7c0f;
+  transition: width 0.12s linear, background-color 0.15s ease;
+}
+.nb-trace-meter i.warn {
+  background: #dc2626;
 }
 
 .nb-trace-status {
@@ -1617,6 +1636,9 @@
 
 .nb-trace-status.ok {
   color: #3f680c;
+}
+.nb-trace-status.warn {
+  color: #dc2626;
 }
 
 /* Dedicated Hamza Seat & Taa Marbuta/Maftuha/Haa Boards */

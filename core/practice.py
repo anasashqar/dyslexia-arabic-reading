@@ -1600,10 +1600,13 @@ def select_transfer_words(
         for fl in err.get("focus_letters") or ():
             focus_queue.append((str(fl), sk))
 
+    rng = random.Random()
     for ch, sk in focus_queue:
         if len(picked) >= count:
             break
-        for w in TRANSFER_BANK_BY_LETTER.get(ch, ()):
+        cands = list(TRANSFER_BANK_BY_LETTER.get(ch, ()))
+        rng.shuffle(cands)
+        for w in cands:
             if try_add(w, sk, ch):
                 break
 
@@ -1611,7 +1614,9 @@ def select_transfer_words(
     if primary_skill and primary_skill not in skill_queue:
         skill_queue.append(primary_skill)
     for sk in skill_queue:
-        for w, ch in TRANSFER_BANK_BY_SKILL.get(sk, ()):
+        cands = list(TRANSFER_BANK_BY_SKILL.get(sk, ()))
+        rng.shuffle(cands)
+        for w, ch in cands:
             if len(picked) >= count:
                 break
             try_add(w, sk, ch)

@@ -94,15 +94,15 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   const [leaping, setLeaping] = useState(false);
   const [chestOpen, setChestOpen] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [showHelp, setShowHelp] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [showSyl, setShowSyl] = useState(false);
-  const [showTrace, setShowTrace] = useState(false);
+  const [isSlow, setIsSlow] = useState(false);
   const [previewOpt, setPreviewOpt] = useState("");
 
   const trials = useRef([]);
   const reviewAdded = useRef(new Set());
   const lastSpokenAct = useRef("");
+  const nextSlowRef = useRef(false);
   const t0 = useRef(Date.now());
 
   useEffect(() => {
@@ -157,16 +157,20 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
     if (!round || chestOpen) return;
     setWrong([]);
     setOkAns(false);
-    setShowHelp(false);
     setShowHint(false);
     setShowSyl(false);
-    setShowTrace(false);
+    setIsSlow(false);
+    nextSlowRef.current = false;
     setPreviewOpt("");
     setFeedback("");
     t0.current = Date.now();
     const isNewKind = lastSpokenAct.current !== round.activity;
     lastSpokenAct.current = round.activity;
-    sayTarget(0.85, isNewKind);
+    if (round.activity === "letter_trace") {
+      if (isNewKind) speakWord("ارسم الحرف فوق الخط المنقّط", { rate: 0.88 });
+    } else {
+      sayTarget(0.85, isNewKind);
+    }
   }, [i, rounds.length && rounds[0]?.roundId, chestOpen]);
 
   useEffect(() => {
@@ -281,23 +285,20 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
         recordTrial(o, false);
         queueSpacedRetrievalIfNeeded();
       }
-      if (activity !== "rhyme_odd") sayTarget(0.74);
-      const maxWrong = (activity === "sun_moon" || activity === "tanween_check") ? 1 : 3;
+      if (activity !== "rhyme_odd") sayTarget(0.72);
+      const maxWrong = (activity === "sun_moon" || activity === "tanween_check") ? 2 : 3;
       if (w.length >= maxWrong) {
         setOkAns(true);
         setPreviewOpt(expected);
         setSolvedMap((m) => ({ ...m, [i]: true }));
         playSfx("word_complete");
         if (activity !== "rhyme_odd") sayTarget(0.80);
-        setFeedback(pickFeedback(gData, "gentle_reveal", i));
-      } else if (w.length === 2) {
-        setShowHelp(true);
-        setShowHint(true);
-        playSfx("hint_open");
-        if (hintMsg) speakWord(hintMsg, { rate: 0.88 });
-        setFeedback(pickFeedback(gData, "gentle_retry_2", i));
+        setFeedback("هذه هي الإجابة الصحيحة");
       } else {
-        setFeedback(pickFeedback(gData, "gentle_retry_1", i));
+        if (hintMsg && !showHint) {
+          setShowHint(true);
+        }
+        setFeedback("إجابة غير صحيحة — جرّب مرة أخرى");
       }
     }
   };
@@ -333,14 +334,10 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   const SPECIAL_BOARDS = new Set([
     "phoneme_spotter", "syllable_builder", "sun_moon", "tanween_check",
     "shadda_split", "sukun_coda", "allograph_match", "transposition_swap",
-    "syllable_count", "rhyme_odd", "hamza_seat", "ta_ha_check",
+    "syllable_count", "rhyme_odd", "hamza_seat", "ta_ha_check", "letter_trace",
   ]);
   const canSyllables = (it.syllable_chunks || []).length > 1 && !SPECIAL_BOARDS.has(activity);
-  const canTrace = !!traceChar && [
-    "dot_builder", "letter_cloze", "letter_contrast", "allograph_match",
-    "transposition_swap", "hamza_seat", "ta_ha_check",
-  ].includes(activity);
-  const canHint = !okAns && !!hintMsg && activity !== "phoneme_spotter" && activity !== "syllable_builder";
+  const canHint = !okAns && !!hintMsg && activity !== "phoneme_spotter" && activity !== "syllable_builder" && activity !== "letter_trace";
   const hasHelpTools = canSyllables || canHint;
   const nextStepHint = (pr.transfer_words || []).length > 0
     ? "الخطوة القادمة: كلمات جديدة"
@@ -350,12 +347,32 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
   const bgUrl = gameUrl(chestOpen ? "bg/bg-celebration.png" : biome.bg);
   const mood = chestOpen ? "cheer" : speaking ? "listen" : okAns ? "cheer" : wrong.length ? "encourage" : "idle";
   const hasOwnSolvedChip = okAns && [
-    "sun_moon", "tanween_check", "shadda_split", "hamza_seat", "ta_ha_check", "allograph_match", "syllable_count",
+    "sun_moon", "tanween_check", "shadda_split", "hamza_seat", "ta_ha_check", "allograph_match", "syllable_count", "letter_trace",
   ].includes(activity);
 
+  // Alternate between normal (0.88) and slow (0.62) playback on each tap — no separate slow button needed
   const onTapWord = () => {
     playSfx("ui_tap");
-    sayTarget(0.82, false);
+    const slow = nextSlowRef.current;
+    nextSlowRef.current = !slow;
+    setIsSlow(slow);
+    if (activity === "letter_trace") {
+      speakWord(traceChar, { rate: slow ? 0.65 : 0.85, onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) });
+    } else {
+      sayTarget(slow ? 0.62 : 0.88, false);
+    }
+  };
+
+  const toggleDirectHelp = () => {
+    playSfx("hint_open");
+    if (canHint) {
+      const next = !showHint;
+      setShowHint(next);
+      if (canSyllables) setShowSyl(next);
+      if (next && hintMsg) speakWord(hintMsg, { rate: 0.88 });
+    } else if (canSyllables) {
+      setShowSyl((v) => !v);
+    }
   };
 
   return (
@@ -402,80 +419,53 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
                 <button
                   type="button"
                   class={`btn sm nb-pill-btn listen ${speaking ? "speaking" : ""}`}
-                  onClick={() => { playSfx("ui_tap"); sayTarget(0.85, false); }}
-                  aria-label="اسمع"
+                  onClick={onTapWord}
+                  aria-label={isSlow ? "اسمع ببطء" : "اسمع"}
+                  title="اضغط للاستماع (تبدّل بين العادي والبطيء)"
                 >
                   <Icon n="spk" s={16} />
-                  <span>اسمع</span>
+                  <span>{isSlow && speaking ? "بطيء" : "اسمع"}</span>
                 </button>
-
-                <button
-                  type="button"
-                  class="btn sm nb-pill-btn"
-                  onClick={() => { playSfx("ui_tap"); sayTarget(0.62, false); }}
-                  aria-label="اسمع ببطء"
-                >
-                  <span>بطيء</span>
-                </button>
-
-                {canTrace && (
-                  <button
-                    type="button"
-                    class={`btn sm nb-pill-btn ${showTrace ? "sel" : ""}`}
-                    onClick={() => { playSfx("ui_tap"); setShowTrace((v) => !v); }}
-                    aria-pressed={showTrace}
-                    data-act="toggle-trace"
-                  >
-                    <Icon n="pencil" s={15} />
-                    <span>تتبّع الحرف</span>
-                  </button>
-                )}
 
                 {hasHelpTools && (
                   <button
                     type="button"
-                    class={`btn sm nb-pill-btn ${showHelp ? "sel" : ""}`}
-                    onClick={() => { playSfx("ui_tap"); setShowHelp((v) => !v); }}
-                    aria-expanded={showHelp}
+                    class={`btn sm ico nb-help-ico ${(showHint || showSyl) ? "sel" : ""}`}
+                    onClick={toggleDirectHelp}
+                    aria-pressed={showHint || showSyl}
+                    aria-label="تلميح"
+                    title="تلميح"
                     data-act="toggle-help"
                   >
-                    <span>مساعدة</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.6" />
+                      <circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none" />
+                    </svg>
                   </button>
                 )}
               </div>
             </div>
 
-            {showHelp && hasHelpTools && (
-              <div class="nb-help-tray" role="group" aria-label="أدوات المساعدة">
-                {canSyllables && (
+            {activity === "letter_trace" ? (
+              <div class="nb-special-board" data-activity="letter_trace">
+                <TraceCanvas
+                  standalone
+                  letter={traceChar}
+                  onComplete={() => markSolved(traceChar, true, false)}
+                />
+                {!okAns && (
                   <button
                     type="button"
-                    class={`btn sm ${showSyl ? "sel" : ""}`}
-                    onClick={() => { playSfx("hint_open"); setShowSyl((v) => !v); }}
-                    aria-pressed={showSyl}
+                    class="link muted-act"
+                    data-act="skip-trace"
+                    onClick={handleNext}
                   >
-                    <span>المقاطع</span>
-                  </button>
-                )}
-                {canHint && (
-                  <button
-                    type="button"
-                    class={`btn sm ${showHint ? "sel" : ""}`}
-                    onClick={() => {
-                      playSfx("hint_open");
-                      const next = !showHint;
-                      setShowHint(next);
-                      if (next && hintMsg) speakWord(hintMsg, { rate: 0.88 });
-                    }}
-                    aria-pressed={showHint}
-                  >
-                    <span>تلميح</span>
+                    تخطّي الرسم
                   </button>
                 )}
               </div>
-            )}
-
-            {activity === "phoneme_spotter" ? (
+            ) : activity === "phoneme_spotter" ? (
               <PhonemeSpotterBoard
                 item={it}
                 okAns={okAns}
@@ -598,14 +588,8 @@ export function NabrahBridgeGame({ s, name, sid, lock, Chrome, onFinish }) {
               </button>
             )}
 
-            {showTrace && canTrace && (
-              <div class="nb-trace-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowTrace(false); }}>
-                <TraceCanvas letter={traceChar} onClose={() => setShowTrace(false)} />
-              </div>
-            )}
-
             <div class="nb-foot-zone">
-              {!hasOwnSolvedChip && (
+              {(!hasOwnSolvedChip || !okAns) && feedback && (
                 <div class={`nb-feedback ${okAns ? "ok" : wrong.length ? "try" : ""}`} role="status">
                   {feedback}
                 </div>

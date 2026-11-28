@@ -261,7 +261,7 @@ export default function Login({ onDone, signedIn = false }) {
   const hasGoogle = !!(cfg && cfg.google_client_id);
   const curSess = signedIn ? session.get() : null;
   const appHref = curSess && curSess.ws === "demo" ? "#/demo" : "#/home";
-  const appLabel = curSess && curSess.ws === "demo" ? "رحلة العرض" : "لوحة المعلم";
+  const appLabel = curSess && curSess.ws === "demo" ? "العرض" : "لوحة المعلم";
 
   return (
     <div class="land" ref={rootRef}>
@@ -335,11 +335,7 @@ export default function Login({ onDone, signedIn = false }) {
               </div>
 
               <div class="nb-hero-meta nb-in d4">
-                <span>18 نصاً</span>
-                <i aria-hidden="true" />
-                <span>10 ألواح عربية</span>
-                <i aria-hidden="true" />
-                <span>201 مفردة ناطقة</span>
+                <span>منصة ذكاء اصطناعي لتحليل القراءة العربية الجهرية وتوجيه التدريب الفونولوجي الفردي تحت إشراف المعلم</span>
               </div>
             </div>
 

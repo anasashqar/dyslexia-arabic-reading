@@ -33,6 +33,7 @@ export const ACTIVITY_META = {
   rhyme_odd: { badge: "الكلمة المختلفة", prompt: "أيّها مختلفة؟", spoken: "اختر الكلمة المختلفة" },
   hamza_seat: { badge: "كرسي الهمزة", prompt: "كرسي الهمزة", spoken: "اختر شكل الهمزة" },
   ta_ha_check: { badge: "ة أم ت أم ه؟", prompt: "ة أم ت أم ه؟", spoken: "اختر الحرف الأخير" },
+  letter_trace: { badge: "رسم الحرف", prompt: "ارسم الحرف", spoken: "ارسم الحرف فوق الخط المنقّط" },
 };
 
 const PRONOUN_HA_WORDS = new Set(["معه", "عنه", "فيه", "إليه", "عليه", "به", "منه", "أصدقائه", "كتابه", "صاحبه", "جده", "بيته", "قلمه", "عمله", "أخته", "والده", "فأبعده", "فأجابه", "وجعله", "رفاقه", "غلافه", "قصته", "كلماته", "خطه", "ورقته", "صديقه", "ابنه", "سفينته", "ملاحظاته", "زملائه"]);
@@ -144,15 +145,33 @@ export function expectedAnswerFor(item, activity, cfg) {
   return cfg ? cfg.answer : item.target;
 }
 
-// Primary pass rounds: 1 tailored activity per API item (keeps BKT trials 1:1 and avoids child fatigue)
+// Primary pass rounds: 1 tailored activity per API item + 1 dedicated standalone «رسم الحرف» stage when a focus letter exists.
 export function buildInitialRounds(items) {
-  return (items || []).map((it, idx) => ({
+  const base = (items || []).map((it, idx) => ({
     roundId: `r0_${idx}_${it.item_id}`,
     item: it,
     activity: activityKindForItem(it),
     isReview: false,
     logTrial: true,
   }));
+  const traceSource = (items || []).find((it) => {
+    const ch = (it.allograph_info && it.allograph_info.isolated)
+      || (it.hamza_info && it.hamza_info.target_hamza)
+      || (it.ta_ha_info && it.ta_ha_info.target_ending)
+      || (it.target_letter ? String(it.target_letter).replace(/[\u064B-\u065F]/g, "")[0] : "");
+    return !!ch && /^[\u0621-\u064A]$/.test(ch);
+  });
+  if (traceSource) {
+    base.push({
+      roundId: `trace_${traceSource.item_id}`,
+      item: traceSource,
+      activity: "letter_trace",
+      isReview: false,
+      isTrace: true,
+      logTrial: false,
+    });
+  }
+  return base;
 }
 
 // Spaced retrieval round when a child misses a word on Attempt 1:

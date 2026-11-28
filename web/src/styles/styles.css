@@ -812,7 +812,8 @@ a.btn:not(.p):not(.g):not(.a):not(.sel) { color: var(--ink); }
 [data-fx="grow-l"] { --ry: -28deg; --sc: 0.82; --tx: -90px; --to: 0% 50%; }
 [data-fx="grow-r"] { --ry: 28deg; --sc: 0.82; --tx: 90px; --to: 100% 50%; }
 [data-fx="zoom"] { --sc: 0.78; --bl: 8px; }
-[data-fx].in { opacity: 1; filter: none; transform: none; clip-path: inset(0 round 22px); }
+[data-fx].in { opacity: 1; filter: none; transform: none; }
+.nb-ch-stage[data-fx].in { clip-path: inset(0 round 22px); }
 
 [data-rv] {
   opacity: 0;
@@ -1436,74 +1437,67 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .lcell[data-s="err"] { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); font-weight: 700; }
 .lcell.low { outline: 2px dashed var(--muted); outline-offset: -6px; }
 .lcell.sel { box-shadow: 0 0 0 3px var(--purple); }
-.lgrid.child .lcell { font-size: 3.1rem; min-height: 92px; color: var(--ink); background: var(--surface); display: flex; align-items: center; justify-content: center; }
-@media (max-width: 520px) { .lgrid.child .lcell { font-size: 2.3rem; min-height: 74px; } .lgrid { gap: 6px; } }
+.lgrid.child .lcell { font-size: clamp(2rem, 4.4dvh, 2.85rem); min-height: clamp(58px, 11dvh, 84px); color: var(--ink); background: var(--surface); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease; }
+.lgrid.child .lcell.cur { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-ink); }
+.lgrid.child .lcell.past { opacity: 0.45; }
+@media (max-width: 520px) { .lgrid.child .lcell { font-size: 2rem; min-height: 60px; } .lgrid { gap: 6px; } }
 
-/* ---------- Child Mode (Purple doodle header + calm solid paper board inside) ---------- */
+/* ---------- Child Mode (Zero-scroll 100dvh responsive layout, calm solid paper board) ---------- */
 .child-shell {
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   position: relative;
   isolation: isolate;
-}
-.child-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url(/static/art/pattern-doodle.svg) 0 0 / 240px 240px;
-  opacity: var(--pat-op);
-  z-index: -1;
-  pointer-events: none;
+  overflow: hidden;
 }
 .child-bar {
-  background: var(--purple) var(--doodle-w) 0 0 / 240px 240px;
+  background: var(--purple);
   color: #fff;
-  padding: 10px 20px;
+  padding: 7px 16px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;
   flex: none;
 }
-.child-curve {
-  height: 26px;
-  background: var(--purple) var(--doodle-w) 0 0 / 240px 240px;
-  border-radius: 0 0 50% 50% / 0 0 100% 100%;
-  flex: none;
-}
 .child-main {
   flex: 1;
-  max-width: 900px;
+  min-height: 0;
+  max-width: 920px;
   width: 100%;
   margin: 0 auto;
-  padding: 16px 20px 24px;
+  padding: clamp(8px, 1.4dvh, 16px) clamp(12px, 2vw, 20px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 14px;
+  gap: 10px;
+  overflow-y: auto;
 }
-/* Solid calm paper board: ZERO pattern behind reading text (BDA) */
+/* Solid calm paper board: ZERO pattern behind reading text (BDA), fits within single viewport */
 .calm-board {
   background: var(--paper);
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
-  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: clamp(12px, 1.8dvh, 20px) clamp(14px, 2vw, 22px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: clamp(8px, 1.3dvh, 14px);
   width: 100%;
+  max-height: 100%;
 }
 .child-steps {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 8px;
-  padding: 4px 12px;
-  font-size: 0.86rem;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-sm);
+  padding: 3px 10px;
+  font-size: 0.82rem;
   font-weight: 600;
   color: #fff;
 }
@@ -1513,27 +1507,29 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .child-bar .btn.hold { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.34); color: #fff; }
 .child-bar .btn.hold:hover, .child-bar .btn.hold:focus-visible, .child-bar .btn.hold.on { background: rgba(255, 255, 255, 0.28); border-color: rgba(255, 255, 255, 0.6); color: #fff; }
 
-/* Dyslexia-friendly reading lines & real line-focus ruler (never clipped on long passages) */
+/* Dyslexia-friendly reading lines & real line-focus ruler — flex-fits cleanly in 100dvh */
 .read-box {
   width: 100%;
-  max-height: clamp(210px, 44dvh, 410px);
+  flex: 1 1 auto;
+  min-height: 110px;
+  max-height: min(46dvh, 330px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   background: var(--surface);
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
-  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: clamp(8px, 1.4dvh, 14px) clamp(12px, 1.8vw, 18px);
   text-align: right;
   position: relative;
 }
-.big { font-size: 2rem; line-height: 2.3; text-align: right; font-weight: 500; letter-spacing: 0; word-spacing: 0.24em; }
+.big { font-size: clamp(1.45rem, 3dvh, 1.9rem); line-height: 2; text-align: right; font-weight: 500; letter-spacing: 0; word-spacing: 0.22em; }
 .rline {
-  font-size: 2rem;
-  line-height: 2.25;
-  word-spacing: 0.22em;
-  padding: 6px 14px;
-  border-radius: 6px;
+  font-size: clamp(1.38rem, 2.8dvh, 1.85rem);
+  line-height: 2;
+  word-spacing: 0.2em;
+  padding: clamp(4px, 0.7dvh, 7px) 12px;
+  border-radius: var(--r-md);
   cursor: pointer;
   transition: opacity 0.18s ease, background-color 0.18s ease;
 }
@@ -1648,17 +1644,47 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .opt:hover:not([disabled]) { border-color: var(--purple); background: var(--purple-soft); }
 .opt:active:not([disabled]) { transform: translateY(2px); border-bottom-width: 3px; }
 .opt.word-opt { font-size: 1.4rem; }
-.opt.soft { border-color: var(--amber); background: var(--amber-soft); color: var(--amber); animation: sway 0.45s; }
-.opt.right { border-color: var(--green); background: var(--mint); color: var(--green-ink); animation: pop 0.3s ease; }
+.opt.soft {
+  position: relative;
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+  animation: sway 0.42s;
+}
+.opt.soft::after {
+  content: "✕";
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 8px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #dc2626;
+}
+.opt.right {
+  position: relative;
+  border-color: #15803d;
+  background: var(--mint);
+  color: var(--green-ink);
+  animation: pop 0.28s ease;
+}
+.opt.right::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 8px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #15803d;
+}
 @keyframes sway { 25% { transform: translateX(5px); } 75% { transform: translateX(-5px); } }
-@keyframes pop { 40% { transform: scale(1.05); } }
+@keyframes pop { 40% { transform: scale(1.04); } }
 .dots { display: flex; gap: 8px; justify-content: center; }
 .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
 .dots i.on { background: var(--green); }
 
-/* Recording: unified button + live level + analysing */
-.rec-zone { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
-.meter { display: flex; align-items: center; justify-content: center; gap: 4px; height: 44px; opacity: 0.35; transition: opacity 0.2s ease; }
+/* Recording: unified button + compact live level + analysing */
+.rec-zone { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; flex: none; }
+.meter { display: flex; align-items: center; justify-content: center; gap: 4px; height: 28px; opacity: 0.35; transition: opacity 0.2s ease; }
 .meter.on { opacity: 1; }
 .meter i { width: 6px; height: 100%; border-radius: 4px; background: var(--purple); transform: scaleY(0.1); transform-origin: center; will-change: transform; }
 .rec-live { background: var(--amber); border-color: var(--amber); color: #fff; animation: pulse 1.6s infinite; }

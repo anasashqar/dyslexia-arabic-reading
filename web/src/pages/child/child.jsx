@@ -130,93 +130,86 @@ function arWordClose(a, b) {
   return false;
 }
 
-// Free built-in browser live speech tracking (Chrome/Edge desktop) to auto-advance the calm focus line.
-// Strictly read-only display sync; never interferes with MediaRecorder or error scoring.
-function useLineVoiceTracker({ active, lineTexts, curLine, onAdvance }) {
+// Zero-download live Web Audio voice-activity + clause-pause line follower.
+// Uses the existing MediaRecorder microphone stream (AudioContext + AnalyserNode) so browsers NEVER
+// prompt to download speech recognition models. Advances smoothly to the next line after voiced speech
+// on the current line followed by a natural breath/clause pause.
+function useLineVoiceTracker({ active, stream, lineTexts, curLine, onAdvance }) {
   const curRef = useRef(curLine);
-  const lastAdvRef = useRef(0);
-  const lastLenRef = useRef(0);
   curRef.current = curLine;
 
   useEffect(() => {
-    if (!active || !lineTexts || lineTexts.length < 2) return undefined;
+    if (!active || !stream || !lineTexts || lineTexts.length < 2) return undefined;
     if (typeof window === "undefined") return undefined;
-    if (/Android/i.test(navigator.userAgent || "")) return undefined; // keep mobile mic exclusively for MediaRecorder
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return undefined;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return undefined;
 
-    const lineWords = lineTexts.map((t) => normArTrack(t).split(" ").filter(Boolean));
-    let stopped = false;
-    let errCount = 0;
-    let restartTimer = null;
-    let sr = null;
-    lastLenRef.current = 0;
+    const lineCounts = lineTexts.map((t) => Math.max(2, String(t || "").trim().split(/\s+/).filter(Boolean).length));
+    let ctx = null;
+    let src = null;
+    let timer = null;
+    let spokenMs = 0;
+    let silenceMs = 0;
+    let heardVoice = false;
+    let lastLine = curRef.current;
 
-    const startRec = () => {
-      if (stopped || errCount >= 3) return;
-      try {
-        sr = new SR();
-        sr.lang = "ar-SA";
-        sr.continuous = true;
-        sr.interimResults = true;
-        sr.maxAlternatives = 1;
-        sr.onresult = (ev) => {
-          errCount = 0;
-          let full = "";
-          for (let k = 0; k < ev.results.length; k++) {
-            full += " " + (ev.results[k][0]?.transcript || "");
-          }
-          const spoken = normArTrack(full).split(" ").filter(Boolean);
-          if (!spoken.length || spoken.length < lastLenRef.current) return;
-          const idx = curRef.current;
-          if (idx >= lineWords.length - 1) return;
-          if (Date.now() - lastAdvRef.current < 850) return;
+    try {
+      ctx = new AC();
+      src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const STEP_MS = 100;
 
-          const tail = spoken.slice(-5);
-          const curW = lineWords[idx];
-          const nxtW = lineWords[idx + 1];
-          const endAnchor = curW.length >= 2 && curW[curW.length - 1].length <= 2
-            ? curW[curW.length - 2]
-            : curW[curW.length - 1];
-          const hitEnd = !!endAnchor && tail.slice(-3).some((w) => arWordClose(w, endAnchor));
-          const hitNext = nxtW.slice(0, 3).some((nw) => nw.length >= 3 && tail.some((w) => arWordClose(w, nw)));
+      timer = setInterval(() => {
+        const idx = curRef.current;
+        if (idx !== lastLine) {
+          lastLine = idx;
+          spokenMs = 0;
+          silenceMs = 0;
+          heardVoice = false;
+        }
+        if (idx >= lineCounts.length - 1) return;
 
-          if (hitEnd || hitNext) {
-            lastAdvRef.current = Date.now();
-            lastLenRef.current = spoken.length;
-            curRef.current = idx + 1;
-            onAdvance(idx + 1);
-          }
-        };
-        sr.onerror = (e) => {
-          if (e && ["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) {
-            stopped = true;
-          } else {
-            errCount += 1;
-          }
-        };
-        sr.onend = () => {
-          if (!stopped && errCount < 3) {
-            restartTimer = setTimeout(startRec, 250);
-          }
-        };
-        sr.start();
-      } catch {
-        stopped = true;
-      }
-    };
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let k = 0; k < buf.length; k++) sum += buf[k] * buf[k];
+        const rms = Math.sqrt(sum / buf.length);
 
-    startRec();
+        if (rms > 0.022) {
+          heardVoice = true;
+          spokenMs += STEP_MS;
+          silenceMs = 0;
+        } else if (heardVoice) {
+          silenceMs += STEP_MS;
+        }
+
+        const minSpeech = Math.max(1000, Math.min(3000, lineCounts[idx] * 340));
+        if (heardVoice && spokenMs >= minSpeech && silenceMs >= 650) {
+          const next = idx + 1;
+          curRef.current = next;
+          lastLine = next;
+          spokenMs = 0;
+          silenceMs = 0;
+          heardVoice = false;
+          onAdvance(next);
+        }
+      }, STEP_MS);
+    } catch {
+      /* graceful fallback: manual tap / next-line button always works */
+    }
+
     return () => {
-      stopped = true;
-      clearTimeout(restartTimer);
-      try { if (sr) { sr.onend = null; sr.onerror = null; sr.onresult = null; sr.stop(); } } catch { /* ignore */ }
+      if (timer) clearInterval(timer);
+      try { if (src) src.disconnect(); } catch { /* ignore */ }
+      try { if (ctx && ctx.state !== "closed") ctx.close(); } catch { /* ignore */ }
     };
-  }, [active, lineTexts.join("|")]);
+  }, [active, stream, lineTexts.join("|")]);
 }
 
 // Unified recording control: one active button at a time (plus optional sample-audio shortcut in demo mode).
-function Recorder({ text, extra = {}, onDone, onSample, onPhaseChange, label = "انتهيت", url = "/api/analyze-live" }) {
+function Recorder({ text, extra = {}, onDone, onSample, onPhaseChange, onStream, label = "انتهيت", url = "/api/analyze-live" }) {
   const [sampleBusy, setSampleBusy] = useState(false);
   const r = useRecorder(async (blob, ext) => {
     const form = new FormData();
@@ -230,6 +223,9 @@ function Recorder({ text, extra = {}, onDone, onSample, onPhaseChange, label = "
   useEffect(() => {
     if (onPhaseChange) onPhaseChange(r.phase);
   }, [r.phase]);
+  useEffect(() => {
+    if (onStream) onStream(r.stream || null);
+  }, [r.stream]);
 
   const runSample = async () => {
     if (!onSample || sampleBusy) return;
@@ -265,24 +261,85 @@ function ChildChrome({ name, lock, steps, children }) {
     <div class="child-shell">
       <header class="child-bar">
         {lock}
-        {name && <b style="font-family:var(--display);font-size:1.15rem">{name}</b>}
+        {name && <b style="font-family:var(--font);font-size:1.05rem;font-weight:700">{name}</b>}
         {steps && <span class="child-steps sp">{steps}</span>}
       </header>
-      <div class="child-curve" />
       <main class="child-main">{children}</main>
     </div>
   );
 }
 
 function LetterGrid({ st, onDone, lock, again }) {
+  const [phase, setPhase] = useState("idle");
+  const [stream, setStream] = useState(null);
+  const [curIdx, setCurIdx] = useState(0);
+  const total = (st.items || []).length;
+
+  useEffect(() => { setCurIdx(0); }, [st.session_id, again]);
+
+  // Zero-download voice-activity cursor: advances gently after each spoken letter pause so the child never loses their spot
+  useEffect(() => {
+    if (phase !== "rec" || !stream || total < 2) return undefined;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return undefined;
+    let ctx = null;
+    let src = null;
+    let timer = null;
+    let voiced = false;
+    let quietMs = 0;
+    try {
+      ctx = new AC();
+      src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      timer = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let k = 0; k < buf.length; k++) sum += buf[k] * buf[k];
+        const rms = Math.sqrt(sum / buf.length);
+        if (rms > 0.025) {
+          voiced = true;
+          quietMs = 0;
+        } else if (voiced) {
+          quietMs += 80;
+          if (quietMs >= 320) {
+            voiced = false;
+            quietMs = 0;
+            setCurIdx((idx) => (idx < total - 1 ? idx + 1 : idx));
+          }
+        }
+      }, 80);
+    } catch { /* manual tap always works */ }
+    return () => {
+      if (timer) clearInterval(timer);
+      try { if (src) src.disconnect(); } catch { /* ignore */ }
+      try { if (ctx && ctx.state !== "closed") ctx.close(); } catch { /* ignore */ }
+    };
+  }, [phase, stream, total]);
+
   return (
     <ChildChrome name={st.name} lock={lock}>
       <div class="calm-board">
         {again && <h2 class="center" id="lagain">كل الحروف</h2>}
         <div class="lgrid child" role="group" aria-label="الحروف" style={`width:100%;grid-template-columns:repeat(${st.cols || 5},minmax(0,1fr))`}>
-          {st.items.map((x) => <div class="lcell" key={x.index}>{x.vocalized}</div>)}
+          {st.items.map((x, idx) => (
+            <div
+              class={`lcell ${phase === "rec" && idx === curIdx ? "cur" : phase === "rec" && idx < curIdx ? "past" : ""}`}
+              key={x.index}
+              onClick={() => setCurIdx(idx)}
+            >
+              {x.vocalized}
+            </div>
+          ))}
         </div>
-        <Recorder url={`/api/probes/letters/${st.session_id}/audio`} onDone={onDone} />
+        <Recorder
+          url={`/api/probes/letters/${st.session_id}/audio`}
+          onPhaseChange={setPhase}
+          onStream={setStream}
+          onDone={onDone}
+        />
       </div>
     </ChildChrome>
   );
@@ -476,6 +533,7 @@ function TransferCheck({ s, name, sid, words, isLetterDrill, lock, onDone }) {
             const v = marks[w.word_id];
             return (
               <div class={`transfer-card ${v === true ? "ok" : v === false ? "err" : ""}`} key={w.word_id} data-word={w.target}>
+                {w.focus_letter && <span class="tag m" style="font-size:0.74rem">حرف «{w.focus_letter}»</span>}
                 <div class="row" style="justify-content:center;gap:8px">
                   <b class="transfer-word">{w.display}</b>
                   {v !== undefined && (
@@ -510,6 +568,7 @@ export default function Child({ s, onExit }) {
   const [lf, setLf] = useState(true);
   const [curLine, setCurLine] = useState(0);
   const [recPhase, setRecPhase] = useState("idle");
+  const [recStream, setRecStream] = useState(null);
   const readBoxRef = useRef(null);
   const lineRefs = useRef([]);
   const [colorMarks, setColorMarks] = useState(false);
@@ -555,6 +614,7 @@ export default function Child({ s, onExit }) {
 
   useLineVoiceTracker({
     active: (screen === "read" || screen === "reread") && recPhase === "rec" && lf && activeLineTexts.length > 1,
+    stream: recStream,
     lineTexts: activeLineTexts,
     curLine,
     onAdvance: setCurLine,
@@ -685,6 +745,7 @@ export default function Child({ s, onExit }) {
             text={text}
             extra={re ? { student_id: s.student, is_reread: "1", base_session_id: st.session_id } : { student_id: s.student }}
             onPhaseChange={setRecPhase}
+            onStream={setRecStream}
             onSample={isDemo && !re ? async () => {
               const t = session.teacher();
               const tok = t && t.token;
