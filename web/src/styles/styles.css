@@ -1092,8 +1092,6 @@ html[data-a11y-motion="1"] [data-rv] {
   padding: 14px;
   min-width: 0;
 }
-.card.paper-bg { background: var(--paper); }
-
 .btn {
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1121,8 +1119,7 @@ html[data-a11y-motion="1"] [data-rv] {
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 .btn.sel { background: var(--green); border-color: var(--green); color: #fff; }
 .btn.sel:hover:not([disabled]) { background: var(--green-ink); border-color: var(--green-ink); color: #fff; }
-.btn.sel .tag.m, .btn.sel .f-cnt { background: transparent; border-color: transparent; color: rgba(255, 255, 255, 0.88); }
-.f-cnt { font-size: 0.78rem; color: var(--muted); font-weight: 600; padding-inline-start: 2px; }
+.btn.sel .tag.m { background: transparent; border-color: transparent; color: rgba(255, 255, 255, 0.88); }
 .btn.p.sel { background: var(--purple); border-color: var(--purple); color: #fff; }
 .btn.p.sel:hover:not([disabled]) { background: var(--purple-ink); border-color: var(--purple-ink); color: #fff; }
 .btn.a.sel { background: var(--amber); border-color: var(--amber); color: #fff; }
@@ -1220,51 +1217,9 @@ table.lrows td, table.lrows th { text-align: center; }
 table.lrows td:first-child, table.lrows th:first-child { text-align: start; }
 @media (max-width: 768px) { table.stu { font-size: 0.85rem; } th, td { padding: 8px 6px; } }
 
-/* Classroom tier summary strip (Home) — single clean 8px bar with hairline dividers */
-.rti-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.rti-tile {
-  background: transparent;
-  border: 0;
-  border-inline-end: 1px solid var(--line);
-  border-radius: 0;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-decoration: none;
-  color: var(--ink);
-  transition: background-color 0.14s ease;
-}
-.rti-tile:last-child { border-inline-end: 0; }
-.rti-tile:hover { background: var(--mint); }
-.rti-tile.p:hover { background: var(--purple-soft); }
-.rti-tile.a:hover { background: var(--amber-soft); }
 .home-cols { align-items: stretch; }
 .home-cols .pane { display: flex; flex-direction: column; }
 .home-cols .pane > .card { flex: 1; }
-.rti-top { display: flex; align-items: center; justify-content: space-between; }
-.rti-n { font-family: var(--display); font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
-.rti-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
-.rti-dot.p { background: var(--purple); }
-.rti-dot.a { background: var(--amber); }
-.rti-dot.g { background: var(--green); }
-.rti-dot.m { background: var(--muted); }
-.rti-tile b { font-size: 0.88rem; }
-.rti-tile .muted { font-size: 0.78rem; }
-@media (max-width: 760px) {
-  .rti-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rti-tile { border-bottom: 1px solid var(--line); }
-  .rti-tile:nth-child(2n) { border-inline-end: 0; }
-  .rti-tile:nth-last-child(-n+2) { border-bottom: 0; }
-}
 
 /* Decision inbox rows inside one clean panel */
 .dec-list { display: flex; flex-direction: column; }
@@ -1898,19 +1853,6 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
   gap: 8px;
   flex-wrap: wrap;
 }
-.demo-strip-hub {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  font-size: 0.84rem;
-  color: var(--purple-ink);
-  text-decoration: none;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
-  background: var(--purple-soft);
-}
-.demo-strip-hub:hover { background: var(--purple); color: #fff; }
 .demo-strip-steps {
   display: flex;
   align-items: center;

@@ -40,21 +40,6 @@ export function biomeFor(skillId, mode, activity = "") {
   return BIOME_BY_SKILL[skillId] || BIOME_BY_SKILL.visual_dots;
 }
 
-export const PLANT_STAGES = [
-  "rewards/reward-plant-1.png",
-  "rewards/reward-plant-2.svg",
-  "rewards/reward-plant-3.svg",
-  "rewards/reward-plant-4.svg",
-  "rewards/reward-plant-5.svg",
-];
-
-export function plantStageAsset(solvedCount, totalCount) {
-  if (!totalCount || solvedCount <= 0) return PLANT_STAGES[0];
-  const ratio = Math.min(1, solvedCount / totalCount);
-  const idx = Math.min(PLANT_STAGES.length - 1, Math.floor(ratio * (PLANT_STAGES.length - 1) + 0.001));
-  return PLANT_STAGES[idx];
-}
-
 // Mapping from Arabic letter (base char) to our 40-glyph IBM Plex Sans Arabic rasm families
 const LETTER_RASM_FAMILY = {
   "ب": "ba", "ت": "ba", "ث": "ba",
