@@ -46,7 +46,7 @@ TEACHER_FLAGS = {
     "spelling": "أخطاء متكررة في الإملاء",
 }
 
-DISCLAIMER_AR = "مؤشر أولوية للمتابعة الصفّية وفق نموذج الاستجابة للتدخل، وليس تشخيصاً."
+DISCLAIMER_AR = "ملاحظات وصفية تساعد المعلم على المتابعة الصفّية، وليست تشخيصاً."
 
 
 def normalize(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:

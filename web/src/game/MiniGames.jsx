@@ -10,7 +10,7 @@ import {
   stripArabic,
 } from "./assets.js";
 import { joinPreviewWord } from "./arabic_guard.js";
-import { phonemePositionOf, scrambleSyllables } from "./planner.js";
+import { phonemePositionsOf, scrambleSyllables } from "./planner.js";
 import { playSfx, speakWord } from "./sfx.js";
 
 function matchOptionByDots(options, pos, dots) {
@@ -117,8 +117,8 @@ const PHONEME_ZONES = [
 ];
 
 export function PhonemeSpotterBoard({ item, okAns, wrong, onPick }) {
-  const expectedPos = phonemePositionOf(item.target, item.focus_index);
   const focusCh = item.target_letter || stripArabic(item.target)[0] || "";
+  const expectedPositions = phonemePositionsOf(item.target, item.focus_index, focusCh);
 
   return (
     <div class="nb-special-board" data-activity="phoneme_spotter">
@@ -140,7 +140,7 @@ export function PhonemeSpotterBoard({ item, okAns, wrong, onPick }) {
 
       <div class="nb-opt-row" dir="rtl" role="group" aria-label="موضع الصوت">
         {PHONEME_ZONES.map((z) => {
-          const isRight = okAns && z.key === expectedPos;
+          const isRight = okAns && expectedPositions.includes(z.key);
           const isWrong = wrong.includes(z.key);
           return (
             <button
