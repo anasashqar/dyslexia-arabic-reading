@@ -1798,46 +1798,6 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .edit-ico:hover { background: var(--mint); color: var(--ink); }
 .word-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 /* ---------- Prototype Guided Demo Hub (#/demo) & Step Strip ---------- */
-.demo-shell {
-  min-height: 100dvh;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  isolation: isolate;
-  background: var(--bg);
-}
-.demo-top {
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  padding: 10px 20px;
-  flex: none;
-}
-.demo-top-in {
-  max-width: 1180px;
-  margin-inline: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.demo-top-acts {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.demo-main {
-  flex: 1;
-  width: 100%;
-  max-width: 1180px;
-  margin-inline: auto;
-  padding: 20px 20px 24px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-}
 .demo-head {
   display: flex;
   align-items: center;
@@ -1858,8 +1818,6 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
   .demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .demo-top { padding: 10px 12px; }
-  .demo-main { padding: 14px 12px 20px; }
   .demo-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .demo-card {
@@ -1927,29 +1885,6 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .demo-card-btn {
   width: 100%;
   margin-top: auto;
-}
-.demo-scale-bar {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 12px 2px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.demo-scale-lbl {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--muted);
-}
-.demo-scale-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 /* Inline 4-step tour strip inside review & report screens */

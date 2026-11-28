@@ -110,26 +110,6 @@ function LockButton({ onExit, big = false, instant = false }) {
   );
 }
 
-// Normalize Arabic text for gentle live line-following (display scroll only, never used for scoring).
-function normArTrack(s) {
-  return String(s || "")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/[^\u0621-\u064A\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function arWordClose(a, b) {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length >= 3 && b.length >= 3 && (a.startsWith(b.slice(0, 3)) || b.startsWith(a.slice(0, 3)))) return true;
-  if (a.length >= 4 && b.length >= 4 && (a.includes(b.slice(1, 4)) || b.includes(a.slice(1, 4)))) return true;
-  return false;
-}
-
 // Band-limited (300–3400Hz) human voice energy helper on an existing Web Audio AnalyserNode.
 // Ignores 50/60Hz electrical hum, laptop fan rumble (<250Hz) and high-frequency hiss (>3.5kHz).
 function speechBandEnergy(an, freqBuf, sampleRate) {
