@@ -1,19 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, session } from "../../lib/api.js";
 import { assignLocalStudentRoom, fetchClassrooms, mergeStudentsWithRooms, peekClassrooms } from "../../lib/classrooms_store.js";
-import { EMPTY_INTAKE, GRADES, IntakeFields, PriorityTag } from "../../components/intake.jsx";
+import { EMPTY_INTAKE, GRADES, IntakeFields } from "../../components/intake.jsx";
 import { Art, Btn, ErrorBox, Fold, Icon, SKILL, Skeleton, Who, go, nameOf, num, ok, rememberNames, toast, useLoad } from "../../components/ui.jsx";
 
-// «الطلاب»: full student table or filtered by classroom & MTSS tier, with instant search.
-export const FILTERS = [
-  ["all", "الكل"],
-  ["priority", "أولوية مختص"],
-  ["watch", "دعم صفي"],
-  ["normal", "متابعة عادية"],
-  ["unmeasured", "لم يُقَس بعد"],
-];
-
-export function Students({ filter = "all", classroomId = null }) {
+// «الطلاب»: clean student table with classroom scoping and instant search.
+export function Students({ classroomId = null }) {
   const [data, err, reload] = useLoad("/api/students");
   const [rooms, setRooms] = useState(peekClassrooms);
   const [q, setQ] = useState("");
@@ -22,27 +14,20 @@ export function Students({ filter = "all", classroomId = null }) {
     fetchClassrooms().then((r) => live && setRooms(r)).catch(() => {});
     return () => { live = false; };
   }, []);
-  const f = FILTERS.some(([k]) => k === filter) ? filter : "all";
   const cid = classroomId != null ? Number(classroomId) : null;
   const rowsAll = data ? mergeStudentsWithRooms(data.students, rooms) : null;
   const room = cid != null ? rooms.find((c) => Number(c.id) === cid) : null;
   const rows = rowsAll ? (cid != null ? rowsAll.filter((r) => Number(r.classroom_id) === cid) : rowsAll) : null;
   useEffect(() => { if (rowsAll) rememberNames(rowsAll); }, [data]);
 
-  const pass = (r, k) => {
-    if (k === "all") return true;
-    const tier = (r.screening || {}).tier || "unmeasured";
-    return tier === k;
-  };
   const query = q.trim().toLowerCase();
   const list = rows
     ? rows.filter((r) =>
-        pass(r, f) &&
-        (!query ||
-          nameOf(r.code, r.name).toLowerCase().includes(query) ||
-          (r.grade || "").toLowerCase().includes(query) ||
-          (r.classroom_name || "").toLowerCase().includes(query) ||
-          (r.code || "").toLowerCase().includes(query))
+        !query ||
+        nameOf(r.code, r.name).toLowerCase().includes(query) ||
+        (r.grade || "").toLowerCase().includes(query) ||
+        (r.classroom_name || "").toLowerCase().includes(query) ||
+        (r.code || "").toLowerCase().includes(query)
       )
     : null;
 

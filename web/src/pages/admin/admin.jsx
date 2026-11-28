@@ -209,10 +209,11 @@ export function AdminDisclosure({ onReset }) {
 
 /* ---------- texts library (research-leveled Grades 1-4 + EGRA Pseudowords) ---------- */
 const TEXT_LEVELS = ["الكل", "الأول", "الثاني", "الثالث", "الرابع", "مخترعة"];
-const LEVEL_TAG = { "الأول": "الأول", "الثاني": "الثاني", "الثالث": "الثالث", "الرابع": "الرابع", "مخترعة": "مخترعة", "sample": "عينة", "custom": "مخصّص" };
+const LEVEL_LABEL = { "الكل": "الكل", "الأول": "الأول", "الثاني": "الثاني", "الثالث": "الثالث", "الرابع": "الرابع", "مخترعة": "كلمات غير حقيقية", "sample": "عينة", "custom": "مخصّص" };
 
 export function Library() {
   const [data, err, reload] = useLoad("/api/texts");
+  const isDemo = (session.get() || {}).ws === "demo";
   const [filter, setFilter] = useState("الكل");
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -257,7 +258,7 @@ const LEVEL_ORDER = { "الأول": 1, "الثاني": 2, "الثالث": 3, "ا
           const cnt = lv === "الكل" ? allTexts.length : allTexts.filter((t) => t.level === lv).length;
           return (
             <button key={lv} type="button" class={`btn sm ${filter === lv ? "p sel" : ""}`} aria-pressed={filter === lv} onClick={() => setFilter(lv)}>
-              {lv} ({num(cnt)})
+              {LEVEL_LABEL[lv] || lv} ({num(cnt)})
             </button>
           );
         })}
@@ -269,7 +270,7 @@ const LEVEL_ORDER = { "الأول": 1, "الثاني": 2, "الثالث": 3, "ا
             <input type="text" style="flex:1;min-width:200px" placeholder="العنوان" value={title} onInput={(e) => setTitle(e.target.value)} aria-label="العنوان" />
             <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="المستوى">
               {["الأول", "الثاني", "الثالث", "الرابع", "مخترعة", "custom"].map((lv) => (
-                <option key={lv} value={lv}>{LEVEL_TAG[lv] || lv}</option>
+                <option key={lv} value={lv}>{LEVEL_LABEL[lv] || lv}</option>
               ))}
             </select>
           </div>
@@ -289,18 +290,27 @@ const LEVEL_ORDER = { "الأول": 1, "الثاني": 2, "الثالث": 3, "ا
         </div>
       )}
       <div class="card scroll fit" style="padding:4px 12px"><table>
-        <thead><tr><th>العنوان</th><th>الصف</th><th>الكلمات</th><th>معاينة</th><th /></tr></thead>
+        <thead><tr><th>العنوان</th><th>الصف</th><th>الكلمات</th><th>معاينة</th>{!isDemo && <th />}</tr></thead>
         <tbody>
         {shown.map((t) => {
           const wc = (t.body || "").trim().split(/\s+/).filter(Boolean).length;
           const prev = (t.tashkeel || t.body || "").slice(0, 62);
+          const canDel = !isDemo || Number(t.id) > 18;
           return (
             <tr key={t.id}>
               <td style="font-weight:600">{t.title}</td>
-              <td class="muted">{LEVEL_TAG[t.level] || t.level || "نص"}</td>
+              <td class="muted">{LEVEL_LABEL[t.level] || t.level || "نص"}</td>
               <td class="muted">{num(wc)}</td>
               <td class="muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{prev}</td>
-              <td style="text-align:end"><ConfirmBtn class="link muted-act" onConfirm={() => del(t.id)}>حذف</ConfirmBtn></td>
+              {!isDemo && (
+                <td style="text-align:end">
+                  {canDel && (
+                    <ConfirmBtn class="btn sm ico muted-act" confirmLabel="تأكيد؟" aria-label="حذف" title="حذف" onConfirm={() => del(t.id)}>
+                      <Icon n="trash" s={15} />
+                    </ConfirmBtn>
+                  )}
+                </td>
+              )}
             </tr>
           );
         })}

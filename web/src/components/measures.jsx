@@ -35,9 +35,10 @@ export function measureRows(pr, mode = "prev") {
 
 export function MeasureTable({ pr }) {
   const rows = measureRows(pr);
+  const hasChange = rows.some((r) => r.change !== "—");
   return (
     <table class="tbl" data-sec="measures">
-      <thead><tr><th>المقياس</th><th>آخر قياس</th><th>التغيّر</th></tr></thead>
+      <thead><tr><th>المقياس</th><th>آخر قياس</th>{hasChange && <th>التغيّر</th>}</tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.id} data-m={r.id}>
@@ -46,7 +47,7 @@ export function MeasureTable({ pr }) {
               <span>{r.lastClean}</span>
               {r.lastAuto && <span class="tag m" style="margin-inline-start:6px" title="بانتظار مراجعتك">آلي</span>}
             </td>
-            <td><bdi dir="ltr">{r.change}</bdi></td>
+            {hasChange && <td><bdi dir="ltr">{r.change}</bdi></td>}
           </tr>
         ))}
       </tbody>

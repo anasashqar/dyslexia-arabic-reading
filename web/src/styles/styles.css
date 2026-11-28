@@ -1712,34 +1712,8 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 .chart { width: 100%; height: auto; max-height: 240px; }
 .radar-card { display: flex; flex-direction: column; gap: 10px; }
 .radar-wrap { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; }
-.radar-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.radar { width: 100%; max-width: 310px; height: auto; margin: 0 auto; }
-.radar-legend {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.radar-pill {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-.radar-pill b { font-size: 0.84rem; color: var(--ink); }
-.radar-pill.g { background: var(--mint); border-color: #c8e0a4; color: var(--green-ink); }
-.radar-pill.g b { color: var(--green-ink); }
-.radar-pill.a { background: var(--amber-soft); border-color: #f3d299; color: var(--amber); }
-.radar-pill.a b { color: var(--amber); }
-.radar-pill.p { background: var(--purple-soft); border-color: #d8c2f6; color: var(--purple-ink); }
-.radar-pill.p b { color: var(--purple-ink); }
+.radar-box { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.radar { width: 100%; max-width: 330px; height: auto; margin: 0 auto; }
 .disc-tech { font-size: 0.78rem; color: var(--muted); opacity: 0.85; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .stats3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; text-align: center; }
 .stat3 b { display: block; font-family: var(--display); font-size: 1.9rem; line-height: 1.25; }
@@ -1823,9 +1797,6 @@ a.dec .who { font-size: 0.96rem; min-width: 100px; }
 }
 .edit-ico:hover { background: var(--mint); color: var(--ink); }
 .word-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.re-cards { display: flex; flex-direction: column; gap: 8px; }
-.re-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
-
 /* ---------- Prototype Guided Demo Hub (#/demo) & Step Strip ---------- */
 .demo-shell {
   min-height: 100dvh;

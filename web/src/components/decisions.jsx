@@ -3,17 +3,6 @@ import { api } from "../lib/api.js";
 import { go } from "./ui.jsx";
 
 export const LABEL = { review: "راجِع القراءة", letters: "راجِع الحروف", result: "نتيجة جديدة" };
-export const HINT = { review: "كلمات بانتظار قرارك", letters: "حروف بانتظار قرارك", result: "كلمات تحسّنت من المراجَعة" };
-
-// relative time: the oldest decision is the first one to deal with
-export const ago = (ts) => {
-  const s = Math.max(0, Date.now() / 1000 - ts);
-  const n = (v) => Math.floor(v).toLocaleString("ar");
-  if (s < 90) return "الآن";
-  if (s < 3600) return `قبل ${n(s / 60)} د`;
-  if (s < 86400) return `قبل ${n(s / 3600)} س`;
-  return `قبل ${n(s / 86400)} يوم`;
-};
 
 // Collapse duplicate pending items of the same (student, type) keeping the newest, with `_count` for display.
 export const dedupeDecisions = (items) => {
