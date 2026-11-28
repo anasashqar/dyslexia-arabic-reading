@@ -170,11 +170,14 @@ class Store:
         Preserves existing rows and any teacher-authored custom texts; fills missing leveled passages
         and upgrades the original 3 sample rows with manually verified tashkeel & grade levels.
         """
-        from core.curriculum import LEVELED_TEXTS
+        from core.curriculum import LEGACY_AI_TITLES, LEVELED_TEXTS
 
         with self.lock:
-            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v3_synced'").fetchone():
+            if self.db.execute("SELECT 1 FROM meta WHERE k='curriculum_v4_barec_synced'").fetchone():
                 return
+            # Replace legacy AI-authored seeded rows while preserving p1..p3 and custom teacher texts.
+            for old_title in LEGACY_AI_TITLES:
+                self.db.execute("DELETE FROM texts WHERE title=?", (old_title,))
             existing_rows = self.db.execute("SELECT id, title, body, tashkeel, level FROM texts").fetchall()
             by_body = {r["body"].strip(): dict(r) for r in existing_rows}
             by_title = {r["title"].strip(): dict(r) for r in existing_rows}
@@ -195,6 +198,7 @@ class Store:
                     )
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v2_seeded', '1')")
             self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v3_synced', '1')")
+            self.db.execute("INSERT OR REPLACE INTO meta(k, v) VALUES('curriculum_v4_barec_synced', '1')")
             self.db.commit()
 
     def texts(self) -> List[dict]:

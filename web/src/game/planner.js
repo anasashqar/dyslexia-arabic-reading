@@ -73,8 +73,11 @@ export function scrambleSyllables(chunks, seedKey = "") {
   return out;
 }
 
-export function activityKindForItem(it) {
+const EARLY_GRADES = new Set(["روضة", "الأول"]);
+
+export function activityKindForItem(it, grade = "") {
   const mode = it.practice_mode;
+  const early = EARLY_GRADES.has(String(grade || "").trim());
   if (mode === "letter_contrast") return "letter_contrast";
   if (mode === "letter_vowel") return "letter_vowel";
   if (mode === "position_match") {
@@ -85,13 +88,19 @@ export function activityKindForItem(it) {
   }
   if (mode === "vowel_contrast" && it.vowel_contrast && (it.vowel_contrast.options || []).length >= 2) {
     const tgt = String(it.vowel_contrast.target_option || "");
-    if (it.shadda_info && tgt.includes("ّ")) return "shadda_split";
-    if (it.tanween_info && it.tanween_info.is_tanween && /[\u064B\u064C\u064D]/.test(tgt)) return "tanween_check";
+    if (!early && it.shadda_info && tgt.includes("ّ")) return "shadda_split";
+    if (!early && it.tanween_info && it.tanween_info.is_tanween && /[\u064B\u064C\u064D]/.test(tgt)) return "tanween_check";
     return "vowel_balance";
   }
   if (mode === "morph_pick") {
     if (it.sun_moon && Array.isArray(it.focus_letters) && it.focus_letters.includes("ل")) {
       return "sun_moon";
+    }
+    // Grade K/1 stays on foundational syllable/letter decoding instead of Grade 3-4 root morphology
+    if (early) {
+      if ((it.syllable_chunks || []).length >= 2) return "syllable_builder";
+      if ((it.letter_options || []).length >= 2) return "letter_cloze";
+      return "phrase_bridge";
     }
     return "morph_train";
   }
@@ -102,10 +111,10 @@ export function activityKindForItem(it) {
     const bareTarget = String(it.target || "");
     const focusIdx = Number(it.focus_index);
     const tgtCh = String(it.target_letter || "");
-    if (it.hamza_info && HAMZA_CHARS.has(tgtCh)) {
+    if (!early && it.hamza_info && HAMZA_CHARS.has(tgtCh)) {
       return "hamza_seat";
     }
-    if (it.ta_ha_info && TA_HA_CHARS.has(tgtCh) && bareTarget.length >= 3 && focusIdx === bareTarget.length - 1 && !PRONOUN_HA_WORDS.has(bareTarget)) {
+    if (!early && it.ta_ha_info && TA_HA_CHARS.has(tgtCh) && bareTarget.length >= 3 && focusIdx === bareTarget.length - 1 && !PRONOUN_HA_WORDS.has(bareTarget)) {
       return "ta_ha_check";
     }
     const form = (it.dot_info && it.dot_info.form) || "isolated";
@@ -146,11 +155,11 @@ export function expectedAnswerFor(item, activity, cfg) {
 }
 
 // Primary pass rounds: 1 tailored activity per API item + 1 dedicated standalone «رسم الحرف» stage when a focus letter exists.
-export function buildInitialRounds(items) {
+export function buildInitialRounds(items, grade = "") {
   const base = (items || []).map((it, idx) => ({
     roundId: `r0_${idx}_${it.item_id}`,
     item: it,
-    activity: activityKindForItem(it),
+    activity: activityKindForItem(it, grade),
     isReview: false,
     logTrial: true,
   }));
@@ -176,20 +185,21 @@ export function buildInitialRounds(items) {
 
 // Spaced retrieval round when a child misses a word on Attempt 1:
 // brings the same trouble word back at the end of the bridge from a complementary peer-reviewed angle!
-export function buildSpacedReviewRound(item, primaryActivity, reviewSeq = 1) {
+export function buildSpacedReviewRound(item, primaryActivity, reviewSeq = 1, grade = "") {
   const bare = stripArabic(item.target);
+  const early = EARLY_GRADES.has(String(grade || "").trim());
   const phonoCount = (item.phonological_syllables || item.syllable_chunks || []).length;
   let nextAct = "phrase_bridge";
 
-  if (primaryActivity !== "hamza_seat" && item.hamza_info) {
+  if (!early && primaryActivity !== "hamza_seat" && item.hamza_info) {
     nextAct = "hamza_seat";
-  } else if (primaryActivity !== "ta_ha_check" && item.ta_ha_info && !PRONOUN_HA_WORDS.has(bare)) {
+  } else if (!early && primaryActivity !== "ta_ha_check" && item.ta_ha_info && !PRONOUN_HA_WORDS.has(bare)) {
     nextAct = "ta_ha_check";
   } else if (primaryActivity !== "sun_moon" && item.sun_moon) {
     nextAct = "sun_moon";
-  } else if (primaryActivity !== "tanween_check" && item.tanween_info) {
+  } else if (!early && primaryActivity !== "tanween_check" && item.tanween_info) {
     nextAct = "tanween_check";
-  } else if (primaryActivity !== "shadda_split" && item.shadda_info) {
+  } else if (!early && primaryActivity !== "shadda_split" && item.shadda_info) {
     nextAct = "shadda_split";
   } else if (primaryActivity !== "sukun_coda" && item.sukun_info) {
     nextAct = "sukun_coda";

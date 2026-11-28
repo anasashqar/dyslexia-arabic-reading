@@ -37,7 +37,7 @@ if str(ROOT) not in sys.path:
 from core import auth
 from core import letters
 from core.adapter import TextAdapter, compute_adaptive_tokens, strip_diacritics
-from core.curriculum import barec_for_body, comprehension_for_body
+from core.curriculum import barec_for_body, comprehension_for_body, source_for_body
 from core.practice import build_practice_items, clean_target_word, generate_letter_drills, select_transfer_words
 from core import evaluation
 from core import summary as summary_mod
@@ -1553,6 +1553,7 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
     out = _child_state_core(claims)
     stu = st.get_student(student)
     out["name"] = (stu or {}).get("name", "")
+    out["grade"] = (stu or {}).get("grade", "")
 
     if out.get("mode") in ("read", "reread"):
         raw_text = (out.get("text") or {}).get("body", "") if out["mode"] == "read" else out.get("reference_text", "")
@@ -1560,6 +1561,11 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
         if out["mode"] == "read":
             out["comprehension"] = comprehension_for_body(raw_text)
         is_nonword = out["mode"] == "read" and (out.get("text") or {}).get("level") == "مخترعة"
+        # Full tashkeel is pedagogically mandatory for Kindergarten and Grades 1-2 (Gulf curricula; Schiff & Saiegh-Haddad 2017).
+        is_early_grade = (
+            (stu or {}).get("grade") in ("روضة", "الأول", "الثاني")
+            or (out.get("text") or {}).get("level") in ("الأول", "الثاني")
+        )
         out["is_nonword"] = is_nonword
         if raw_text:
             if not pre_diac:
@@ -1570,7 +1576,7 @@ def child_state(claims: dict = Depends(need("child"))) -> dict:
                 tracker_states=st.tracker(student),
                 confirmed_errors=_recent_confirmed_errors(st, student),
                 pre_diacritized=pre_diac,
-                force_full=is_nonword,
+                force_full=(is_nonword or is_early_grade),
             )
             out["reading_tokens"] = adapted["tokens"]
             out["fading_pct"] = adapted["fading_pct"]
@@ -1637,6 +1643,7 @@ def list_texts(claims: dict = Depends(need("teacher"))) -> dict:
                 **t,
                 "comprehension": comprehension_for_body(t.get("body", "")),
                 "barec_level": barec_for_body(t.get("body", "")),
+                "source": source_for_body(t.get("body", "")),
             }
             for t in _store(claims).texts()
         ]
